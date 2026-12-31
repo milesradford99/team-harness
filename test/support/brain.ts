@@ -2,8 +2,8 @@
 // terminal adapter.
 import assert from 'node:assert/strict';
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_SETUP, type Settings, writeSettings } from '../../src/config/index.ts';
 import { snapshotKey, snapshotState } from '../../src/executor/index.ts';
@@ -66,6 +66,20 @@ export const cleanEnv = (): Record<string, string | undefined> => ({
   ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
 });
 
+/**
+ * Keeps what a brain says in the directory TH_TEST_LOGS, one file per process, named after the test. GitHub offers them
+ * for download when a check fails: not every failure shows the log itself, and the data directory is gone by then.
+ */
+function keepLog(child: ChildProcess) {
+  const dir = process.env.TH_TEST_LOGS;
+  if (!dir) return;
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, `${basename(process.argv[1] ?? 'test', '.test.ts')}-${child.pid}.log`);
+  const write = (b: Buffer) => appendFileSync(file, b);
+  child.stdout?.on('data', write);
+  child.stderr?.on('data', write);
+}
+
 export class BrainProcess {
   readonly #child: ChildProcess;
   readonly exited: Promise<number | null>;
@@ -74,6 +88,7 @@ export class BrainProcess {
 
   private constructor(child: ChildProcess) {
     this.#child = child;
+    keepLog(child);
     child.stdout?.on('data', (b: Buffer) => {
       this.#out += b.toString('utf8');
     });

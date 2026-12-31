@@ -2,6 +2,7 @@
 //   npm test                 everything
 //   npm run test:quick       the quick tier only, at any time while changing code
 //   npm test -- <files...>   only these
+//   npm test -- --scenarios=2/4   the second of four parts of the scenarios, for a machine each (ci.yml)
 // On Linux it runs without internet access (offline.ts), so anything that downloads fails.
 // Scenarios run longest first by their last duration, so the longest is not left running alone at the end.
 // Durations are kept in node_modules/.cache/; it works without them.
@@ -99,14 +100,31 @@ const quickOnly = words.includes('--quick');
 const named = words.filter((w) => !w.startsWith('--')).map((f) => relative(ROOT, f));
 const all = globSync(['test/**/*.test.ts', 'src/**/*.test.ts'], { cwd: ROOT });
 const isScenario = (f: string) => f.startsWith('test/scenarios/');
+/**
+ * Which scenarios this machine runs. They are dealt out by name and not by duration: every machine has to come to the
+ * same division by itself, or a file would be left out without anyone noticing.
+ */
+function part(): string[] | undefined {
+  const said = words.find((w) => w.startsWith('--scenarios='));
+  if (!said) return undefined;
+  const [, k, n] = (/^--scenarios=(\d+)\/(\d+)$/.exec(said) ?? []).map(Number);
+  if (!k || !n || k > n) throw new Error(`${said}: write it as --scenarios=2/4`);
+  return all
+    .filter(isScenario)
+    .sort()
+    .filter((_, i) => i % n === k - 1);
+}
+const mine = part();
 const started = Date.now();
-const ok = named.length
-  ? await batch(named)
-  : (await batch(
-      all.filter((f) => !isScenario(f)),
-      QUICK_CASE_MS,
-    )) &&
-    (quickOnly || (await batch(all.filter(isScenario))));
+const ok = mine
+  ? await batch(mine)
+  : named.length
+    ? await batch(named)
+    : (await batch(
+        all.filter((f) => !isScenario(f)),
+        QUICK_CASE_MS,
+      )) &&
+      (quickOnly || (await batch(all.filter(isScenario))));
 mkdirSync(dirname(TIMES), { recursive: true });
 writeFileSync(TIMES, JSON.stringify({ ...times, ...ran }, null, 1));
 const top = Object.entries(ran)

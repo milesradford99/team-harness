@@ -21,23 +21,24 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
+env:
+  # The oldest supported version and the current LTS
+  NODE_MAJOR: ${{ github.event_name == 'pull_request' && '22' || '24' }}
+
 jobs:
-  verify:
-    # Merging needs `verify`. A draft has another name, so that its quick run never counts as the full one.
-    name: ${{ github.event.pull_request.draft && 'quick' || 'verify' }}
+  plan:
+    name: what to run
     runs-on: ubuntu-24.04
-    # A normal run takes about 25 minutes; one that hangs would otherwise go on for 6 hours.
-    timeout-minutes: 45
-    env:
-      # The oldest supported version and the current LTS
-      NODE_MAJOR: ${{ github.event_name == 'pull_request' && '22' || '24' }}
-      DRAFT: ${{ github.event.pull_request.draft == true }}
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.changed.outputs.code }}
     steps:
       - uses: actions/checkout@v6
         with:
           # A PR is checked out as merged into its base, which is the first parent
           fetch-depth: 2
       - name: Whether more than documents and images changed
+        id: changed
         run: |
           code=true
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
@@ -45,58 +46,83 @@ jobs:
             git diff --no-renames --name-only HEAD^1 HEAD -- test/fixtures >> "$RUNNER_TEMP/changed"
             [ -s "$RUNNER_TEMP/changed" ] || code=false
           fi
-          echo "CODE=$code" | tee -a "$GITHUB_ENV"
-      - uses: actions/setup-node@v6
-        if: env.CODE == 'true'
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
+  fast:
+    name: types, lint, quick tests
+    needs: plan
+    if: needs.plan.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    # A normal run takes about 4 minutes; one that hangs would otherwise go on for 6 hours.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
         with:
-          node-version: ${{ env.NODE_MAJOR }}
-          cache: npm
-      # The demo repository payment-service is written in Go, and the acceptance script runs its tests
-      - uses: actions/setup-go@v6
-        if: env.CODE == 'true' && env.DRAFT == 'false'
-        with:
-          go-version: stable
-          cache: false
-      - name: Sandbox dependencies
-        if: env.CODE == 'true'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq bubblewrap socat ripgrep uidmap
-          # Ubuntu 24.04 restricts unprivileged user namespaces with AppArmor by default, and bubblewrap cannot start
-          # (docs/modules/executor.md)
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          # The scenario for starting at boot needs a systemd user instance
-          sudo loginctl enable-linger "$USER"
-          # The tests keep their directories in memory when there is room (test/support/lab.ts); the default is 1.6 GB
-          sudo mount -o remount,size=8G "/run/user/$(id -u)"
-          # Its AppArmor profile keeps the MySQL of this machine from using the directories of the tests
-          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mysqld
-      - run: npm ci
-        if: env.CODE == 'true'
-      # The tests run without internet access and need an agy that is already there (test/CLAUDE.md). The version and
-      # checksum are in test/support/agents.ts, so a new one gets a new cache.
-      - uses: actions/cache@v6
-        if: env.CODE == 'true'
-        with:
-          path: ~/.cache/team-harness-test
-          key: agy-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('test/support/agents.ts') }}
-      - run: npm run test:prepare
-        if: env.CODE == 'true'
-      # Compiles the standard library, which would otherwise count towards the time limit of the acceptance script
-      - run: go test -run '^$' ./...
-        if: env.CODE == 'true' && env.DRAFT == 'false'
-        working-directory: test/fixtures/payment-service
+          node: ${{ env.NODE_MAJOR }}
       # pr.yml checks this for PRs; here it is checked again after merging
       - if: github.event_name == 'push'
         run: npm run check
       - run: npm run typecheck
-        if: env.CODE == 'true'
       - run: npm run lint
-        if: env.CODE == 'true'
       - run: npm run test:quick
-        if: env.CODE == 'true' && env.DRAFT == 'true'
-      - run: npm test
-        if: env.CODE == 'true' && env.DRAFT == 'false'
       - name: Install script
-        if: env.CODE == 'true' && env.DRAFT == 'false'
+        if: "!github.event.pull_request.draft"
         run: ./install.sh --prefix "$RUNNER_TEMP/th" --no-start && "$RUNNER_TEMP/th/bin/team-harness" --help
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: logs-quick
+          path: ${{ runner.temp }}/test-logs
+          retention-days: 7
+          if-no-files-found: ignore
+
+  scenarios:
+    name: scenarios ${{ matrix.part }}
+    needs: plan
+    if: needs.plan.outputs.code == 'true' && !github.event.pull_request.draft
+    strategy:
+      # Every failure is worth seeing at once
+      fail-fast: false
+      matrix:
+        part: [1/4, 2/4, 3/4, 4/4]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+        with:
+          node: ${{ env.NODE_MAJOR }}
+          go: 'true'
+      - run: npm test -- --scenarios=${{ matrix.part }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: logs-scenarios-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/test-logs
+          retention-days: 7
+          if-no-files-found: ignore
+
+  verify:
+    # Merging needs `verify`. A draft has another name, so that its quick run never counts as the full one.
+    name: ${{ github.event.pull_request.draft && 'quick' || 'verify' }}
+    needs: [plan, fast, scenarios]
+    # GitHub counts a skipped check as passed, and without this it would be skipped when one of the others fails.
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      DRAFT: ${{ github.event.pull_request.draft == true }}
+      CODE: ${{ needs.plan.outputs.code }}
+      PLAN: ${{ needs.plan.result }}
+      FAST: ${{ needs.fast.result }}
+      SCENARIOS: ${{ needs.scenarios.result }}
+    steps:
+      - name: Everything that had to run has passed
+        run: |
+          echo "documents only: $([ "$CODE" = false ] && echo yes || echo no), draft: $DRAFT"
+          echo "plan: $PLAN, fast: $FAST, scenarios: $SCENARIOS"
+          [ "$PLAN" = success ] || exit 1
+          [ "$CODE" != false ] || exit 0
+          [ "$FAST" = success ] || exit 1
+          [ "$DRAFT" = true ] || [ "$SCENARIOS" = success ]

@@ -213,7 +213,7 @@ npm test                    # 全部测试，几分钟，断开外网运行，�
 npm run th -- <命令>        # 从源码运行 team-harness 命令
 ```
 
-- **完整测试**需要 Linux、`bubblewrap`、`socat`、`ripgrep`、`uidmap` 和 Go，并以非 root 用户运行。Ubuntu 24.04 需放开用户命名空间，见 [CI 配置](.github/workflows/ci.yml)。
+- **完整测试**需要 Linux、`bubblewrap`、`socat`、`ripgrep`、`uidmap` 和 Go，并以非 root 用户运行。Ubuntu 24.04 需放开用户命名空间，见 [CI 配置](.github/actions/setup/action.yml)。
 - **`demo` 和 `demo:play`** 需要 `ripgrep` 和 Go。其中包含三个有预埋问题的示例仓库（[`test/fixtures/`](test/fixtures/)），代码平台和运维平台均在本机模拟。设置 `TH_MODEL_KEY` 并加上 `-- --real` 使用真实模型，会产生模型费用。
 
 </details>
