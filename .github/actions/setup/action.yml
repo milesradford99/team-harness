@@ -1,0 +1,54 @@
+# What the tests need on a machine of GitHub; used by ci.yml and repeat.yml after checking out.
+name: Set up the tests
+description: Node.js, the sandbox, the dependencies and the agent programs the tests use
+inputs:
+  node:
+    description: Major version of Node.js
+    required: true
+  go:
+    description: Whether the scenarios run, whose demo repository payment-service is written in Go
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6
+      with:
+        node-version: ${{ inputs.node }}
+        cache: npm
+    - uses: actions/setup-go@v6
+      if: inputs.go == 'true'
+      with:
+        go-version: stable
+        cache: false
+    - name: Sandbox dependencies
+      shell: bash
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq bubblewrap socat ripgrep uidmap
+        # Ubuntu 24.04 restricts unprivileged user namespaces with AppArmor by default, and bubblewrap cannot start
+        # (docs/modules/executor.md)
+        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+        # The scenario for starting at boot needs a systemd user instance
+        sudo loginctl enable-linger "$USER"
+        # The tests keep their directories in memory when there is room (test/support/lab.ts); the default is 1.6 GB
+        sudo mount -o remount,size=8G "/run/user/$(id -u)"
+        # Its AppArmor profile keeps the MySQL of this machine from using the directories of the tests
+        sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mysqld
+    - run: npm ci
+      shell: bash
+    # The tests run without internet access and need an agy that is already there (test/CLAUDE.md). The version and
+    # checksum are in test/support/agents.ts, so a new one gets a new cache.
+    - uses: actions/cache@v6
+      with:
+        path: ~/.cache/team-harness-test
+        key: agy-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('test/support/agents.ts') }}
+    - run: npm run test:prepare
+      shell: bash
+    # Compiles the standard library, which would otherwise count towards the time limit of the acceptance script
+    - run: go test -run '^$' ./...
+      if: inputs.go == 'true'
+      shell: bash
+      working-directory: test/fixtures/payment-service
+    # Where the tests keep the logs of the services they start (test/support/brain.ts)
+    - run: echo "TH_TEST_LOGS=$RUNNER_TEMP/test-logs" >> "$GITHUB_ENV"
+      shell: bash

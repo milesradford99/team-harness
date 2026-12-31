@@ -1,0 +1,59 @@
+# Runs some tests again and again on a machine of GitHub, for finding out why one fails now and then there. Started by
+# hand, on any branch: Actions > repeat > Run workflow. Checks never try a failed test again by themselves: that would
+# hide the defect.
+name: repeat
+
+on:
+  workflow_dispatch:
+    inputs:
+      files:
+        description: Test files, separated by spaces; several run at the same time, which makes the machine busier
+        required: true
+        default: test/scenarios/mixed-bots.test.ts
+      times:
+        description: How many times
+        required: true
+        type: number
+        default: 10
+      node:
+        description: Node.js
+        type: choice
+        options: ['22', '24', '26']
+        default: '22'
+
+permissions:
+  contents: read
+
+jobs:
+  repeat:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      FILES: ${{ inputs.files }}
+      TIMES: ${{ inputs.times }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+        with:
+          node: ${{ inputs.node }}
+          go: 'true'
+      - name: Run them
+        run: |
+          read -ra files <<<"$FILES"
+          for f in "${files[@]}"; do [ -f "$f" ] || { echo "::error::There is no file $f"; exit 1; }; done
+          failed=0
+          for ((i = 1; i <= TIMES; i++)); do
+            echo "::group::$i of $TIMES"
+            TH_TEST_LOGS="$RUNNER_TEMP/test-logs/$i" npm test -- "${files[@]}" && ok=1 || ok=0
+            echo "::endgroup::"
+            if [ "$ok" = 1 ]; then rm -rf "$RUNNER_TEMP/test-logs/$i"; else failed=$((failed + 1)); echo "✗ $i failed"; fi
+          done
+          echo "$failed of $TIMES runs failed: $FILES" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$failed" = 0 ]
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: logs-repeat
+          path: ${{ runner.temp }}/test-logs
+          retention-days: 7
+          if-no-files-found: ignore

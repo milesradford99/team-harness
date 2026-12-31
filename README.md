@@ -213,7 +213,7 @@ npm test                    # all tests, a few minutes, without internet access 
 npm run th -- <command>     # run a team-harness command from source
 ```
 
-- **The full tests** need Linux, `bubblewrap`, `socat`, `ripgrep`, `uidmap` and Go, and an ordinary user. On Ubuntu 24.04 user namespaces have to be allowed; see the [CI configuration](.github/workflows/ci.yml).
+- **The full tests** need Linux, `bubblewrap`, `socat`, `ripgrep`, `uidmap` and Go, and an ordinary user. On Ubuntu 24.04 user namespaces have to be allowed; see the [CI configuration](.github/actions/setup/action.yml).
 - **`demo` and `demo:play`** need `ripgrep` and Go. They contain three example repositories with known problems ([`test/fixtures/`](test/fixtures/)); the code platform and operations platform are simulated on this machine. To use a real model, set `TH_MODEL_KEY` and add `-- --real`; this costs money.
 
 </details>
@@ -222,4 +222,4 @@ npm run th -- <command>     # run a team-harness command from source
 
 [MIT](LICENSE). The icons and dependencies keep their own licenses; the Claude Agent SDK is covered by [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance). See also [third-party licenses](THIRD_PARTY_LICENSES.md).
 
-<!-- English version of README.zh-CN.md at 9a1a18490779 -->
+<!-- English version of README.zh-CN.md at 2888f889cd46 -->
