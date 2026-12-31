@@ -36,6 +36,6 @@
 - `projects.ts`：没有远程的项目：新建、存放、删除、搬到代码平台（D-87）
 - `project-host.ts`：当它们的 git 远程：只听本机，请求交给 git 自带的 http-backend
 - `local-harness.ts`：存在本机的 Harness 仓库：建立、从远程复制过来、读写团队规则（D-87）
-- `mirrors.ts`：业务仓的镜像：新话题开始时取最新，会话从它共享克隆
+- `mirrors.ts`：业务仓的镜像：后台更新，会话在里面搜索、从它共享克隆
 - `local-model.ts`：本地小模型：用哪一份、这台机器能不能用、下载和删除（D-114）
 - `local-model-run.ts`：运行本地小模型：有机器人在用就一直在，不用了就停

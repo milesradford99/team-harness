@@ -1,7 +1,8 @@
-// Mirrors of business repositories (D-05, D-60): the service keeps a bare repository of each, fetches the latest when a
-// thread starts, and sessions make shared clones of it.
+// Mirrors of business repositories (D-05, D-60, D-127): the service keeps a bare repository of each and updates it in
+// the background, whatever the threads do; sessions search it and make shared clones of it.
 // Only the service writes them; a session sees just those of its group, read-only. No gc is done (git.ts), or
 // repositories in sessions would lose objects.
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RepoShelf, ResourceRef, SessionRepo } from '../contracts/index.ts';
 import { Git } from './git.ts';
@@ -25,14 +26,20 @@ type Mirror = { ref: ResourceRef; dir: string; git: Git; url: string };
 /**
  * Where it goes in the working directory: under projects/, named after the last segment of the repository; the full
  * name is used for duplicates, hidden names, or when it would clash with the repository list (place-repos.ts).
- * Duplicates ignore case, so that no two differ only in that.
+ * Duplicates ignore case, so that no two differ only in that. had: places given before; they stay the same and are not
+ * given to others, since the repository may already be there.
  */
-export function placesOf(refs: ResourceRef[]): string[] {
+export function placesOf(refs: ResourceRef[], had: Pick<SessionRepo, 'ref' | 'dir'>[] = []): string[] {
   const short = refs.map((r) => r.name.split('/').at(-1) as string);
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   return refs.map((r, i) => {
+    const before = had.find((h) => h.ref.system === r.system && h.ref.name === r.name);
+    if (before) return before.dir;
     const s = short[i] as string;
-    const clash = short.filter((x) => same(x, s)).length > 1 || /^(?:\.|readme\.md$)/i.test(s);
+    const clash =
+      short.filter((x) => same(x, s)).length > 1 ||
+      had.some((h) => same(h.dir, `projects/${s}`)) ||
+      /^(?:\.|readme\.md$)/i.test(s);
     return `projects/${clash ? `${r.system}-${r.name.replaceAll('/', '-')}` : s}`;
   });
 }
@@ -49,54 +56,110 @@ async function update(m: Mirror) {
   await m.git.run(['fetch', '-q', '--prune', '--no-write-fetch-head', m.url, ...refs]);
 }
 
+export interface SyncedShelf extends RepoShelf {
+  /**
+   * Updates the mirrors that exist among these resources; those nobody has used yet are not fetched. Returns those that
+   * failed.
+   */
+  sync(refs: ResourceRef[]): Promise<ResourceRef[]>;
+}
+
 /**
  * gitLogin: those without a credential are fetched with this machine's own git login (direct bots, D-86). There is a
  * single mirror shared by all bots.
  */
-export function createRepoShelves(o: ShelfOptions): (gitLogin: boolean) => RepoShelf {
+export function createRepoShelves(o: ShelfOptions): (gitLogin: boolean) => SyncedShelf {
   /**
    * Mirrors being updated: threads starting at the same time share one update, so that two gits never write the same
    * repository at once.
    */
   const busy = new Map<string, Promise<boolean>>();
+  /** Whether each mirror has something to use, as far as is known. */
+  const usable = new Map<string, boolean>();
+  /** Mirrors whose last update failed. */
+  const behind = new Set<string>();
 
   const refresh = (m: Mirror): Promise<boolean> => {
     const running = busy.get(m.dir);
     if (running) return running;
     const p = update(m)
-      .then(() => true)
+      .then(() => {
+        behind.delete(m.dir);
+        return true;
+      })
       // If the latest cannot be fetched, the previous copy here is used.
-      .catch(async () => (await m.git.text(['for-each-ref', '--count=1']).catch(() => '')) !== '')
+      .catch(() => {
+        behind.add(m.dir);
+        return filled(m);
+      })
+      .then((ok) => {
+        usable.set(m.dir, ok);
+        return ok;
+      })
       .finally(() => busy.delete(m.dir));
     busy.set(m.dir, p);
     return p;
   };
 
-  return (gitLogin) => ({
-    async prepare(refs) {
-      const local = refs.flatMap((r) => (r.system === LOCAL ? (o.projects.repo(r.name) ?? []) : []));
-      const remote = refs.filter((r) => r.system !== LOCAL);
-      const found = await Promise.all(remote.map(async (ref) => ({ ref, s: await o.source(ref) })));
-      const mirrors = found.flatMap(({ ref, s }): Mirror[] => {
+  /** Fetches only what was never fetched, and does not try again in every turn if that failed. */
+  const present = async (m: Mirror): Promise<boolean> => {
+    const known = usable.get(m.dir);
+    if (known !== undefined) return known;
+    if (!existsSync(join(m.dir, 'HEAD')) || !(await filled(m))) return refresh(m);
+    usable.set(m.dir, true);
+    return true;
+  };
+
+  return (gitLogin) => {
+    const mirrorsOf = async (refs: ResourceRef[]): Promise<Mirror[]> => {
+      const found = await Promise.all(refs.map(async (ref) => ({ ref, s: await o.source(ref) })));
+      return found.flatMap(({ ref, s }) => {
         if (!s) return [];
         const dir = join(o.dataDir, 'mirrors', ref.system, `${ref.name}.git`);
         const machine = gitLogin && !s.header;
         const git = new Git({ dir, dataDir: o.dataDir, url: s.url, header: () => s.header, machine });
         return [{ ref, dir, url: s.url, git }];
       });
-      const ok = new Map<Mirror, boolean>();
-      const queue = [...mirrors];
-      const worker = async () => {
-        for (let m = queue.shift(); m; m = queue.shift()) ok.set(m, await refresh(m));
-      };
-      await Promise.all(Array.from({ length: PARALLEL }, worker));
-      const ready = mirrors.filter((m) => ok.get(m));
-      const repos = [...local, ...ready.map((m) => ({ ref: m.ref, url: m.url, mirror: m.dir }))];
-      const places = placesOf(repos.map((r) => r.ref));
+    };
+    const shelve = async (refs: ResourceRef[], had: SessionRepo[], ready: (m: Mirror) => Promise<boolean>) => {
+      const local = refs.flatMap((r) => (r.system === LOCAL ? (o.projects.repo(r.name) ?? []) : []));
+      const mirrors = await mirrorsOf(refs.filter((r) => r.system !== LOCAL));
+      const ok = await inTurn(mirrors, ready);
+      const repos = [
+        ...local,
+        ...mirrors.filter((_, i) => ok[i]).map((m) => ({ ref: m.ref, url: m.url, mirror: m.dir })),
+      ];
+      const places = placesOf(
+        repos.map((r) => r.ref),
+        had,
+      );
       return {
         repos: repos.map((r, i): SessionRepo => ({ ...r, dir: places[i] as string })),
-        failed: mirrors.filter((m) => !ok.get(m)).map((m) => m.ref),
+        failed: mirrors.filter((_, i) => !ok[i]).map((m) => m.ref),
       };
-    },
-  });
+    };
+    return {
+      prepare: (refs) => shelve(refs, [], refresh),
+      list: (refs, had) => shelve(refs, had, present),
+      async sync(refs) {
+        const used = refs.filter((r) => existsSync(join(o.dataDir, 'mirrors', r.system, `${r.name}.git`, 'HEAD')));
+        const mirrors = await mirrorsOf(used);
+        await inTurn(mirrors, refresh);
+        return mirrors.filter((m) => behind.has(m.dir)).map((m) => m.ref);
+      },
+    };
+  };
+}
+
+const filled = async (m: Mirror) => (await m.git.text(['for-each-ref', '--count=1']).catch(() => '')) !== '';
+
+/** At most PARALLEL at a time; results in the order given. */
+async function inTurn<T, R>(items: T[], work: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  const queue = [...items.entries()];
+  const worker = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) out[next[0]] = await work(next[1]);
+  };
+  await Promise.all(Array.from({ length: PARALLEL }, worker));
+  return out;
 }

@@ -44,7 +44,7 @@ team-harness --direct --agent pi            # with Pi
 team-harness --direct --agent antigravity   # with Google Antigravity
 ```
 
-The next steps are the same as in sandbox mode: connect Feishu, a code platform and the Harness repository. You need not enter a working directory: each thread gets its own new directory, with the connected repositories under `projects/`. Projects created from scratch are there too; the service stores them and other threads include them.
+The next steps are the same as in sandbox mode: connect Feishu, a code platform and the Harness repository. You need not enter a working directory: each thread gets its own new directory, with the connected repositories listed in `projects/README.md`. The agent takes one out into `projects/` when it needs it. Projects created from scratch are there too; the service stores them and other threads can use them as well.
 
 You can also just run `team-harness` and choose direct mode in the model step, along with the agent and how to sign in. The wizard makes one real call to check that the agent is signed in.
 
@@ -189,4 +189,4 @@ Everything in sandbox mode is available in direct mode. The table only lists dif
 - All threads share the home directory, so tools and caches installed there affect each other.
 - Stopping a task ends the agent and every process it started, except background processes detached from it, for example with `nohup`. Stopping the system service cleans them up.
 
-<!-- English version of docs/guides/direct.md at e918b18f2b38 -->
+<!-- English version of docs/guides/direct.md at 8cd342603f4e -->

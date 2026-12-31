@@ -1,5 +1,5 @@
-// Placing repositories in advance (D-60): a thread's first turn prepares those the group can read, and later turns get
-// the same ones; the front gets the latest every turn.
+// Which repositories a turn gets (D-60, D-127): a task gets the list of those the group can read now and takes out what
+// it needs; the front gets the latest of all of them every turn.
 import type { AccessDesk, GroupKey, ResourceRef, SessionRepo } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import type { Bots } from './bots.ts';
@@ -45,34 +45,34 @@ export class TopicRepos {
   #readable = (turn: Turn) => this.#o.desk.readable(this.#o.scope(turn), turn.thread.bot);
 
   async #prepare(turn: Turn, readable: ResourceRef[]) {
-    const { desk, bots, replies, log } = this.#o;
-    const r = await bots.shelf(turn).prepare(readable);
-    if (r.failed.length) {
-      log(tr`Cannot fetch these repositories, so they were not prepared: ${r.failed.map(keyOf).join(tr`, `)}`);
-      const names = r.failed.map((ref) => desk.nameOf(ref)).join(tr`, `);
-      replies.update(turn.replyId, (v) =>
-        v.facts.push(tr`${names} cannot be read right now, so the answer may not include what is there.`),
-      );
-    }
+    const r = await this.#o.bots.shelf(turn).prepare(readable);
+    this.#missing(turn, r.failed);
     return r;
   }
 
+  #missing(turn: Turn, failed: ResourceRef[]) {
+    if (!failed.length) return;
+    const { desk, replies, log } = this.#o;
+    log(tr`Cannot fetch these repositories, so they were not prepared: ${failed.map(keyOf).join(tr`, `)}`);
+    const names = failed.map((ref) => desk.nameOf(ref)).join(tr`, `);
+    replies.update(turn.replyId, (v) =>
+      v.facts.push(tr`${names} cannot be read right now, so the answer may not include what is there.`),
+    );
+  }
+
   /**
-   * A thread's first turn prepares the repositories this group can read; later turns get the same ones, minus those it
-   * may no longer read.
+   * What a task can use, as of this turn: repositories opened to the group later are added, and those it may no longer
+   * read are left out (D-127). Every one ever given is remembered with its place, because it may have been taken out
+   * there.
    */
   async repos(turn: Turn): Promise<SessionRepo[]> {
-    const { store } = this.#o;
-    const readable = this.#readable(turn);
-    const topic = store.topic(turn.threadKey);
-    let repos = topic?.repos;
-    if (!repos) {
-      // A thread from before repositories were placed in advance already has a working directory, so nothing is added
-      // to it.
-      repos = topic?.agentSessionId && !topic.recycled ? [] : (await this.#prepare(turn, readable)).repos;
-      store.setRepos(turn.threadKey, repos);
-    }
-    const names = new Set(readable.map(keyOf));
-    return repos.filter((r) => names.has(keyOf(r.ref)));
+    const { store, bots } = this.#o;
+    const had = store.topic(turn.threadKey)?.repos;
+    const { repos, failed } = await bots.shelf(turn).list(this.#readable(turn), had ?? []);
+    // Said once per thread, not in every turn.
+    if (!had) this.#missing(turn, failed);
+    const now = new Set(repos.map((r) => keyOf(r.ref)));
+    store.setRepos(turn.threadKey, [...(had ?? []).filter((r) => !now.has(keyOf(r.ref))), ...repos]);
+    return repos;
   }
 }

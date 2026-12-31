@@ -242,8 +242,8 @@
 
 共用一个可写的环境，两个话题会相互破坏，替换掉一个常用程序还能借用下一个人的权限。把某个话题的环境直接保存为快照，则没有人知道其中多了什么，也无法重建。项目普遍需要容器或多种系统并存时，改为容器执行器，脚本可以沿用。
 
-**依据**：D-05、D-75
-**保证**：INV-13、`test/scenarios/environment.test.ts`、`test/contracts/default-setup.test.ts`
+**依据**：D-05、D-75、D-127
+**保证**：INV-13、`src/executor/repo-command.test.ts`、`test/scenarios/environment.test.ts`、`test/contracts/default-setup.test.ts`
 
 ### P-25 没有远程仓库的代码也有归属
 

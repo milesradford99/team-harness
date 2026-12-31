@@ -83,15 +83,15 @@ before(async () => {
       "echo 'team = mine' > /etc/team.conf; mkdir -p ~/ro/a ro/a; " +
         'echo 1 > ~/ro/a/f; echo 1 > ro/a/f; chmod -R a-w ~/ro ro; echo 做了一半',
     ),
-    wip: bash('echo wip > projects/order-service/wip; echo 改了没提交'),
+    wip: bash('th-repo open order-service 2>&1; echo wip > projects/order-service/wip; echo 改了没提交'),
     // A command planted in the configuration must not run when the brain checks for changes outside the sandbox.
     commit: bash(
-      'cd projects/order-service && echo 3 > price.txt && git -c user.name=t -c user.email=t@t.invalid commit -qam x && ' +
+      'th-repo open order-service 2>/dev/null && cd projects/order-service && echo 3 > price.txt && git -c user.name=t -c user.email=t@t.invalid commit -qam x && ' +
         `git config core.fsmonitor 'touch ${TRAP}; false' && git config filter.t.clean 'touch ${TRAP}; cat' && ` +
         "echo '* filter=t' > .git/info/attributes; echo 提交了没推送",
     ),
     back: bash(
-      'echo 开始; cat projects/order-service/price.txt /etc/team.conf; ls projects/order-service; ls -d ro ~/ro; cat docs/流程/发布.md; true',
+      'echo 开始; th-repo open order-service 2>/dev/null; cat projects/order-service/price.txt /etc/team.conf; ls projects/order-service; ls -d ro ~/ro; cat docs/流程/发布.md; true',
     ),
   });
   b = start();

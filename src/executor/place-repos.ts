@@ -1,12 +1,13 @@
-// Repositories placed in advance (D-05, D-60, D-69): in the first turn of a new thread, the repositories this group can
-// read are put into the working directory with git's own shared clones. This is only done while the working directory
-// does not exist yet, or if the agent can never change it (sessions with read-only tools). The source is the service's
-// own mirror and the agent has not touched the target, so running git outside the sandbox is safe.
+// Repositories in the working directory (D-05, D-60, D-69, D-127): a task gets a list and takes out what it needs
+// (repo-command.ts). Only sessions with read-only tools, which cannot run commands, have them placed by the service, with
+// git's own shared clones. The source is the service's own mirror and the agent can never change the target, so running
+// git outside the sandbox is safe.
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { SessionRepo } from '../contracts/index.ts';
+import { REPO_COMMAND } from './repo-command.ts';
 import { writeFile } from './safe-fs.ts';
 
 const run = promisify(execFile);
@@ -46,10 +47,8 @@ export function writeIndex(ws: string, repos: SessionRepo[]) {
   writeFile(ws, INDEX, `# Repositories\n\n${repos.map(lineOf).join('\n') || 'None yet'}\n`);
 }
 
-/**
- * First turn of a new thread: places all of them. Returns those that could not be placed; the others are not affected.
- */
-export async function placeRepos(ws: string, repos: SessionRepo[]): Promise<string[]> {
+/** Places all of them. Returns those that could not be placed; the others are not affected. */
+async function placeRepos(ws: string, repos: SessionRepo[]): Promise<string[]> {
   const queue = [...repos];
   const failed: string[] = [];
   const worker = async () => {
@@ -90,12 +89,22 @@ export async function refreshRepos(ws: string, state: string, repos: SessionRepo
  */
 export function repoGuide(repos: SessionRepo[], fresh = false, base = ''): string {
   if (!repos.length) return '';
+  const list = `${base}${INDEX}`;
+  if (fresh)
+    return [
+      '# Repositories in the working directory',
+      '',
+      `The team's repositories are already here, one directory each, listed in ${list}. For questions about code, find the related repository in the list first, then open it.`,
+      'They have the code of the default branch and are updated with every message, so files you read earlier may have changed.',
+    ].join('\n');
   return [
-    '# Repositories in the working directory',
+    '# Repositories',
     '',
-    `The team's repositories are already here, one directory each, listed in ${base}${INDEX}. For questions about code, find the related repository in the list first, then open it.`,
-    fresh
-      ? 'They have the code of the default branch and are updated with every message, so files you read earlier may have changed.'
-      : 'They were cloned when the thread started. Use them as they are instead of cloning again, and run git pull to get the latest code.',
+    `The team's repositories are listed in ${list}. To save space, none is in the working directory until you take it out:`,
+    '',
+    `- \`${REPO_COMMAND} open <name>\` puts the latest code of one in its directory under ${base}projects/, ready to edit, commit and push. Use it instead of git clone. For one that is already there, it changes nothing: run git pull to get the latest code.`,
+    `- \`${REPO_COMMAND} search <pattern>\` searches the default branch of all of them without taking any out, and takes the options of git grep: \`${REPO_COMMAND} search -i 'pay.*timeout' -- '*.ts'\`, or \`${REPO_COMMAND} search -l '' -- '*Dockerfile'\` to find files by name. The code it searches can be a few minutes old.`,
+    '',
+    'For questions about code, find the related repository in the list or by searching, then open it and read the files there.',
   ].join('\n');
 }

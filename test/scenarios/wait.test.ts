@@ -35,7 +35,7 @@ before(async () => {
   const pr = (number: number) => ({ number, repo: REPO, title: 't', head: 'fix/x', base: 'main', body: '' });
   forge.pulls.push(pr(1), pr(2), { ...pr(3), head: 'by-claude-code' }, { ...pr(4), head: 'by-pi' });
   const push = (agent: string, n: number, tool: string) => {
-    const command = `cd projects/order-service && git checkout -qb by-${agent} && echo x >> README.md && git commit -qam fix && git push -q origin by-${agent}`;
+    const command = `th-repo open order-service 2>/dev/null && cd projects/order-service && git checkout -qb by-${agent} && echo x >> README.md && git commit -qam fix && git push -q origin by-${agent}`;
     return [{ tool, input: { command } }, { text: `已提交 ${forge.url}/${REPO}/pull/${n}` }];
   };
   const input = (n: number) => ({

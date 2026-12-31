@@ -44,7 +44,7 @@ team-harness --direct --agent pi            # 使用 Pi
 team-harness --direct --agent antigravity   # 使用 Google Antigravity
 ```
 
-之后的步骤与沙箱模式相同：连接飞书、代码平台和 Harness 仓库。不需要填写工作目录，每个话题使用独立的新目录，已接入的仓库会自动放入其中的 `projects/`。从零创建的项目也在这里，由服务保存，其他话题会自动带上。
+之后的步骤与沙箱模式相同：连接飞书、代码平台和 Harness 仓库。不需要填写工作目录，每个话题使用独立的新目录，已接入的仓库列在其中的 `projects/README.md`，智能体用到时才取出到 `projects/`。从零创建的项目也在这里，由服务保存，其他话题同样可以使用。
 
 也可以直接运行 `team-harness`，在模型步骤中选择直连模式。在同一步中选择智能体和登录方式。向导会通过一次实际调用验证智能体的登录状态。
 

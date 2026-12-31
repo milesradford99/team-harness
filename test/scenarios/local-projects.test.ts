@@ -81,7 +81,7 @@ before(async () => {
       'grant terminal:pay read github/acme/salary',
     ],
   );
-  const inside = 'cd projects/recon-tool';
+  const inside = 'th-repo open recon-tool 2>/dev/null; cd projects/recon-tool';
   Object.assign(lab.scripts, {
     make: make('mcp__team__create_project', 'Bash', 'recon-tool'),
     secret: make('mcp__team__create_project', 'Bash', 'pay-calc'),

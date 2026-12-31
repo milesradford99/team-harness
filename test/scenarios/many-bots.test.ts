@@ -98,7 +98,7 @@ before(async () => {
   await forge.start();
   Object.assign(lab.scripts, {
     push: bash(
-      'cd projects/order-service && echo {{arg}} >> README.md && git commit -qam x && git push origin HEAD:refs/heads/fix-$RANDOM 2>&1 | tail -1',
+      'th-repo open order-service 2>/dev/null && cd projects/order-service && echo {{arg}} >> README.md && git commit -qam x && git push origin HEAD:refs/heads/fix-$RANDOM 2>&1 | tail -1',
       '推送的结果：{{result}}',
     ),
     slow: bash('sleep 25; echo ok', '慢慢查完了'),

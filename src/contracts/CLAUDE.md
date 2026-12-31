@@ -16,6 +16,6 @@
 - `access.ts`：群能不能用、一轮的开始结束、审批单和卡片点击、查权限（policy 与 session）
 - `watch.ts`：等什么（session 与 gateway）：认出一个合并请求、查它的检查和评审（D-70）
 - `background.ts`：后台任务契约（session 与 executor）：启动、查看、停止一轮结束后还在运行的命令和服务（D-102）
-- `repos.ts`：新话题预先放好的仓库（session、config、executor）
+- `repos.ts`：会话能用的仓库：每轮的清单，用到才取出（session、config、executor）
 - `inbox.ts`：要本人处理的任务（session 与 task-page）：一个人的清单、点按钮、接着说，登录链接（D-96）
 - `computers.ts`：成员配对的电脑（computers、session、executor）：能不能用、配对、在电脑上起一轮（D-85）

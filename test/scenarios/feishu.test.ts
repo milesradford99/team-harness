@@ -99,7 +99,7 @@ before(async () => {
         tool: 'Bash',
         input: {
           command:
-            `cd projects/order-service && git checkout -qb fix/paging && ` +
+            `th-repo open order-service 2>/dev/null && cd projects/order-service && git checkout -qb fix/paging && ` +
             `echo fix >> README.md && git commit -qam 'fix: 翻页差一' && git push -q origin fix/paging && ` +
             `curl -s -X POST -H 'content-type: application/json' -d '${pr}' ${forge.url}/api/v3/repos/acme/order-service/pulls`,
           description: 'fix and open PR',
@@ -109,7 +109,7 @@ before(async () => {
     ],
     // Steps 4 and 6 of the script: push a branch.
     push: bash(
-      'cd projects/order-service && echo x >> README.md && git commit -qam x && git push origin HEAD:refs/heads/pm-fix 2>&1 | tail -1',
+      'th-repo open order-service 2>/dev/null && cd projects/order-service && echo x >> README.md && git commit -qam x && git push origin HEAD:refs/heads/pm-fix 2>&1 | tail -1',
       '推送的结果：{{result}}\n{{denials}}',
     ),
   });

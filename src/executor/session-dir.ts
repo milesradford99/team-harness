@@ -147,7 +147,7 @@ export function sandboxSpec(
       // The whole data directory (all sessions, the database) is unreadable, and only a few directories of this session
       // are writable; /tmp is a tmpfs private to each sandbox.
       denyRead: [...home.denyRead, dataDir, '/tmp'],
-      // Repositories placed in advance are shared clones with their objects in the service's mirrors, so this group's
+      // Repositories are searched in, and shared clones of, the service's mirrors, so this group's
       // mirrors are visible read-only (INV-06). This session's directories have to be listed too, since their
       // parent directories are not readable.
       allowRead: [...home.allowRead, ...mirrors, ...mine, p.inbox, p.bin],

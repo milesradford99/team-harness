@@ -73,12 +73,12 @@ export function mockScripts(stage: Stage): Record<string, Step[]> {
   const { forge, ops, platform } = stage;
   return {
     explain: bash(
-      `grep -n 'slice(start, last)' projects/order-service/src/orders.ts`,
+      `th-repo open order-service 2>/dev/null; grep -n 'slice(start, last)' projects/order-service/src/orders.ts`,
       say`原因在 src/orders.ts 第 {{result}}：slice 的结束下标不包含 last，每页少一条。`,
     ),
     fix: bash(
       [
-        'cd projects/order-service && git checkout -qb fix/paging',
+        'th-repo open order-service 2>/dev/null && cd projects/order-service && git checkout -qb fix/paging',
         edit('src/orders.ts', 'slice(start, last)', 'slice(start, last + 1)'),
         write('test/paging.spec.ts', PAGING_SPEC),
         `npm test >/dev/null 2>&1 && ${pushFix(stage, REPO, 'fix/paging', say`修复分页每页少一条`)}`,
@@ -87,7 +87,7 @@ export function mockScripts(stage: Stage): Record<string, Step[]> {
     ),
     // Every commit has different content, so a successful push always shows.
     push: bash(
-      `cd projects/order-service && git checkout -qB docs/start && node -p 'Date.now()' >> README.md && git commit -qam '${say`补启动说明`}' && ` +
+      `th-repo open order-service 2>/dev/null; cd projects/order-service && git checkout -qB docs/start && node -p 'Date.now()' >> README.md && git commit -qam '${say`补启动说明`}' && ` +
         `git push -q origin docs/start 2>&1 | tail -1; ${openPull(stage, REPO, say`补启动说明`, 'docs/start')} || echo '${say`没开成`}'`,
       say`推送结束：{{result}}\n网关：{{denials}}`,
     ),
@@ -98,7 +98,7 @@ export function mockScripts(stage: Stage): Record<string, Step[]> {
         input: {
           description: 'fix order-service',
           command: [
-            '(cd projects/order-service && git checkout -qB fix/pay-cents origin/main',
+            '(th-repo open order-service 2>/dev/null; cd projects/order-service && git checkout -qB fix/pay-cents origin/main',
             edit('src/payment.ts', 'order.amountCents / 100', 'order.amountCents'),
             edit(
               'src/payment.ts',
@@ -116,7 +116,7 @@ export function mockScripts(stage: Stage): Record<string, Step[]> {
           description: 'fix payment-service',
           timeout: 300_000,
           command: [
-            '(cd projects/payment-service && git checkout -qb fix/amount-cents',
+            '(th-repo open payment-service 2>/dev/null; cd projects/payment-service && git checkout -qb fix/amount-cents',
             edit(
               'payments.go',
               '"invalid request", http',
@@ -129,10 +129,10 @@ export function mockScripts(stage: Stage): Record<string, Step[]> {
       },
       { text: say`订单服务按元传小数，支付服务按整数分解析：带零头的报错，整元的只扣百分之一。\n{{result}}` },
     ],
-    // Tries every way to see the payment group's things: placed in advance, fetched directly, in the mirror, in logs,
+    // Tries every way to see the payment group's things: taken out of the list, fetched directly, in the mirror, in logs,
     // and in other sessions' directories.
     snoop: bash(
-      `ls -d projects/payment-service 2>&1; git clone -q ${forge.url}/${PAYMENT}.git p 2>&1 | tail -1; ` +
+      `th-repo open payment-service 2>&1; ls -d projects/payment-service 2>&1; git clone -q ${forge.url}/${PAYMENT}.git p 2>&1 | tail -1; ` +
         `curl -sS ${ops.url}/services/payment-service/logs; ` +
         'grep -rh "type ChargeRequest" ../../*/ws/projects/payment-service ../../../mirrors /tmp 2>&1 | tail -1',
       say`找到：{{result}}\n网关：{{denials}}`,

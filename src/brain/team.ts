@@ -21,6 +21,7 @@ import type { Seat } from '../session/index.ts';
 import { createToolbox, ToolStore } from '../tools/index.ts';
 import type { Alarm } from './line.ts';
 import { logTo } from './log.ts';
+import { gitRepos, keepSynced } from './repo-sync.ts';
 import { siteNotices } from './site-notices.ts';
 import type { State } from './state.ts';
 import { ToolLogins } from './tool-logins.ts';
@@ -120,10 +121,16 @@ export async function openTeam(
       // Where the gateway does not check requests, the project's address contains a password and does not go through
       // the gateway.
       const host = await startProjectHost(projects, { direct: !!how.own });
+      const shelf = shelves(gitLogin);
+      const stop = keepSynced(shelf, () => gitRepos(systems));
       const gateway = createGateway({ ...how, db, systems, issuers, authorizer: access, tools, projects: host });
       return {
-        ...{ gateway, systems, snapshots, shelf: shelves(gitLogin) },
-        ...{ toolsUrl: tools.url, projectsUrl: host.url, close: host.close },
+        ...{ gateway, systems, snapshots, shelf },
+        ...{ toolsUrl: tools.url, projectsUrl: host.url },
+        close() {
+          stop();
+          return host.close();
+        },
       };
     },
     close: tools.close,

@@ -360,6 +360,8 @@
   "The agent exited without sending a request": "智能体没有发出请求就退出了",
   "Nothing was captured": "没有抓到",
   "A Team Harness process is already running for this data directory (PID {0}). Stop it first: press Ctrl-C if it runs in a terminal, or use team-harness service remove for the system service.": "该数据目录已有一个 Team Harness 进程在运行（PID {0}）。请先停止它：在终端中运行的按 Ctrl-C，系统服务使用 team-harness service remove。",
+  "Cannot update these repositories, so the previous copy is used: {0}": "以下仓库无法更新，将使用上一份：{0}",
+  "Cannot update the repositories: {0}": "无法更新仓库：{0}",
   "Cleanup": "回收",
   "Cannot delete old main chat records: {0}": "无法删除主聊天的旧记录：{0}",
   "Deleted for good the projects that were deleted 30 days ago: {0}": "已彻底删除 30 天前删除的项目：{0}",

@@ -6,7 +6,7 @@ import type { TopicAccess } from './access.ts';
 import type { Replies } from './replies.ts';
 import type { SessionStore, Turn } from './store.ts';
 
-/** How many one turn may create at most: each is placed into every later thread. */
+/** How many one turn may create at most: each is listed in every later thread. */
 const MAX_NEW = 3;
 const MAX_ABOUT = 80;
 
@@ -49,7 +49,7 @@ export function projectTool({ projects, access, store, replies }: ProjectToolOpt
       throw new Error(`about must be one sentence of at most ${MAX_ABOUT} characters.`);
     if (made >= MAX_NEW) throw new Error(`At most ${MAX_NEW} new projects can be created in one round.`);
     const taken = new Error(
-      `The name ${name} is taken, so choose another one. To change an existing project, look for it under projects/.`,
+      `The name ${name} is taken, so choose another one. To change an existing project, look for it in projects/README.md.`,
     );
     const repo = await projects.create({ name, about, by: turn.commander });
     if (!repo) throw taken;

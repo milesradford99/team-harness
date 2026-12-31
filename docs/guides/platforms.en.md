@@ -34,7 +34,7 @@ For direct mode, the row on environment variables is about running as a system s
 
 The following is the same in every sandbox:
 
-- **Files**: each thread has its own working directory and home directory. Their content is kept for later messages and cleaned up after 30 days without use. Business repositories are under `projects/` in the working directory. `docs/` from the Harness repository is placed in the working directory of each new thread. A sandbox without the shared environment can read system directories such as `/etc`, so do not keep sensitive files there that the login user can read.
+- **Files**: each thread has its own working directory and home directory. Their content is kept for later messages and cleaned up after 30 days without use. Business repositories are taken out into `projects/` in the working directory when they are needed. `docs/` from the Harness repository is placed in the working directory of each new thread. A sandbox without the shared environment can read system directories such as `/etc`, so do not keep sensitive files there that the login user can read.
 - **New projects**: you can ask an agent to create a project from scratch, without preparing a remote repository and without approval. The code is stored on the machine of the service, comes with every new thread and is not cleaned up with the thread. See [Local projects](access.en.md#local-projects) for who can see and change it.
 - **Installing dependencies**: project dependencies install into the thread's directory as usual, such as `npm install` or a Python virtual environment.
 - **Network**: only HTTP and HTTPS, and every request goes through [access checks](access.en.md). SSH, direct database connections, `ping` and `dig` do not work; use HTTPS addresses for repositories. To query a database or run fixed operations over SSH, add a [server-side tool](tools.en.md). Programs that ignore the proxy environment variables have no network; `fetch` in Node.js needs `NODE_USE_ENV_PROXY=1`.
@@ -74,4 +74,4 @@ The log under "Service status" lists errors and warnings first and merges identi
 
 For other tools, just ask the bot in a thread, for example "run `gh --version` and tell me the result".
 
-<!-- English version of docs/guides/platforms.md at 6e3ace4d8106 -->
+<!-- English version of docs/guides/platforms.md at 32be90c33dde -->

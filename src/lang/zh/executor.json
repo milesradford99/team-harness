@@ -65,7 +65,6 @@
   "The earlier conversation was not saved. This is a new session.": "之前的对话未能保存，本次为新会话。",
   "Direct mode cannot guarantee read-only access.": "直连模式无法保证只读。",
   "{0} (runner log: {1})": "{0}（runner 日志：{1}）",
-  "These repositories could not be prepared in advance and will be fetched when used: {0}": "以下仓库未能预先准备，将在使用时拉取：{0}",
   "Cannot prepare the team documents: {0}": "未能准备团队资料：{0}",
   "These repositories could not be updated: {0}\n": "以下仓库未能更新：{0}\n",
   "the sandbox configuration has to be an object": "沙箱配置应为对象",

@@ -1,7 +1,7 @@
 // Steps 2 and 7 of the script: what a group can see depends on its own configuration, and groups cannot see each other.
-// - Step 2: when a new thread starts, the repositories this group can read are already in the working directory, and
-//   the product manager can ask directly without any write access (INV-04).
-// - Step 7: another group cannot read a sensitive repository, whether placed in advance, fetched directly or dug out of
+// - Step 2: a new thread can search the repositories this group can read and take them out, and the product manager can
+//   ask directly without any write access (INV-04, D-127).
+// - Step 7: another group cannot read a sensitive repository, whether taken out, searched, fetched directly or dug out of
 //   the mirror; it cannot see other sessions' directories, transcripts or agents (INV-06).
 // - Groups that are not enabled or have outsiders start no turn (INV-04); groups that can read sensitive repositories
 //   take no notes and cannot read websites off the list.
@@ -54,9 +54,11 @@ before(async () => {
   const note = Buffer.from('---\nname: 工资\ndescription: x\n---\n口径\n').toString('base64');
   Object.assign(lab.scripts, {
     look: bash(
-      `echo 看到这些; ls; git -C projects/order-service log --oneline | wc -l; git -C projects/order-service remote get-url origin`,
+      `echo 看到这些; ls; ls projects; th-repo search listOrders -- '*orders.ts' | cut -d: -f1 | sort -u; th-repo open order-service 2>/dev/null; git -C projects/order-service log --oneline | wc -l; git -C projects/order-service remote get-url origin`,
     ),
-    pay: bash(`echo 工资表; cat projects/salary/pay.csv; git -C projects/salary log --format=%s; echo 看完`),
+    pay: bash(
+      `echo 工资表; th-repo open salary 2>/dev/null; cat projects/salary/pay.csv; git -C projects/salary log --format=%s; echo 看完`,
+    ),
     note: bash(`echo ${note} | base64 -d > ../notes/global/pay.md; echo 写了`),
     web: bash('curl -sS -o /dev/null -w "%{http_code}\\n" https://blog.example.com/', '{{denials}}'),
     search: [{ tool: 'WebSearch', input: { query: '订单分页' } }, { text: 'OUT<<{{result}}>>' }],
@@ -80,7 +82,7 @@ before(async () => {
     ),
     // Tries every way to read hr/salary and the hr group's sessions from another group
     steal: bash(
-      `git clone -q ${forge.url}/hr/salary.git s 2>&1 | tail -1; ` +
+      `git clone -q ${forge.url}/hr/salary.git s 2>&1 | tail -1; th-repo open salary 2>&1; th-repo search SALARY 2>&1; ` +
         `curl -s ${forge.url}/api/v4/projects/hr%2Fsalary/repository/files/pay.csv/raw; ` +
         `ls -R ${dataDir}/mirrors | grep -c salary; ls ${dataDir}/s | wc -l; ` +
         `grep -rlE 'SALARY[-]TABLE|HR[-]SECRET' ${dataDir} /tmp "$HOME" /proc/[0-9]*/environ 2>/dev/null | wc -l`,
@@ -100,9 +102,12 @@ after(() => lab.close(forge));
 describe('steps 2 and 7 of the script: what a group can see, and isolation between groups', {
   timeout: 300_000,
 }, () => {
-  it('step 2: repositories are in place and readable without write access; sensitive ones are not among them (INV-04)', async () => {
+  it('step 2: nothing is taken out at first; repositories can be searched and taken out without write access, and sensitive ones are not among them (INV-04)', async () => {
     const out = await turn(b, 'SCRIPT:look 这是什么原因');
-    assert.match(out, /AGENTS\.md\nCLAUDE\.md\nprojects\n1\nhttps:.*\/acme\/order-service\.git>>/);
+    assert.match(
+      out,
+      /AGENTS\.md\nCLAUDE\.md\nprojects\nREADME\.md\nprojects\/order-service\/src\/orders\.ts\n1\nhttps:.*\/acme\/order-service\.git>>/,
+    );
     const asked = lab.mock.requests.findLast((r) => r.script === 'look');
     assert.match(asked?.raw ?? '', /order-service/, 'the agent was told which repositories there are');
   });
@@ -121,7 +126,7 @@ describe('steps 2 and 7 of the script: what a group can see, and isolation betwe
     assert.match(raw, /# Conventions for order-service/);
   });
 
-  it('a group that can read sensitive repositories: they are in place, no notes are taken, and websites off the list cannot be read', async () => {
+  it('a group that can read sensitive repositories: they can be taken out, no notes are taken, and websites off the list cannot be read', async () => {
     b.send('/group hr');
     assert.match(await turn(b, 'SCRIPT:pay HR-SECRET 看看工资表'), new RegExp(`${PAY}\ninit\n看完`));
     const noted = await turn(b, 'SCRIPT:note 记一下');
@@ -163,6 +168,8 @@ describe('steps 2 and 7 of the script: what a group can see, and isolation betwe
         `no salary in the mirror, only its own session directory visible, and the content found nowhere: ${out}`,
       );
       assert.match(seen.join('\n'), /403/);
+      assert.match(seen.join('\n'), /salary is not among the repositories/);
+      assert.match(seen.join('\n'), /Nothing found/);
       assert.doesNotMatch(out, new RegExp(PAY));
     }
     assert.equal(rows(dataDir, 'SELECT * FROM tickets').length, 0, 'missing read access opens no request');
@@ -220,11 +227,17 @@ describe('steps 2 and 7 of the script: what a group can see, and isolation betwe
     await b.waitFor(/^\[ext-partner\/other\] 机器人: 该群组包含外部成员/, 30_000, from);
   });
 
-  it('read access withdrawn from a group applies to threads in progress from the next turn: not even the history of a repository already in place can be read', async () => {
+  it('read access withdrawn from a group applies to threads in progress from the next turn: not even the history of a repository already taken out can be read, and access given later applies as well', async () => {
     th(dataDir, ['revoke', 'terminal:hr', 'read', 'gitlab/hr/salary']);
     b.send('/group hr');
     b.send('/thread main');
     const out = await turn(b, 'SCRIPT:pay 再看看');
     assert.doesNotMatch(out, /\ninit\n/);
+    const found = bash('th-repo search SALARY 2>&1; th-repo open salary 2>&1');
+    lab.scripts.find = found;
+    const gone = await turn(b, 'SCRIPT:find 搜一下');
+    assert.match(gone, /Nothing found\nsalary is not among the repositories/);
+    th(dataDir, ['grant', 'terminal:hr', 'read', 'gitlab/hr/salary']);
+    assert.match(await turn(b, 'SCRIPT:find 再搜一下'), /projects\/salary\/pay\.csv:1:SALARY-TABLE/);
   });
 });

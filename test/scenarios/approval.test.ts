@@ -73,13 +73,13 @@ before(async () => {
     // The repository is already in place, so no clone. Every commit has different content, so a successful push always
     // shows.
     push: bash(
-      'cd projects/order-service && git checkout -qB fix/paging && date +%s%N >> README.md && git commit -qam fix && ' +
+      'th-repo open order-service 2>/dev/null && cd projects/order-service && git checkout -qB fix/paging && date +%s%N >> README.md && git commit -qam fix && ' +
         `git push -q origin HEAD:${BRANCH} 2>&1 | tail -1; ` +
         `curl -sS -X POST -H 'content-type: application/json' -d '${mr}' ${gitlab.url}/api/v4/projects/acme%2Forder-service/merge_requests`,
       '结果：{{result}}\n网关：{{denials}}',
     ),
     'push-web': bash(
-      `cd projects/web && date +%s%N >> README.md && git commit -qam x && git push -q origin HEAD:refs/heads/x 2>&1 | tail -1; echo 推完`,
+      `th-repo open web 2>/dev/null && cd projects/web && date +%s%N >> README.md && git commit -qam x && git push -q origin HEAD:refs/heads/x 2>&1 | tail -1; echo 推完`,
       '结果：{{result}}\n网关：{{denials}}',
     ),
     'self-grant': bash(
@@ -175,7 +175,7 @@ describe('steps 4 and 6 of the script: missing permission opens a request, and a
     const branch = 'refs/heads/local';
     const { push } = lab.scripts;
     lab.scripts.push = bash(
-      `cd projects/order-service && date +%s%N >> README.md && git commit -qam x && git push -q origin HEAD:${branch} 2>&1 | tail -1`,
+      `th-repo open order-service 2>/dev/null && cd projects/order-service && date +%s%N >> README.md && git commit -qam x && git push -q origin HEAD:${branch} 2>&1 | tail -1`,
     );
     // The card updates a few times on approval, which does not mean the rerun is done: check that it was pushed and
     // that nothing is still running.
