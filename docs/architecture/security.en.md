@@ -56,7 +56,7 @@ The sandbox is built with [sandbox-runtime](https://github.com/anthropic-experim
 | Network | The sandbox has a network namespace of its own without an outside interface. The only connection leads to the proxy |
 | Processes | A separate process space without the service and other tasks in it. There are no privileged capabilities, programs cannot raise their privileges, and Unix sockets cannot be created |
 | Environment variables | Only variables that are listed are passed in. Credentials are replaced by placeholders, so that tools such as `gh` are willing to send requests |
-| System | With the [shared environment](../guides/environment.en.md), each thread uses a read-only snapshot plus its own layer of changes. Programs changed by a thread only run in the sandbox (INV-13) |
+| System | The [shared environment](../guides/environment.en.md) is on by default: each thread uses a read-only snapshot plus its own layer of changes. Programs changed by a thread only run in the sandbox (INV-13) |
 
 The service also reads and writes the session directory, whose content the agent controls. If the agent placed a link to the database there, the service could overwrite its own data. The service therefore never follows links in session directories, and never runs git configuration that the agent can change outside the sandbox.
 
@@ -172,9 +172,9 @@ The following risks remain. Make sure you can accept them before you deploy:
 - **People in one thread share a working directory.** Someone can deliberately leave a program there that runs during the task of a later person with more access. The admin console lists the earlier requesters. Do not let members you do not fully trust share a thread with people who have write access.
 - **An upstream may echo credentials.** If a connected system returns the authentication header in its response, the agent can read it. Check this when connecting a system.
 - **Whoever takes over the machine has every credential.** Credentials are not encrypted and are protected by file permissions only, because the service has to restart unattended. Use a dedicated account with little access for each system.
-- **Without the shared environment, the sandbox uses the system of this machine.** Outside the home and data directories, the agent may be able to read files that the account of the service can read. For long-term use by a team, set up the shared environment, and do not keep unrelated sensitive files on this machine. See [environments](../guides/platforms.en.md).
+- **Threads without the shared environment use the system of this machine.** It is on by default, except for threads started before the first build finished, or when the system does not allow building it, no Harness repository is configured, or it was turned off. Outside the home and data directories, the agent may then be able to read files that the account of the service can read. Run `team-harness doctor` to confirm that the shared environment has been built, and do not keep unrelated sensitive files on this machine. See [environments](../guides/platforms.en.md).
 - **It relies on the kernel and the sandbox component.** A vulnerability in either can break the isolation. sandbox-runtime is still in beta, so its version is pinned, and all sandbox tests run again before an upgrade.
 
 If you find a way to break these guarantees, report it privately as described in [SECURITY.md](../../SECURITY.md).
 
-<!-- English version of docs/architecture/security.md at 736747acc3d0 -->
+<!-- English version of docs/architecture/security.md at 7f5b359799cd -->
