@@ -1,9 +1,9 @@
 <!doctype html>
 <!--
-  Source of the diagrams in the README and docs/architecture/, in both languages, light and dark.
+  Source of the diagrams in the README, docs/architecture/ and docs/guides/, in both languages, light and dark.
   Render them again with render.sh in this directory after changing this file, and check that the alt texts still match.
 
-  Open with #diagram,language,theme: how, architecture, modules or security; en or zh; light or dark.
+  Open with #diagram,language,theme: how, architecture, modules, security, isolation or commands; en or zh; light or dark.
   Boxes are placed by hand: x, y, width, height. Icons: Lucide (ISC), see THIRD_PARTY_LICENSES.md.
 -->
 <meta charset="utf-8">
@@ -24,6 +24,7 @@
   .frame.fill { background: var(--inner); border-color: var(--line); }
   .frame > b { position: absolute; left: 14px; top: 9px; font-size: 13px; } .frame > b span { color: var(--soft); font-weight: 400; margin-left: 6px; }
   .box.key { border: 1.5px solid var(--blue); background: var(--blue-pale); }
+  .box.room { border: 2.5px solid var(--green); } .box.desk { border: 1.5px dashed var(--wire); box-shadow: none; } .box.gone { border-style: dashed; background: none; box-shadow: none; }
   .box.stack::before, .box.stack::after { content: ""; position: absolute; z-index: -1; inset: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
   .box.stack::before { transform: translate(5px, -5px); } .box.stack::after { transform: translate(10px, -10px); z-index: -2; }
   .head { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; line-height: 1.25; }
@@ -74,6 +75,10 @@
     shield: '<path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.700a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
     chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
     warn: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+    lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+    house: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    terminal: '<path d="M12 19h8"/><path d="m4 17 6-6-6-6"/>',
     ok: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
   };
   const icon = (n) => `<svg class="i" viewBox="0 0 24 24">${ICONS[n]}</svg>`;
@@ -246,8 +251,43 @@
     return 698;
   };
 
-  const height = { how, architecture, modules, security }[name]();
-  const markers = ['wire', 'blue', 'amber', 'green'].map((c) => `<marker id="${c}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--${c})"/></marker>`).join('');
+  const isolation = () => {
+    const thread = (x, name, cls, color, ...chips) => box(x, 66, 180, 172, head('bot', color, name) + chips.map((c) => chip(...c)).join(''), cls);
+    const own = ['folder', 'gray', t('Own <code>ws/</code>', '自己的 <code>ws/</code>')];
+    frame(24, 24, 440, 476, t('Sandbox mode', '沙箱模式'), t('a locked room for each thread', '每个话题一个上锁的房间'));
+    for (const [x, n] of [[40, 'A'], [268, 'B']])
+      thread(x, t(`Thread ${n}`, `话题 ${n}`), 'room', 'green', own, ['plug', 'gray', t('Own <code>/tmp</code>, ports', '自己的 <code>/tmp</code>、端口')], ['lock', 'green', t('Sees nothing outside', '看不到房间外')]);
+    label(244, 152, `<span class="tile green">${icon('lock')}</span>`, 'bare');
+    box(40, 296, 408, 78, head('server', 'teal', t('Shared environment', '共用环境')) + text(t('The whole system in the room, read-only underneath', '房间里的整套系统；底层只读，改动各存各的')));
+    for (const x of [130, 358]) { wire([[x, 296], [x, 238]]); label(x, 268, t('is its system', '作为它的系统'), 'in'); }
+    box(40, 406, 408, 78, head('house', 'gray', t('Files and logins of this machine', '本机的文件和登录')) + text(t('Do not exist in the room', '在房间里不存在')), 'gone');
+    frame(496, 24, 440, 476, t('Direct mode', '直连模式'), t('desks in one open room', '同一个房间里，各用各的桌子'));
+    for (const [x, n] of [[512, 'A'], [740, 'B']])
+      thread(x, t(`Thread ${n}`, `话题 ${n}`), 'desk', 'amber', own, ['plug', 'amber', t('Shared <code>/tmp</code>, ports', '共用 <code>/tmp</code>、端口')], ['warn', 'amber', t('Can access others', '能读写其他话题')]);
+    wire([[692, 152], [740, 152]], { color: 'amber', both: true });
+    box(512, 296, 408, 78, head('house', 'amber', t('Files and logins of this machine', '本机的文件和登录')) + text(t('Home directory, <code>/tmp</code>, ports: shared by all', '主目录、<code>/tmp</code>、端口：所有话题共用')));
+    for (const x of [602, 830]) { wire([[x, 238], [x, 296]], { color: 'amber' }); label(x, 264, t('reads and writes', '可读写'), 'in'); }
+    box(512, 406, 408, 78, head('server', 'teal', t('Shared environment', '共用环境')) + text(t('A toolbox: only its commands are borrowed', '一个工具箱：只借用里面的命令')));
+    return 524;
+  };
+
+  const commands = () => {
+    box(24, 132, 176, 112, head('bot', 'teal', t('Agent', '智能体')) + text(t('Direct mode, runs on this machine', '直连模式，在本机运行')));
+    box(280, 40, 250, 104, `${head('terminal', 'gray', t('Commands of this machine', '本机的命令'))}${text('<code>cat</code> <code>git</code> <code>curl</code>', t('Run on this machine', '在本机执行'))}`);
+    box(280, 232, 250, 104, `${head('terminal', 'teal', t("Commands from the team's script", '团队脚本安装的命令'))}${text('<code>python3</code> <code>node</code> <code>gh</code>', t('Run in the shared environment', '在共用环境中执行'))}`);
+    box(664, 24, 272, 92, head('computer', 'gray', t('System of this machine', '本机的系统目录')) + text(t('Its own <code>/etc</code> and <code>/usr</code>', '本机的 <code>/etc</code>、<code>/usr</code>')));
+    box(664, 142, 272, 92, head('folder', 'green', t('The same files', '同一份文件')) + text(t('Working directory, home directory, <code>/tmp</code>', '工作目录、主目录、<code>/tmp</code>')));
+    box(664, 260, 272, 92, head('server', 'teal', t('System of the shared environment', '共用环境的系统目录')) + text(t('Another <code>/etc</code> and <code>/usr</code>', '另一套 <code>/etc</code>、<code>/usr</code>')));
+    wire([[200, 170], [240, 170], [240, 92], [280, 92]]); wire([[200, 206], [240, 206], [240, 284], [280, 284]], { color: 'teal' });
+    wire([[530, 70], [664, 70]]); label(597, 70, t('sees', '看到'));
+    wire([[530, 306], [664, 306]], { color: 'teal' }); label(597, 306, t('sees', '看到'));
+    wire([[530, 116], [597, 116], [597, 174], [664, 174]], { color: 'green' });
+    wire([[530, 260], [597, 260], [597, 202], [664, 202]], { color: 'green' });
+    return 376;
+  };
+
+  const height = { how, architecture, modules, security, isolation, commands }[name]();
+  const markers = ['wire', 'blue', 'amber', 'green', 'teal'].map((c) => `<marker id="${c}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--${c})"/></marker>`).join('');
   document.body.innerHTML = `<div id="stage" style="height:${height}px">${html}<svg id="wires" width="960" height="${height}"><defs>${markers}</defs>${wires}</svg></div>`;
   // Labels go above the lines.
   for (const l of document.querySelectorAll('.label')) document.getElementById('stage').append(l);
