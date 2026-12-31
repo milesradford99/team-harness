@@ -1,6 +1,16 @@
 // Installs source code as a version and makes it the current one. install.sh uses this through scripts/install.ts,
 // before dependencies are installed, so it only uses what Node itself provides.
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { exec } from './exec.ts';
@@ -32,6 +42,22 @@ function link(prefix: string, root: string) {
     `exec node ${flags} ${quote(cli)} "$@"`,
   ];
   writeFileSync(file, `${lines.join('\n')}\n`, { mode: 0o755 });
+}
+
+/**
+ * Deletes an installation: all its versions, the command that leads to it and the Node.js install.sh downloaded for it.
+ * A command of the same name that leads elsewhere stays.
+ */
+export function removeInstalled(root: string) {
+  const file = join(dirname(dirname(root)), 'bin/team-harness');
+  const kind = lstatSync(file, { throwIfNoEntry: false });
+  const text = kind?.isFile() ? readFileSync(file, 'utf8') : '';
+  const cli = kind?.isSymbolicLink() ? file : /'([^']+\/current\/dist\/brain\/cli\.js)'/.exec(text)?.[1];
+  if (cli && existsSync(cli) && realpathSync(cli).startsWith(`${realpathSync(root)}/`)) {
+    rmSync(file);
+    if (text.includes(`'${join(OWN_NODE, 'bin')}'`)) rmSync(OWN_NODE, { recursive: true, force: true });
+  }
+  rmSync(root, { recursive: true, force: true });
 }
 
 /**

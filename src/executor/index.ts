@@ -21,6 +21,7 @@ export { byModel, type SdkTurnUsage, sdkUsage } from './sdk-usage.ts';
 export { MAX_DATA_DIR } from './session-dir.ts';
 export { ORIGIN as SNAPSHOT_ORIGIN } from './snapshot-scripts.ts';
 export {
+  removeDataDir,
   retrySnapshot,
   type SnapshotOptions,
   Snapshots,

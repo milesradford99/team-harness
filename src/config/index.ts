@@ -44,6 +44,7 @@ export {
 } from './checks.ts';
 export { DEFAULT_SETUP } from './default-setup.ts';
 export { createHarnessRepo, type HarnessOptions, type ToolFiles } from './harness.ts';
+export { removeInstalled } from './install.ts';
 export type { LineSettings } from './line-settings.ts';
 export { readRules, saveRules, useLocalHarness } from './local-harness.ts';
 export * as localModel from './local-model.ts';

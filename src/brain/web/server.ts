@@ -17,7 +17,7 @@ import { checkLatest } from './console/version.ts';
 import { Form, type Moved, type Reply, type Runner, type Screen, type Visit, type Web } from './context.ts';
 import { adoptOld } from './guide.ts';
 import { html } from './html.ts';
-import { page } from './layout.ts';
+import { lastPage, page } from './layout.ts';
 import { repairQuietly } from './repair.ts';
 import { ACTS, BACK, FILES, find, PARTS } from './routes.ts';
 
@@ -142,6 +142,14 @@ class Site {
     }
     if (!same(first, this.#token))
       return send(res, 403, tr`The link is invalid or has expired. Run team-harness again in the terminal.`);
+    if (this.#w.gone) {
+      const nonce = random();
+      return send(res, 200, lastPage(this.#w.gone, { base: this.base, nonce }), {
+        nonce,
+        // Other tabs that are still asking for a part move on to it as well.
+        ...(path.startsWith('part/') ? { done: './' } : {}),
+      });
+    }
     if (req.method === 'POST') return this.#act(path, req, res, visit);
     if (req.method !== 'GET') return send(res, 405, tr`This request method is not supported.`);
     if (path.startsWith('file/')) return this.#file(path.slice('file/'.length), visit, res);
@@ -240,6 +248,8 @@ export interface StartOptions {
   resume?: Resume;
   /** Called after changing the version or the language; run.ts does the handover. */
   moved?: Moved;
+  /** Called some time after uninstalling. */
+  leave?: () => void;
   /** All parts of the prompts; if missing, reads the ones generated when packaging. */
   catalog?: Section[];
 }
@@ -261,6 +271,7 @@ export async function startWeb(state: State, o: StartOptions = {}): Promise<WebS
     ...(versions ? { versions } : {}),
     ...(source ? { source } : {}),
     ...(o.moved ? { moved: o.moved } : {}),
+    ...(o.leave ? { leave: o.leave } : {}),
   };
   adoptOld(w);
   void checkLatest(w);
