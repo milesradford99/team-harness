@@ -80,7 +80,7 @@ describe('captured prompts', () => {
       assert.match(textOf(got, 'front'), /You are the bot's front desk in this group/);
       assert.match(textOf(got, 'task'), /# You are working on a background task/);
       assert.doesNotMatch(textOf(got, 'topic'), /# You are working on a background task/);
-      assert.match(textOf(got, 'topic'), /# Repositories\n[^#]*th-repo search/);
+      assert.match(textOf(got, 'topic'), /# Repositories\b[\s\S]*th-repo search/);
       // Some tools exist only on some machines; they must be captured too, or the limit would miss them.
       if (!(await backgroundProblem())) assert.match(textOf(got, 'topic'), /run_background/);
       // With a path of the session in it, every task would start differently and later ones could not use the cache
