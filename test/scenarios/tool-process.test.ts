@@ -98,8 +98,8 @@ describe('the sandbox of a tool process (INV-17)', { timeout: 180_000 }, () => {
     delete process.env.TH_TEST_LEAK;
     assert.doesNotMatch(r.out + r.err, /top-secret|--test/);
     assert.ok(existsSync(secret) && secret.startsWith(homedir()));
-    // Of the machine, only the system directories.
-    const { out } = await sh('ls -A /run /var /opt /mnt /srv 2>/dev/null | grep -v ":$"; ls /usr | grep -x bin');
+    // Of the machine, only the system directories. Not /opt: on CI machines Node.js is there, which is opened.
+    const { out } = await sh('ls -A /run /var /mnt /srv 2>/dev/null | grep -v ":$"; ls /usr | grep -x bin');
     assert.equal(out.trim(), 'bin');
   });
 

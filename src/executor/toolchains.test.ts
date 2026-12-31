@@ -101,6 +101,9 @@ describe('INV-01: toolchains in the home directory', () => {
       process.env.NODE_EXTRA_CA_CERTS = join(home, 'ca.pem');
       const opened = machineRules([]).allowRead;
       assert.ok(opened.includes(join(root, 'bin')) && opened.includes(join(home, 'ca.pem')));
+      symlinkSync(join(home, 'ca.pem'), join(links, 'ca.pem'));
+      process.env.NODE_EXTRA_CA_CERTS = join(links, 'ca.pem');
+      assert.ok(machineRules([]).allowRead.includes(join(home, 'ca.pem')), 'what a link leads to is opened');
       process.env.NODE_EXTRA_CA_CERTS = join(home, 'gone.pem');
       assert.ok(!machineRules([]).allowRead.includes(join(home, 'gone.pem')));
     } finally {

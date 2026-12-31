@@ -180,7 +180,7 @@ export function homeRules(argv: string[]): { denyRead: string[]; allowRead: stri
  */
 export function machineRules(argv: string[]): { denyRead: string[]; allowRead: string[] } {
   const ca = process.env.NODE_EXTRA_CA_CERTS;
-  const files = [...programFiles(argv), ...(ca && existsSync(ca) ? [ca] : [])];
+  const files = [...programFiles(argv), ...(ca && existsSync(ca) ? [ca, real(ca)] : [])];
   return { denyRead: [...hiddenDirs(), ...homeRules(argv).denyRead], allowRead: files.filter(hidden) };
 }
 
