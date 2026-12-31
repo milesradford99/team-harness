@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { BrainProcess, processesWith, until } from '../support/brain.ts';
+import { BrainProcess, isRunning, processesWith, until } from '../support/brain.ts';
 import { accessConfig, bash, Lab, turn } from '../support/lab.ts';
 import { MockForge } from '../support/mock-forge.ts';
 import { installPackage } from '../support/package.ts';
@@ -117,7 +117,7 @@ describe('installing from nothing', { timeout: 300_000 }, () => {
     const b = start();
     assert.match(await turn(b, '还记得吗'), /这是我们的第 3 轮对话/);
     b.send('SCRIPT:sleep x');
-    await until(() => processesWith('sleep 297.6161').length > 0, 60_000, 'sleep is running in the sandbox');
+    await until(() => isRunning('sleep 297.6161'), 60_000, 'sleep is running in the sandbox');
     b.kill('SIGKILL');
     await b.exited;
     await new Promise((r) => setTimeout(r, 3000));

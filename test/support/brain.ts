@@ -184,6 +184,19 @@ export function processesWith(marker: string): number[] {
 }
 
 /**
+ * Whether this very command is running, such as `sleep 299.1`. A shell that will run it later has it in its command line
+ * too, so processesWith finds it before the steps in front of it are done.
+ */
+export const isRunning = (command: string): boolean =>
+  processesWith(command).some((pid) => {
+    try {
+      return readFileSync(`/proc/${pid}/cmdline`, 'utf8').replaceAll('\0', ' ').trimEnd() === command;
+    } catch {
+      return false;
+    }
+  });
+
+/**
  * Waits until every process whose command line contains marker has exited; when some remain, the error names them: pid,
  * parent, state, age and command line.
  */
