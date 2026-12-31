@@ -142,6 +142,13 @@ cd team-harness
 
 在沙箱模式下，Team Harness 保证两件事：**凭据不进入沙箱，没有权限的资源无法写入。** 背后的[规则](docs/architecture/invariants.md)都有对应的测试。
 
+- **智能体的整个进程都在沙箱里**，没有自己的网络出口，因此不必逐条询问命令。
+- **每一轮使用独立的代理**，请求属于谁由进程之间的通道决定，请求内容无法冒充。
+- **凭据只在沙箱外附加到请求头**；使用 GitHub App 时现用现签，范围不超过这一轮的权限。
+- **带凭据的请求只能发往列明的地址**，接入系统时自动用变形地址攻击一遍，检查配置有没有漏洞。
+
+威胁、请求的全过程、关键取舍和验证方法见[沙箱与网关：安全设计](docs/architecture/security.md)。
+
 除此之外不作保证。例如，提示词注入可能通过允许的请求带出智能体读到的内容；直连模式既不保护凭据，也不限制权限。已接受的风险和理由见[安全目标](docs/decisions/security.md)。
 
 报告安全漏洞请参阅 [SECURITY.md](SECURITY.md)，请勿公开提交 issue。
@@ -190,7 +197,7 @@ cd team-harness
 | **安装** | [安装指南](docs/guides/install.md) · [接入飞书](docs/guides/feishu.md) · [账号](docs/guides/accounts.md) · [运行环境](docs/guides/platforms.md) · [直连模式](docs/guides/direct.md) |
 | **使用** | [任务页](docs/guides/tasks.md) · [定时任务](docs/guides/schedules.md) · [连接自己的电脑](docs/guides/computers.md) |
 | **管理** | [权限](docs/guides/access.md) · [工具和系统](docs/guides/tools.md) · [共用环境](docs/guides/environment.md) · [网络线路](docs/guides/line.md) |
-| **了解设计** | [设计原则](docs/design.md) · [架构](docs/architecture/README.md) · [不变量](docs/architecture/invariants.md) · [模块](docs/modules/) · [设计决策](docs/decisions/README.md) · [验证结论](docs/evidence.md) |
+| **了解设计** | [设计原则](docs/design.md) · [架构](docs/architecture/README.md) · [安全设计](docs/architecture/security.md) · [不变量](docs/architecture/invariants.md) · [模块](docs/modules/) · [设计决策](docs/decisions/README.md) · [验证结论](docs/evidence.md) |
 
 ## 开发
 

@@ -89,8 +89,10 @@ const docs = [
   'docs/acceptance.md',
   'docs/architecture/README.md',
   'docs/architecture/invariants.md',
+  'docs/architecture/security.md',
   'docs/architecture/README.en.md',
   'docs/architecture/invariants.en.md',
+  'docs/architecture/security.en.md',
   ...walk([]).filter((p) => /^docs\/(decisions|modules)\/.+\.md$/.test(p)),
 ];
 for (const f of docs) {
