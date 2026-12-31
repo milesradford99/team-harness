@@ -13,6 +13,9 @@ home="$(dscl . -read "/Users/${user}" NFSHomeDirectory | sed 's/^NFSHomeDirector
 root="${home}/.team-harness-vm"
 as_user() { launchctl asuser "${uid}" sudo -u "${user}" env HOME="${home}" "$@"; }
 
+tar -xf "${from}/package.tar" -C "${from}" --no-same-owner
+rm "${from}/package.tar"
+
 # The first language in the settings.
 language=en
 case "$(as_user defaults read -g AppleLanguages 2>/dev/null | sed -n 2p)" in *zh*) language=zh ;; esac

@@ -15,8 +15,8 @@ sudo installer -pkg "$1" -target / -verboseR || { sudo tail -n 60 /var/log/insta
 [ ! -e "/Library/Application Support/Team Harness" ] || fail "the files are still in the shared place"
 [ "$(stat -f %Su "${root}/package/from")" = "$(id -un)" ] || fail "the files belong to someone else"
 [ -x "/Applications/Team Harness.app/Contents/MacOS/team-harness" ] || fail "the app is missing"
-[ -z "$(git -C "${source}" status --porcelain)" ] || fail "the source has changed on the way"
 [ "$(git -C "${source}" rev-parse HEAD)" = "$(git rev-parse HEAD)" ] || fail "it is another commit"
+[ -z "$(git -C "${source}" status --porcelain)" ] || fail "the source has changed on the way"
 
 # What starts with the computer has to be what install.ts expects, or it asks for the password a second time.
 cp -R "${root}/package/node" "${root}/node"

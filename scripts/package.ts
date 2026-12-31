@@ -15,6 +15,8 @@ const HERE = join(ROOT, 'scripts/package');
 const { version, repository } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 const FROM: string = repository.url.replace(/^git\+|\.git$/g, '');
 const ID = 'com.team-harness.installer';
+/** Only this one reads zip files; that of Git comes first in some shells. */
+const WINDOWS_TAR = join(process.env.SystemRoot ?? '', 'System32/tar.exe');
 
 const run = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { stdio: ['ignore', 'inherit', 'inherit'] });
 
@@ -37,9 +39,7 @@ async function node(platform: string, to: string) {
   if (createHash('sha256').update(content).digest('hex') !== sum) throw new Error(`${file}: wrong checksum`);
   const dir = mkdtempSync(join(tmpdir(), 'th-node-'));
   writeFileSync(join(dir, file), content);
-  // Only the tar of Windows reads zip files; that of Git comes first in some shells.
-  const tar = windows ? join(process.env.SystemRoot ?? '', 'System32/tar.exe') : 'tar';
-  run(tar, '-xf', join(dir, file), '-C', dir);
+  run(windows ? WINDOWS_TAR : 'tar', '-xf', join(dir, file), '-C', dir);
   const program = windows ? 'node.exe' : 'bin/node';
   mkdirSync(join(to, 'bin'), { recursive: true });
   for (const f of [program, 'LICENSE']) cpSync(join(dir, name, f), join(to, f));
@@ -53,23 +53,34 @@ export function source(to: string) {
   run('git', '-C', to, 'remote', 'set-url', 'origin', `${FROM}.git`);
 }
 
-async function payload(platform: string, to: string) {
-  mkdirSync(to, { recursive: true });
-  source(join(to, 'source'));
-  writeFileSync(join(to, 'from'), `${FROM}\n`);
-  await node(platform, join(to, 'node'));
+/**
+ * Everything in one file, package.tar in the directory to. pkgbuild leaves out .git and lets the installer move whatever
+ * looks like an app to where one of that name is already; Inno Setup passes over hidden files.
+ */
+async function payload(platform: string, work: string, to: string, more: (files: string) => string[] = () => []) {
+  const files = join(work, 'files');
+  for (const d of [files, to]) mkdirSync(d, { recursive: true });
+  source(join(files, 'source'));
+  writeFileSync(join(files, 'from'), `${FROM}\n`);
+  await node(platform, join(files, 'node'));
+  const parts = ['source', 'node', 'from', ...more(files)];
+  run(platform.startsWith('win') ? WINDOWS_TAR : 'tar', '-cf', join(to, 'package.tar'), '-C', files, ...parts);
 }
 
 async function mac(arch: 'arm64' | 'x64', out: string, work: string) {
-  const files = join(work, 'files');
-  await payload(`darwin-${arch}`, files);
-  cpSync(join(HERE, 'mac/setup.command'), join(files, 'setup.command'));
-  cpSync(join(HERE, 'mac/app'), join(files, 'app'), { recursive: true });
-  for (const f of ['setup.command', 'app/Contents/MacOS/team-harness']) chmodSync(join(files, f), 0o755);
+  const root = join(work, 'root');
+  // Otherwise macOS adds a file with its own notes for some of them.
+  process.env.COPYFILE_DISABLE = '1';
+  await payload(`darwin-${arch}`, work, root, (files) => {
+    cpSync(join(HERE, 'mac/setup.command'), join(files, 'setup.command'));
+    cpSync(join(HERE, 'mac/app'), join(files, 'app'), { recursive: true });
+    for (const f of ['setup.command', 'app/Contents/MacOS/team-harness']) chmodSync(join(files, f), 0o755);
+    return ['setup.command', 'app'];
+  });
   chmodSync(join(HERE, 'mac/scripts/postinstall'), 0o755);
   const place = ['--install-location', '/Library/Application Support/Team Harness'];
   const about = ['--identifier', ID, '--version', version, '--scripts', join(HERE, 'mac/scripts')];
-  run('pkgbuild', '--root', files, ...place, ...about, join(work, 'files.pkg'));
+  run('pkgbuild', '--root', root, ...place, ...about, join(work, 'files.pkg'));
   const text = readFileSync(join(HERE, 'mac/distribution.xml'), 'utf8')
     .replaceAll('@ID@', ID)
     .replaceAll('@INTEL@', String(arch === 'x64'));
@@ -80,11 +91,7 @@ async function mac(arch: 'arm64' | 'x64', out: string, work: string) {
 }
 
 async function windows(out: string, work: string) {
-  const files = join(work, 'files');
-  await payload('win-x64', files);
-  // One file, because Inno Setup would pass over hidden ones, such as .git.
-  const tar = join(process.env.SystemRoot ?? '', 'System32/tar.exe');
-  run(tar, '-cf', join(work, 'package.tar'), '-C', files, 'source', 'node', 'from');
+  await payload('win-x64', work, work);
   const iscc = join(process.env['ProgramFiles(x86)'] ?? '', 'Inno Setup 6/ISCC.exe');
   run(iscc, '/Qp', `/DVersion=${version}`, `/DWork=${work}`, `/O${out}`, join(HERE, 'windows/setup.iss'));
   renameSync(join(out, 'setup.exe'), join(out, `Team-Harness-${version}-windows.exe`));
