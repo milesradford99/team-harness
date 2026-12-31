@@ -52,7 +52,12 @@ The sandbox without the shared environment uses the tools installed on this mach
 
 ## Working directory and isolation
 
-Both modes start in the same place: each thread has its own directory, and the agent starts in `ws/` inside it. Several bots in one thread each have their own. The difference is what it can reach from there. In sandbox mode the system enforces the isolation; in direct mode each thread merely uses its own directory.
+Both modes start in the same place: each thread has its own directory, and the agent starts in `ws/` inside it. Several bots in one thread each have their own. The difference is what it can reach from there. In sandbox mode the system enforces the isolation; in direct mode each thread merely uses its own directory. Think of a locked room for each thread, and of desks in one open room.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/isolation-en-dark.png">
+  <img src="../assets/diagrams/isolation-en-light.png" width="960" alt="Isolation in the two modes, with the shared environment available. Sandbox mode: threads A and B are each in a locked room with their own ws/, /tmp and ports, and see nothing outside. The shared environment is the whole system in the room, read-only underneath. Files and logins of this machine do not exist in the room. Direct mode: both threads have a desk in one open room, with their own ws/ but shared /tmp and ports, and can access other threads. The home directory and logins of this machine are shared by all threads, which can read and write them. The shared environment is a toolbox: only its commands are borrowed.">
+</picture>
 
 ```text
 ~/.team-harness/          data directory
@@ -87,6 +92,11 @@ With a [fixed working directory](direct.en.md#a-fixed-working-directory) in dire
 
 In direct mode the agent runs on this machine and only borrows commands from the shared environment. Commands installed by the team's script, such as `python3` and `node`, run in the shared environment; others run on this machine. They see different directories:
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/commands-en-dark.png">
+  <img src="../assets/diagrams/commands-en-light.png" width="960" alt="Where commands run in direct mode. The agent runs on this machine. Its commands, such as cat, git and curl, run on this machine and see its /etc and /usr. Commands from the team's script, such as python3, node and gh, run in the shared environment and see another /etc and /usr. For both, the working directory, the home directory and /tmp are the same files.">
+</picture>
+
 | | Commands of this machine | Commands of the shared environment |
 |---|---|---|
 | Working directory, home directory, `/tmp` | Those of this machine | Those of this machine, with the same content |
@@ -120,4 +130,4 @@ The log under "Service status" lists errors and warnings first and merges identi
 
 For other tools, just ask the bot in a thread, for example "run `gh --version` and tell me the result".
 
-<!-- English version of docs/guides/platforms.md at 109f9c697e5d -->
+<!-- English version of docs/guides/platforms.md at d13691c60fdf -->

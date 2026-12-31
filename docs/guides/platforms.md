@@ -52,7 +52,12 @@
 
 ## 工作目录和隔离
 
-两种模式的起点相同：每个话题有自己的目录，智能体在其中的 `ws/` 启动；一个话题中有多个机器人时，各有各的目录。区别在于从这里往外能访问什么：沙箱模式由系统强制隔离，直连模式只是各用各的目录。
+两种模式的起点相同：每个话题有自己的目录，智能体在其中的 `ws/` 启动；一个话题中有多个机器人时，各有各的目录。区别在于从这里往外能访问什么：沙箱模式由系统强制隔离，像每个话题一个上锁的房间；直连模式只是各用各的目录，像同一个房间里的几张桌子。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/isolation-zh-dark.png">
+  <img src="../assets/diagrams/isolation-zh-light.png" width="960" alt="两种模式的隔离对比，以共用环境可用为例。沙箱模式：话题 A 和话题 B 各在一个上锁的房间里，有自己的 ws/、/tmp 和端口，看不到房间外；共用环境是房间里的整套系统，底层只读，改动各存各的；本机的文件和登录在房间里不存在。直连模式：两个话题在同一个房间里各用各的桌子，有自己的 ws/，共用 /tmp 和端口，能读写其他话题；本机的主目录和登录由所有话题共用，可读写；共用环境只是一个工具箱，只借用里面的命令。">
+</picture>
 
 ```text
 ~/.team-harness/          数据目录
@@ -86,6 +91,11 @@
 ### 直连模式中的共用环境
 
 直连模式的智能体在本机运行，只借用共用环境中的命令。团队脚本安装的命令（例如 `python3`、`node`）在共用环境中执行，其他命令在本机执行。两者看到的目录不同：
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/commands-zh-dark.png">
+  <img src="../assets/diagrams/commands-zh-light.png" width="960" alt="直连模式中命令的去向。智能体在本机运行。cat、git、curl 等本机的命令在本机执行，看到本机的 /etc 和 /usr；python3、node、gh 等团队脚本安装的命令在共用环境中执行，看到另一套 /etc 和 /usr。两类命令看到的工作目录、主目录和 /tmp 是同一份文件。">
+</picture>
 
 | | 本机的命令 | 共用环境的命令 |
 |---|---|---|
