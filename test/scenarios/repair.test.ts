@@ -138,7 +138,7 @@ describe('one-click repair', { skip, timeout: 120_000 }, () => {
     assert.match(text((await w.press('recheck', {})).body), /仍有检查项未通过/);
     // Installed by the real apt-get it would be a link to the system's own.
     symlinkSync('/usr/bin/newuidmap', join(m.bin, 'newuidmap'));
-    await w.press('recheck', {});
+    assert.match(text((await w.press('recheck', {})).body), /运行环境检查通过。/);
     const fixed = text((await w.open('guide/machine')).body);
     assert.match(fixed, /运行环境检查通过.*开始配置/);
     assert.doesNotMatch(fixed, /暂时使用本机工具/);

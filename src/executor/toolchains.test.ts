@@ -88,6 +88,28 @@ describe('INV-01: toolchains in the home directory', () => {
     assert.ok(allowRead.includes(join(home, '.local/bin')));
   });
 
+  it('INV-01: a tool that a link in a system directory leads to is opened too, and the certificate of a private CA only if it exists', () => {
+    // As with /usr/local/bin/go -> /opt/go/bin/go; /dev/shm is a system directory this test may write to.
+    const links = mkdtempSync('/dev/shm/th-t');
+    const ca = process.env.NODE_EXTRA_CA_CERTS;
+    try {
+      const root = join(home, 'apart/go');
+      program('apart/go/bin/go', `echo ${root}`);
+      symlinkSync(join(root, 'bin/go'), join(links, 'go'));
+      process.env.PATH = links;
+      writeFileSync(join(home, 'ca.pem'), '');
+      process.env.NODE_EXTRA_CA_CERTS = join(home, 'ca.pem');
+      const opened = machineRules([]).allowRead;
+      assert.ok(opened.includes(join(root, 'bin')) && opened.includes(join(home, 'ca.pem')));
+      process.env.NODE_EXTRA_CA_CERTS = join(home, 'gone.pem');
+      assert.ok(!machineRules([]).allowRead.includes(join(home, 'gone.pem')));
+    } finally {
+      rmSync(links, { recursive: true, force: true });
+      if (ca === undefined) delete process.env.NODE_EXTRA_CA_CERTS;
+      else process.env.NODE_EXTRA_CA_CERTS = ca;
+    }
+  });
+
   it('self-check: tries them in a real sandbox and tells usable ones from unusable ones', async () => {
     symlinkSync(node, join(home, 'node-link'));
     program('broken/go', 'echo 缺少标准库 >&2; exit 3');
