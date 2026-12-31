@@ -11,6 +11,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -133,6 +134,7 @@ require("child_process").spawn(command, args, { env, detached: true, stdio: ["ig
       TH_HOST_LOOK_MS: '100',
       TH_HOST_PROXY_PORT: String(testPort()),
       TH_HOST_DAEMONS: join(dir, 'daemons'),
+      TH_HOST_APPS: join(dir, 'apps'),
     };
   });
   after(async () => {
@@ -237,15 +239,42 @@ require("child_process").spawn(command, args, { env, detached: true, stdio: ["ig
     assert.ok(existsSync(daemon()));
   });
 
+  it('from a package it needs neither git nor a download of Node.js, and gets updates from GitHub', async () => {
+    const at = join(root(), 'package');
+    mkdirSync(at);
+    renameSync(clone(), join(at, 'source'));
+    renameSync(join(root(), 'node'), join(at, 'node'));
+    rmSync(join(at, 'node/bin/npm'));
+    writeFileSync(join(at, 'from'), 'https://github.com/example/th\n');
+    const git = join(dir, 'bin/git');
+    writeFileSync(git, `#!/bin/sh\necho "git $*" >> ${dir}/calls\nexit 1\n`, { mode: 0o755 });
+    const before = calls('curl').length;
+    await run(join(dir, 'home/.local/bin/team-harness'), ['vm', 'stop']);
+    rmSync(join(root(), 'command'));
+    const early = await run(process.execPath, [join(root(), 'launch.ts'), 'run']);
+    assert.deepEqual([early.code, await ask('status', root())], [0, undefined], 'not before everything is installed');
+    env.TH_HOST_PACKAGE = at;
+    const { code, out } = await run('bash', [join(at, 'source/install.sh'), '--no-start']);
+    delete env.TH_HOST_PACKAGE;
+    rmSync(git);
+    assert.equal(code, 0, out);
+    assert.deepEqual([calls('git'), calls('curl').length], [[], before]);
+    assert.equal(read('home/.team-harness-vm/source'), 'https://github.com/example/th');
+    assert.ok(!existsSync(join(root(), 'source.git')));
+    assert.ok(read('arrived').includes('.git/config'), 'the service inside still knows its version');
+  });
+
   it('uninstalls only after a backup and the name, and then leaves nothing', async () => {
     const command = join(dir, 'home/.local/bin/team-harness');
     const no = await run(command, ['vm', 'uninstall'], 'yes\n');
     assert.deepEqual([no.code, /没有删除任何内容/.test(no.out)], [1, true], no.out);
     const backups = () => readdirSync(join(dir, 'home')).filter((f) => f.endsWith('.tar.gz')).length;
     assert.deepEqual([backups(), existsSync(join(dir, 'on')), existsSync(daemon())], [1, true, true]);
+    // What the package has added.
+    mkdirSync(join(dir, 'apps/Team Harness.app'), { recursive: true });
     const yes = await run(command, ['vm', 'uninstall', '--no-backup'], 'team-harness\n');
     assert.equal(yes.code, 0, yes.out);
     assert.deepEqual([backups(), existsSync(join(dir, 'none')), existsSync(daemon())], [1, true, false]);
-    assert.deepEqual([existsSync(root()), existsSync(command)], [false, false]);
+    assert.deepEqual([existsSync(root()), existsSync(command), readdirSync(join(dir, 'apps'))], [false, false, []]);
   });
 });

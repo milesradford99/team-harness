@@ -108,7 +108,8 @@ $computer = Get-CimInstance Win32_ComputerSystem
 $processor = Get-CimInstance Win32_Processor | Select-Object -First 1
 # With a hypervisor running, Windows does not see the setting of the firmware any more.
 if (-not $computer.HypervisorPresent -and -not $processor.VirtualizationFirmwareEnabled) { Fail (T 'Virtualization is turned off on this computer' '这台电脑没有打开虚拟化') (T 'Turn on Intel VT-x or AMD-V (SVM) in the BIOS, then run this again' '在 BIOS 中打开 Intel VT-x 或 AMD-V（SVM），再重新运行') }
-if (-not (Get-Command git.exe -ErrorAction SilentlyContinue)) { Fail (T 'Git is not installed' '没有安装 Git') (T 'Run winget install Git.Git, open a new window and run this again' '运行 winget install Git.Git，打开新窗口后重新运行') }
+# A package gets updates without it (src\host\versions.ts).
+if (-not $env:TH_HOST_PACKAGE -and -not (Get-Command git.exe -ErrorAction SilentlyContinue)) { Fail (T 'Git is not installed' '没有安装 Git') (T 'Run winget install Git.Git, open a new window and run this again' '运行 winget install Git.Git，打开新窗口后重新运行') }
 if (-not (Test-Path "$System\OpenSSH\ssh.exe")) { Fail (T 'The OpenSSH client of Windows is not installed' '没有安装 Windows 自带的 OpenSSH 客户端') (T 'Add "OpenSSH Client" under Settings > System > Optional features' '在“设置 > 系统 > 可选功能”中添加“OpenSSH 客户端”') }
 if (-not (Test-Path "$Root\vm\th")) {
   if ((Get-PSDrive $Root.Substring(0, 1)).Free -lt 15GB) { Fail (T 'Less than 15 GB of disk space is free' '可用磁盘空间不足 15 GB') (T 'Free some space and try again' '清理磁盘后重试') }
@@ -180,28 +181,33 @@ if (-not $Prefix) { $Prefix = "$env:USERPROFILE\.local" }
 $Prefix = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Prefix)
 $command = "$Prefix\bin\team-harness.cmd"
 if (-not (NodeWorks)) {
-  Say (T "Downloading Node.js $($NodeLine.Substring(1)), only for Team Harness" "正在下载 Node.js $($NodeLine.Substring(1))，仅供 Team Harness 使用")
-  $from = "https://nodejs.org/dist/latest-$NodeLine.x"
   $new = "$Root\node.next"
-  Remove-Item $new -Recurse -Force -ErrorAction SilentlyContinue
-  New-Item -ItemType Directory $new | Out-Null
-  $help = T 'Check that this computer can open https://nodejs.org, then run this again' '确认这台电脑能打开 https://nodejs.org，再重新运行'
-  & "$System\curl.exe" -fsSL --retry 3 @via -o "$new\sums" "$from/SHASUMS256.txt"
-  if ($LASTEXITCODE -ne 0) { Fail (T 'Cannot download Node.js' '无法下载 Node.js') $help }
-  $sum, $file = (Get-Content "$new\sums" | Where-Object { $_ -match '^[0-9a-f]{64}  node-v[0-9.]+-win-x64\.zip$' } | Select-Object -First 1) -split '  '
-  & "$System\curl.exe" -fL --progress-bar --retry 3 @via -o "$new\node.zip" "$from/$file"
-  if ($LASTEXITCODE -ne 0) { Fail (T 'Cannot download Node.js' '无法下载 Node.js') $help }
-  if ((Get-FileHash "$new\node.zip" -Algorithm SHA256).Hash -ne $sum) { Fail (T 'The checksum of Node.js is wrong' 'Node.js 的校验值不对') $help }
-  & "$System\tar.exe" -xf "$new\node.zip" -C $new
-  if ($LASTEXITCODE -ne 0) { Fail (T 'Node.js cannot be unpacked' '无法解压 Node.js') $help }
+  # A package has brought one along (scripts\package.ts).
+  $ready = "$env:TH_HOST_PACKAGE\node"
+  if (-not $env:TH_HOST_PACKAGE) {
+    Say (T "Downloading Node.js $($NodeLine.Substring(1)), only for Team Harness" "正在下载 Node.js $($NodeLine.Substring(1))，仅供 Team Harness 使用")
+    $from = "https://nodejs.org/dist/latest-$NodeLine.x"
+    Remove-Item $new -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory $new | Out-Null
+    $help = T 'Check that this computer can open https://nodejs.org, then run this again' '确认这台电脑能打开 https://nodejs.org，再重新运行'
+    & "$System\curl.exe" -fsSL --retry 3 @via -o "$new\sums" "$from/SHASUMS256.txt"
+    if ($LASTEXITCODE -ne 0) { Fail (T 'Cannot download Node.js' '无法下载 Node.js') $help }
+    $sum, $file = (Get-Content "$new\sums" | Where-Object { $_ -match '^[0-9a-f]{64}  node-v[0-9.]+-win-x64\.zip$' } | Select-Object -First 1) -split '  '
+    & "$System\curl.exe" -fL --progress-bar --retry 3 @via -o "$new\node.zip" "$from/$file"
+    if ($LASTEXITCODE -ne 0) { Fail (T 'Cannot download Node.js' '无法下载 Node.js') $help }
+    if ((Get-FileHash "$new\node.zip" -Algorithm SHA256).Hash -ne $sum) { Fail (T 'The checksum of Node.js is wrong' 'Node.js 的校验值不对') $help }
+    & "$System\tar.exe" -xf "$new\node.zip" -C $new
+    if ($LASTEXITCODE -ne 0) { Fail (T 'Node.js cannot be unpacked' '无法解压 Node.js') $help }
+    $ready = "$new\$($file -replace '\.zip$', '')"
+  }
   # Windows does not replace a program that is running. If one does not end, this stops here with everything in place.
   if ((Test-Path $Node) -and (Test-Path $command)) {
     & $command vm stop
     Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $Node } | Wait-Process -Timeout 60
   }
   if (Test-Path "$Root\node") { Remove-Item "$Root\node" -Recurse -Force }
-  Move-Item "$new\$($file -replace '\.zip$', '')" "$Root\node"
-  Remove-Item $new -Recurse -Force
+  Move-Item $ready "$Root\node"
+  Remove-Item $new -Recurse -Force -ErrorAction SilentlyContinue
 }
 Ok "Node.js $(& $Node -p process.versions.node)"
 

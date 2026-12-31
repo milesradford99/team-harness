@@ -22,7 +22,8 @@ import { configure } from '../../test/support/brain.ts';
 import { fakeMac } from '../../test/support/fake-mac.ts';
 import { testPort } from '../../test/support/ports.ts';
 import { ask } from './control.ts';
-import { taskMemory } from './system.ts';
+import { APP, SHORTCUT } from './package.ts';
+import { plist, taskMemory } from './system.ts';
 
 const REPO = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '');
 const text = (file: string) => readFileSync(join(REPO, file), 'utf8');
@@ -62,6 +63,17 @@ describe('install.ps1', () => {
     assert.ok(inside.length > 4);
     assert.deepEqual(open, inside);
   });
+});
+
+it('the packages (D-126) put things where the program looks for them when it uninstalls', () => {
+  const setup = text('scripts/package/windows/setup.iss');
+  assert.ok(SHORTCUT.endsWith(`\\${/^Name: "\{userprograms\}\\(.*?)"/m.exec(setup)?.[1]}.lnk`));
+  const mac = text('scripts/package/mac/scripts/postinstall');
+  assert.ok(mac.includes(`cp -R "\${from}/app" "${APP}"`));
+  const label = /<key>Label<\/key><string>(.*?)</.exec(plist())?.[1];
+  assert.ok(mac.includes(` /Library/LaunchDaemons/${label}.plist\n`));
+  for (const f of ['setup.iss', 'zh.isl', 'setup.ps1'])
+    assert.equal(text(`scripts/package/windows/${f}`)[0], '\uFEFF', 'Windows reads its Chinese');
 });
 
 describe('installing on Windows', { timeout: 120_000 }, () => {

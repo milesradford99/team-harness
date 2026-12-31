@@ -14,6 +14,7 @@ import { tr } from '../lang/index.ts';
 import { ask, hold } from './control.ts';
 import { piped, within } from './files.ts';
 import { move, note, ROOT, setNote } from './home.ts';
+import { origin, PACKAGE } from './package.ts';
 import { autostart, ENDS_AT_LOGOUT, INSTALLER, limactl, limaFile, proxyEnv, putCommand, vmSize } from './system.ts';
 import { install, use } from './versions.ts';
 import { Vm } from './vm.ts';
@@ -50,7 +51,9 @@ async function lima(env: NodeJS.ProcessEnv) {
 async function outside(env: NodeJS.ProcessEnv): Promise<string> {
   const git = (dir: string, ...args: string[]) =>
     run('git', ['-C', dir, ...args], { env }).then((r) => r.stdout.trim());
-  const from = existsSync(join(TREE, '.git')) ? await git(TREE, 'remote', 'get-url', 'origin').catch(() => '') : '';
+  setNote('source', PACKAGE && origin(PACKAGE));
+  const from =
+    !PACKAGE && existsSync(join(TREE, '.git')) ? await git(TREE, 'remote', 'get-url', 'origin').catch(() => '') : '';
   const repo = join(ROOT, 'source.git');
   if (!from) rmSync(repo, { recursive: true, force: true });
   else {

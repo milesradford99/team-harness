@@ -30,7 +30,8 @@ async function within<T>(dir: string, work: (dir: string) => Promise<T>): Promis
   }
 }
 
-export async function backup({ dataDir, db, secrets }: State, to: string): Promise<string> {
+/** Writes the backup into the directory and returns the file. */
+export async function saveBackup({ dataDir, db, secrets }: State, to: string): Promise<string> {
   // It is not created: if an external disk is not mounted, the backup would quietly go to the original disk.
   if (!existsSync(to)) throw new Error(tr`The directory ${resolve(to)} does not exist.`);
   const at = new Date().toLocaleString('sv-SE');
@@ -48,6 +49,11 @@ export async function backup({ dataDir, db, secrets }: State, to: string): Promi
       [dataDir, FILES.filter((f) => existsSync(join(dataDir, f)))],
     ]);
   });
+  return file;
+}
+
+export async function backup(state: State, to: string): Promise<string> {
+  const file = await saveBackup(state, to);
   return tr`Backed up to ${file}\nIncluded: task records, access, scheduled tasks, configuration, and projects kept on this machine.\nNot included: credentials and account logins, the agents' conversations, and the working directories of threads (including code that was not pushed).`;
 }
 

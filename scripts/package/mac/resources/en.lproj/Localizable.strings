@@ -1,0 +1,3 @@
+"OTHER_MAC" = "This package is for other Macs";
+"USE_INTEL" = "This Mac has an Intel processor. Download the package whose name ends in mac-intel.";
+"USE_APPLE" = "This Mac has an Apple chip. Download the package whose name ends in mac-apple.";

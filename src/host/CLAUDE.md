@@ -21,6 +21,7 @@
 - `files.ts`：备份、恢复和添加工具时传文件
 - `terminal.ts`：命令的输出怎么显示
 - `install.ts`：`install.sh` 在 Mac 上、`install.ps1` 在 Windows 上运行的安装程序，重复运行就是升级
+- `package.ts`：从安装包安装时不同的地方：带来的文件、更新来源、加进系统的入口
 - `uninstall.ts`：备份、确认以后全部删除
 - `limited.cs`：Windows 的计划任务经它降到普通权限，`install.ps1` 在安装时编译
 - `system.ts`：Mac 和 Windows 不同的地方：用哪里的程序、系统代理、打开浏览器、虚拟机占用的内存、Lima 的安装包、命令、开机启动、删除自己

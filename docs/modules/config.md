@@ -52,4 +52,5 @@
 1. 主推原生安装，步骤见[安装指南](../guides/install.md)，`install.sh` 装成一个版本、运行 `doctor --fix`，再打开向导；没有合适的 Node 就下载一份放在 `~/.local/share/team-harness/node`，这时命令是带上它的小脚本。运行的是 JavaScript（`scripts/build.ts`）：以后发成 npm 包时，Node 不运行 `node_modules` 里的 TypeScript。服务只在 Linux 上运行，只有 `checks.ts` 和 `install.sh` 看系统，别的代码不判断；Mac 和 Windows 上在虚拟机里装（[host](host.md)）。
 2. 开机自启用 systemd 的用户服务（`service.ts`），不需要 root。服务怎么死的都一样，它起的沙箱进程由 systemd 整组清掉（INV-09），再把服务起来；配置不对时退出码是 2，不反复重启。从别的终端重装或重启时，那里没有的环境变量沿用服务文件里原来的，设成空才是不要。
 3. 更新、回滚、试用分支（[D-76](../decisions/operations.md)、D-94）：`<安装位置>/lib/team-harness/` 下每个版本一个目录，`current` 指向当前的（`versions.ts`），`source.git` 记着来源（`source.ts`）。新版本装好、试跑过才换上；起不来就换回来（`src/brain/update.ts`）。回滚只换程序，所以**数据库只加表、加可空或带默认值的列，不改不删**。新版本由旧版本的代码安装，`npm run build` 和 `dist/brain/cli.js` 是两者之间的约定。
-4. 没有 Docker 镜像：bubblewrap 在默认的 Docker 容器里通常跑不起来，沙箱会被削弱。
+4. 卸载在后台的“运行状态”里做（`src/brain/uninstall.ts`，D-125）。先取更新用的锁，要删数据时先备份，都成了才停服务、删除；之后中途出错也做到底，写明哪些没删掉。最后一页不读数据目录，进程随后退出。
+5. 没有 Docker 镜像：bubblewrap 在默认的 Docker 容器里通常跑不起来，沙箱会被削弱。

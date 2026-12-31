@@ -1,0 +1,46 @@
+#!/bin/bash
+# Runs as the administrator, after the files have been put into place: hands them over to the person at the screen,
+# sets Team Harness to start with the computer, and opens a Terminal window that does the rest.
+# Nothing that this person can change may run as the administrator here.
+set -euo pipefail
+cd /
+
+from="/Library/Application Support/Team Harness"
+user="$(stat -f %Su /dev/console)"
+case "${user}" in "" | root | loginwindow | _mbsetupuser) echo "Nobody is logged in at the screen." >&2; exit 1 ;; esac
+uid="$(id -u "${user}")"
+home="$(dscl . -read "/Users/${user}" NFSHomeDirectory | sed 's/^NFSHomeDirectory: //')"
+root="${home}/.team-harness-vm"
+as_user() { launchctl asuser "${uid}" sudo -u "${user}" env HOME="${home}" "$@"; }
+
+tar -xf "${from}/package.tar" -C "${from}" --no-same-owner
+rm "${from}/package.tar"
+
+# The first language in the settings.
+language=en
+case "$(as_user defaults read -g AppleLanguages 2>/dev/null | sed -n 2p)" in *zh*) language=zh ;; esac
+echo "${language}" >"${from}/language"
+
+as_user mkdir -p "${root}"
+as_user chmod 700 "${root}"
+as_user rm -rf "${root}/package"
+as_user cp -R "${from}" "${root}/package"
+
+# The same file as src/host/install.ts expects, which then does not ask for the password again. Until everything is
+# installed, it starts nothing (src/host/launch.ts).
+next="$(mktemp)"
+as_user env TEAM_HARNESS_LANGUAGE="${language}" "${from}/node/bin/node" --disable-warning=ExperimentalWarning \
+  --input-type=module -e '
+const [file, root, node] = process.argv.slice(1);
+const { plist } = await import(file);
+process.stdout.write(plist(root, node));' \
+  "file://${from// /%20}/source/src/host/system.ts" "${root}" "${root}/node/bin/node" >"${next}"
+plutil -lint -s "${next}"
+install -m 644 -o root -g wheel "${next}" /Library/LaunchDaemons/com.team-harness.vm.plist
+rm -f "${next}"
+
+rm -rf "/Applications/Team Harness.app"
+cp -R "${from}/app" "/Applications/Team Harness.app"
+rm -rf "${from}"
+
+as_user open -a Terminal "${root}/package/setup.command"

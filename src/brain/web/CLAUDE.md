@@ -131,6 +131,7 @@
 - `console/site-login.ts`：网站登录：安装浏览器组件，登录画面，检查和退出（D-93）
 - `console/tool-login.ts`：登录授权：说明、跳到对方的页面、跳回来核对账号，确认后才保存（D-97）
 - `console/system.ts`：运行状态：服务的状态、配置检查、日志
+- `console/uninstall.ts`：运行状态里的卸载：保留还是删除数据，确认，卸载之后的最后一页（D-125）
 - `console/fix.ts`：检查出来的每一项配什么按钮（D-117）
 - `console/version.ts`：版本更新：新版本有哪些改动，更新，回滚，结束试用（D-76）
 - `console/trial.ts`：版本页里可以试用的分支和 PR，装上试用（D-94）
