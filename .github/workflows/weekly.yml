@@ -38,15 +38,8 @@ jobs:
       - name: Chrome
         if: runner.arch == 'ARM64'
         run: |
-          set -o pipefail
-          sudo apt-get install -y -qq libnss3 libatk-bridge2.0-0t64 libcups2t64 libxkbcommon0 libxcomposite1 libxdamage1 \
-            libxfixes3 libxrandr2 libgbm1 libcairo2 libpango-1.0-0 libasound2t64
-          node --disable-warning=ExperimentalWarning --input-type=module -e '
-            const { createBrowser } = await import(`${process.cwd()}/src/executor/index.ts`);
-            const browser = createBrowser(process.env.RUNNER_TEMP);
-            await browser.install();
-            console.log(`CHROME=${browser.file}`);
-            process.exit();' | tee -a "$GITHUB_ENV"
+          chrome="$(node --disable-warning=ExperimentalWarning test/support/chrome.ts "$RUNNER_TEMP/chrome")"
+          echo "CHROME=$chrome" >> "$GITHUB_ENV" # zizmor: ignore[github-env] printed by our own script
       - run: npm test -- --${{ matrix.part }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()

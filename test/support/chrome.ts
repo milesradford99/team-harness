@@ -1,5 +1,7 @@
 // Chrome for tests (D-93): nothing is downloaded; the one on the machine is placed where the platform looks for it, and
 // every URL leads to a fake website on this machine.
+//   node test/support/chrome.ts <directory>   for a machine without Chrome (weekly.yml): installs the one that users get
+//                                             and prints its path, for the variable CHROME; about 180 MB
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { RequestListener } from 'node:http';
@@ -34,4 +36,12 @@ export function placeChrome(dataDir: string, chrome: string, sites: Server) {
   const to = `MAP * 127.0.0.1:${(sites.address() as AddressInfo).port}`;
   writeFileSync(file, `#!/bin/sh\nexec '${chrome}' --ignore-certificate-errors --host-resolver-rules='${to}' "$@"\n`);
   chmodSync(file, 0o755);
+}
+
+if (import.meta.main) {
+  const browser = createBrowser(process.argv[2] as string);
+  await browser.install();
+  console.log(browser.file);
+  // The browser goes on by itself for a while.
+  process.exit();
 }

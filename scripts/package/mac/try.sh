@@ -22,8 +22,13 @@ sudo installer -pkg "$1"/*-mac-"${mine}.pkg" -target / -verboseR || { sudo tail 
 [ "$(git -C "${source}" rev-parse HEAD)" = "$(git rev-parse HEAD)" ] || fail "it is another commit"
 [ -z "$(git -C "${source}" status --porcelain)" ] || fail "the source has changed on the way"
 
-# What starts with the computer has to be what install.ts expects, or it asks for the password a second time.
-cp -R "${root}/package/node" "${root}/node"
+# What starts with the computer has to be what install.ts expects, or it asks for the password a second time. The window
+# that the package has opened puts Node.js in its place, unless it stops before that.
+if [ "${virtual}" = 1 ]; then
+  for _ in {1..60}; do [ ! -x "${root}/node/bin/node" ] || break; sleep 1; done
+else
+  cp -R "${root}/package/node" "${root}/node"
+fi
 TEAM_HARNESS_LANGUAGE="$(cat "${root}/package/language")" "${root}/node/bin/node" --input-type=module -e '
 const { plist } = await import(process.argv[1]);
 process.stdout.write(plist());' "file://${source}/src/host/system.ts" | diff - "${daemon}" || fail "it starts something else"
@@ -37,19 +42,16 @@ if [ "${virtual}" != 1 ]; then
   exit 0
 fi
 
-# It ends with the setup wizard, which goes on until someone closes it.
-log="$(mktemp)"
-TERM=dumb "${root}/package/setup.command" >"${log}" 2>&1 &
-setup=$!
-for _ in {1..180}; do
+# The package has opened a Terminal window that installs everything and ends with the setup wizard. The files of the
+# package are gone when it gets there.
+wizard() { [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:17788/)" != 000 ]; }
+for _ in {1..200}; do
+  if [ ! -e "${root}/package" ] && wizard; then break; fi
   sleep 10
-  if grep -qE "https?://127\.0\.0\.1:[0-9]+" "${log}" || ! kill -0 "${setup}" 2>/dev/null; then break; fi
 done
-# The address holds the password of this console.
-sed -E 's|(https?://127\.0\.0\.1:[0-9]+)[^ ]*|\1/…|' "${log}"
-grep -qE "https?://127\.0\.0\.1:[0-9]+" "${log}" || { tail -n 50 "${root}/host.log"; fail "the setup wizard did not open"; }
-[ ! -e "${root}/package" ] || fail "the files of the package are still there"
-kill "${setup}" 2>/dev/null || true
+[ ! -e "${root}/package" ] || { tail -n 50 "${root}/host.log"; fail "the installation did not come to its end"; }
+wizard || fail "the setup wizard did not open"
+echo "The setup wizard is open"
 command="${HOME}/.local/bin/team-harness"
 answers() { "${command}" vm | tee /dev/stderr | grep -qE "Service: answers|服务：有响应"; }
 answers || fail "the service does not answer"
