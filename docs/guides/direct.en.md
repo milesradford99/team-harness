@@ -6,6 +6,7 @@
 ## Risks
 
 - **An authorized member can do as much as someone who can log in to this machine.** Direct mode has no sandbox and no approvals. Authorized members can have the agent do anything this user is allowed to do, including reading credentials and changing the data of Team Harness.
+- **Isolation between threads is not enforced.** Each thread uses its own working directory, but an agent is able to read and change those of other threads. See [Working directory and isolation](platforms.en.md#working-directory-and-isolation).
 - Only authorize members you trust completely. The bot does not respond in external groups.
 
 ## Use it alongside bots in sandbox mode
@@ -60,7 +61,7 @@ If the agent has to reach its model through a given VPN or ISP, see [Network lin
 
 - **Repositories**: each new thread includes the connected repositories. If git is already signed in on this machine, you can choose "Use this machine's git login" in the code platform step and only enter the addresses of the repositories, without a separate credential.
 - **Credentials**: for connected repositories and systems, the service uses the team's credentials, and this machine need not be signed in. If the team's credential has no access, or the system is not connected, this machine's own login is used.
-- **Tools**: on Linux, the commands installed by `env/setup.sh` work directly. If two have the same name, the one from the team's script comes first; for `git`, `curl` and other commands of the system, this machine's are used.
+- **Tools**: on Linux, the commands installed by `env/setup.sh` work directly. If two have the same name, the one from the team's script comes first; for `git`, `curl` and other commands of the system, this machine's are used. The two kinds see different system directories; see [The shared environment in direct mode](platforms.en.md#the-shared-environment-in-direct-mode).
 - **Installing software**: `sudo apt install` installs on this machine. If `sudo` needs a password here, it only installs into the current thread.
 - **Tools that come with the Claude account**: Notion, Figma and others that the owner of the account connected on claude.ai can be used in tasks by default. Every member who can use the bot can read and write their content through it, without approval. If you do not want this, turn off "Tools of the Claude account" under the bot's "Advanced settings". This machine's MCP servers and connected external tools are not affected. Turn it on again before you roll back to a version without this switch.
 - **Writing** needs no approval; it runs and is recorded. Sensitive repositories, and systems limited to certain groups, are still only available in those groups.
@@ -189,4 +190,4 @@ Everything in sandbox mode is available in direct mode. The table only lists dif
 - All threads share the home directory, so tools and caches installed there affect each other.
 - Stopping a task ends the agent and every process it started, except background processes detached from it, for example with `nohup`. Stopping the system service cleans them up.
 
-<!-- English version of docs/guides/direct.md at e918b18f2b38 -->
+<!-- English version of docs/guides/direct.md at 4dd56098473a -->
