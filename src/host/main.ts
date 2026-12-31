@@ -30,6 +30,8 @@ Usage:
 All other commands are passed on to the service in the virtual machine.`;
 
 const START_MS = 20 * 60_000;
+/** How long what the system says it has started has to answer before it is started from here. */
+const TRUST_MS = Number(process.env.TH_HOST_TRUST_MS ?? 5000);
 
 const theVm = () => new Vm({ limactl: limactl(), home: join(ROOT, 'vm') });
 
@@ -59,7 +61,7 @@ async function start(): Promise<string> {
     const system = !asked && (await startBySystem());
     asked = true;
     if (system) {
-      next = Date.now() + 5000;
+      next = Date.now() + TRUST_MS;
       continue;
     }
     let log: number;

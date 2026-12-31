@@ -20,7 +20,12 @@ let dir = '';
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'th-local-'));
 });
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+/** Closes the sites of a test. Not `using`: Node 22 does not know it. */
+const closing: (() => void)[] = [];
+afterEach(() => {
+  for (const close of closing.splice(0)) close();
+  rmSync(dir, { recursive: true, force: true });
+});
 
 const until = async (ready: () => boolean | Promise<boolean>, what: string) => {
   for (const end = Date.now() + 8000; Date.now() < end; await delay(50)) if (await ready()) return;
@@ -52,12 +57,13 @@ describe('downloading', () => {
     }).listen(0, '127.0.0.1');
     await once(server, 'listening');
     const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/moved`;
-    return { url, ranges, [Symbol.dispose]: () => void server.close().closeAllConnections() };
+    closing.push(() => server.close().closeAllConnections());
+    return { url, ranges };
   }
 
   it('uses the fastest address; when it breaks, another one resumes from the same point instead of starting over; a finished file is not downloaded again', async () => {
-    using slow = await site({ slow: 200 });
-    using fast = await site({ cut: 5000 });
+    const slow = await site({ slow: 200 });
+    const fast = await site({ cut: 5000 });
     const file = join(dir, 'model');
     const piece = { urls: [slow.url, fast.url], sha256, size: body.length };
     await fetchPiece(piece, file, o);
@@ -68,8 +74,8 @@ describe('downloading', () => {
   });
 
   it('when some addresses fail, the rest are used; when all fail, they are named', async () => {
-    using bad = await site({ status: 403 });
-    using good = await site({ slow: 100 });
+    const bad = await site({ status: 403 });
+    const good = await site({ slow: 100 });
     const piece = { urls: [bad.url, good.url], sha256, size: body.length };
     await fetchPiece(piece, join(dir, 'a'), o);
     assert.equal(good.ranges.length, 1);
@@ -80,7 +86,7 @@ describe('downloading', () => {
   });
 
   it('no proxy when a direct connection works; the proxy only when it does not', async () => {
-    using s = await site();
+    const s = await site();
     const asked: string[] = [];
     // Receives full URLs and passes them all to that site.
     const proxy = createServer(async (req, res) => {
@@ -110,7 +116,7 @@ describe('downloading', () => {
   it('a transfer that ends normally but has the wrong size stops after a few tries instead of downloading forever', async () => {
     for (const length of [true, false]) {
       for (const size of [body.length - 1, body.length + 1]) {
-        using s = await site({ length });
+        const s = await site({ length });
         const all = { ...o, signal: AbortSignal.timeout(3000) };
         const file = join(dir, `${length}${size}`);
         await assert.rejects(fetchPiece({ urls: [s.url], sha256, size }, file, all), /大小与预期不一致/);
@@ -122,7 +128,7 @@ describe('downloading', () => {
   });
 
   it('content that does not match is deleted and never used', async () => {
-    using s = await site();
+    const s = await site();
     const file = join(dir, 'model');
     await assert.rejects(fetchPiece({ urls: [s.url], sha256: 'x', size: body.length }, file, o), /校验未通过/);
     assert.deepEqual([existsSync(file), existsSync(`${file}.part`)], [false, false]);
