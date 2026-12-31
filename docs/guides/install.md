@@ -37,7 +37,13 @@ cd team-harness
 | Mac，Intel 处理器 | `mac-intel.pkg` |
 | Windows | `windows.exe` |
 
-安装包没有签名，系统会先拦下。请只从上面的页面下载。
+安装包没有签名，系统会先拦下。请只从上面的页面下载。装有 [GitHub CLI](https://cli.github.com/) 并已登录时，可以验证安装包确实由本项目的仓库打出：
+
+```bash
+gh attestation verify <安装包> --repo milesradford99/team-harness
+```
+
+打开安装包时：
 
 - **Mac**：双击安装包，在提示中点击“完成”。打开“系统设置 > 隐私与安全性”，在底部点击“仍要打开”，再按提示安装，期间输入密码。
 - **Windows**：在提示中点击“更多信息”，再点击“仍要运行”。打开了“智能应用控制”的 Windows 11 可能无法运行，请[从源码安装](#在-windows-上安装)。

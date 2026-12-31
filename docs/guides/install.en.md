@@ -37,7 +37,13 @@ When a [release](https://github.com/milesradford99/team-harness/releases) comes 
 | Mac with an Intel processor | `mac-intel.pkg` |
 | Windows | `windows.exe` |
 
-The installers are not signed, so the system stops them at first. Only download them from the page above.
+The installers are not signed, so the system stops them at first. Only download them from the page above. If you have the [GitHub CLI](https://cli.github.com/) and are signed in, you can verify that an installer was built by the repository of this project:
+
+```bash
+gh attestation verify <installer> --repo milesradford99/team-harness
+```
+
+When you open the installer:
 
 - **Mac**: double-click the installer and click "Done" in the message. Open "System Settings > Privacy & Security", click "Open Anyway" at the bottom and follow the steps, which ask for your password.
 - **Windows**: click "More info" in the message, then "Run anyway". Windows 11 with Smart App Control on may not run it at all; [install from source](#install-on-windows) instead.
@@ -302,4 +308,4 @@ While you have it, the bot does not handle new messages in that thread. Afterwar
 - **Google Antigravity**: direct mode only. Run `team-harness --direct --agent antigravity`; see [Use Google Antigravity](direct.en.md#use-google-antigravity).
 - **Direct mode**: uses the agent on this machine and its sign-in, without a sandbox or approvals; see [Direct mode](direct.en.md).
 
-<!-- English version of docs/guides/install.md at 249a0899daf7 -->
+<!-- English version of docs/guides/install.md at cdb67840a4d9 -->
