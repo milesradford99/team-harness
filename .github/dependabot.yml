@@ -1,0 +1,29 @@
+# One PR a week with all updates, of npm packages and of the actions the workflows use. The checks run on it as on any
+# other, and the maintainer merges it. pr.yml does not ask Dependabot for a description.
+version: 2
+
+multi-ecosystem-groups:
+  weekly:
+    schedule:
+      interval: weekly
+      day: monday
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    patterns: ['*']
+    multi-ecosystem-group: weekly
+    # A version that was taken over by someone is usually found out within days. Security updates do not wait.
+    cooldown:
+      default-days: 7
+    ignore:
+      # Types of the oldest supported Node.js, so that nothing newer gets used by mistake
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directories: [/, /.github/actions/setup]
+    patterns: ['*']
+    multi-ecosystem-group: weekly
+    cooldown:
+      default-days: 7
