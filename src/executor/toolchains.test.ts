@@ -1,12 +1,22 @@
 // Toolchains installed in the home directory: usable in the sandbox without opening anything else in the home directory
 // (INV-01, D-68).
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { checkTools } from './tool-check.ts';
-import { homeRules, toolPath } from './toolchains.ts';
+import { homeRules, machineRules, toolPath } from './toolchains.ts';
 
 const saved = { HOME: process.env.HOME, PATH: process.env.PATH };
 const node = dirname(process.execPath);
@@ -59,6 +69,23 @@ describe('INV-01: toolchains in the home directory', () => {
       denyRead: [home],
       allowRead: [join(home, '.local/bin'), join(home, '.local/lib')],
     });
+  });
+
+  it('INV-01: without the shared environment, everything at the top that is not part of the system is hidden, and an entry in PATH cannot open all of it again', () => {
+    path('.local/bin');
+    process.env.PATH += `${delimiter}/`;
+    const { denyRead, allowRead } = machineRules([]);
+    const system = /^\/(usr|s?bin|lib(32|64|x32)?|etc|dev|proc|sys|nix)$/;
+    const seen = readdirSync('/').map((name) => `/${name}`);
+    const left = seen.filter((d) => !denyRead.includes(d) && !lstatSync(d).isSymbolicLink());
+    assert.deepEqual(
+      left.filter((d) => !system.test(d)),
+      [],
+    );
+    assert.ok(left.includes('/usr') && left.includes('/etc'), 'programs still find what they need');
+    assert.ok(denyRead.includes(home) && denyRead.includes('/run') && denyRead.includes('/var'));
+    assert.ok(!allowRead.includes('/'));
+    assert.ok(allowRead.includes(join(home, '.local/bin')));
   });
 
   it('self-check: tries them in a real sandbox and tells usable ones from unusable ones', async () => {

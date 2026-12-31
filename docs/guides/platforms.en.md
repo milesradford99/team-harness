@@ -22,7 +22,7 @@ If only some tasks need a Mac or Windows, the service can still run on Linux whi
 | Where tools come from | The team's script `env/setup.sh` | This machine; see [Tools on this machine](#tools-on-this-machine) | All tools on this machine; and also the commands installed by `env/setup.sh` |
 | Installing system software | Yes, only for the current thread | No | Yes, for the whole machine; if `sudo` needs a password, only for the current thread |
 | Files and logins in the home directory | Not visible | Not visible | Can read and write |
-| Files on this machine outside the home directory | Not visible | Can read whatever the user can read, cannot write | Depends on the permissions of the user |
+| Files on this machine outside the home directory | Not visible | Only system directories such as `/usr` and `/etc`, and the [tools on this machine](#tools-on-this-machine), are visible; cannot write | Depends on the permissions of the user |
 | Personal agent settings, skills and MCP servers | Not loaded | Not loaded | Loaded |
 | Environment variables of the terminal | Not passed in; set them in the script | Not passed in | Only `PATH`, the proxy and similar settings; others [have to be named](direct.en.md#install) |
 | Starting local services | Yes, reachable only inside the task | Yes, reachable only inside the task | Yes |
@@ -34,7 +34,7 @@ For direct mode, the row on environment variables is about running as a system s
 
 The following is the same in every sandbox:
 
-- **Files**: each thread has its own working directory and home directory. Their content is kept for later messages and cleaned up after 30 days without use. Business repositories are under `projects/` in the working directory. `docs/` from the Harness repository is placed in the working directory of each new thread. Do not keep sensitive files outside the home directory where every account can read them.
+- **Files**: each thread has its own working directory and home directory. Their content is kept for later messages and cleaned up after 30 days without use. Business repositories are under `projects/` in the working directory. `docs/` from the Harness repository is placed in the working directory of each new thread. A sandbox without the shared environment can read system directories such as `/etc`, so do not keep sensitive files there that the login user can read.
 - **New projects**: you can ask an agent to create a project from scratch, without preparing a remote repository and without approval. The code is stored on the machine of the service, comes with every new thread and is not cleaned up with the thread. See [Local projects](access.en.md#local-projects) for who can see and change it.
 - **Installing dependencies**: project dependencies install into the thread's directory as usual, such as `npm install` or a Python virtual environment.
 - **Network**: only HTTP and HTTPS, and every request goes through [access checks](access.en.md). SSH, direct database connections, `ping` and `dig` do not work; use HTTPS addresses for repositories. To query a database or run fixed operations over SSH, add a [server-side tool](tools.en.md). Programs that ignore the proxy environment variables have no network; `fetch` in Node.js needs `NODE_USE_ENV_PROXY=1`.
@@ -47,7 +47,7 @@ The following is the same in every sandbox:
 The sandbox without the shared environment uses the tools installed on this machine:
 
 - Tools installed with the system package manager work directly.
-- Of tools installed in the home directory, only Node.js, npm, Go, Python and Rust are supported, including those installed with fnm, nvm, mise, asdf, rustup and uv. Install others with the system package manager.
+- Of tools installed in the home directory or elsewhere outside the system directories, such as `/opt`, only Node.js, npm, Go, Python and Rust are supported, including those installed with fnm, nvm, mise, asdf, rustup and uv. Install others with the system package manager.
 - Installing the system service records the `PATH` of that terminal. After installing tools in a new directory, run `team-harness service install` again in a new terminal.
 
 ## How the service runs
@@ -74,4 +74,4 @@ The log under "Service status" lists errors and warnings first and merges identi
 
 For other tools, just ask the bot in a thread, for example "run `gh --version` and tell me the result".
 
-<!-- English version of docs/guides/platforms.md at c03ee7ff1886 -->
+<!-- English version of docs/guides/platforms.md at 6e3ace4d8106 -->

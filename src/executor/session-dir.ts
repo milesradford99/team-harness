@@ -6,7 +6,7 @@ import { tr } from '../lang/index.ts';
 import { addressPolicy } from './address-guard.ts';
 import type { SandboxSpec } from './ipc.ts';
 import { ensureDir, NOTE_FOLDERS, writeFile } from './safe-fs.ts';
-import { homeRules, inHome } from './toolchains.ts';
+import { inHome, machineRules } from './toolchains.ts';
 
 /** The team rules when no Harness repository is connected. */
 const NO_RULES = '# Team rules\n\nNo Harness repository is configured, so there are no team rules.\n';
@@ -121,11 +121,11 @@ export function sandboxSpec(
   argv: string[],
   /**
    * With a shared snapshot, the programs brought into the sandbox from the machine (snapshot-view.ts); none of the
-   * machine's other tools are.
+   * machine's other tools are. Without one, the sandbox sees the machine's system directories and nothing else.
    */
   programs?: string[],
 ): SandboxSpec {
-  const home = programs ? { denyRead: [homedir()], allowRead: programs.filter(inHome) } : homeRules(argv);
+  const home = programs ? { denyRead: [homedir()], allowRead: programs.filter(inHome) } : machineRules(argv);
   const mine = [p.ws, p.home, p.tmp, p.config, p.notes, p.outbox];
   return {
     network: {

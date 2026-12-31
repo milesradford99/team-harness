@@ -20,9 +20,6 @@ export function computer(w: Web, sandboxed = hasSandboxed(w)): Check[] {
   return list;
 }
 
-/** Whether there are problems the program can fix. */
-export const repairable = (w: Web) => repairsIn(computer(w)).length > 0;
-
 export const repairRunning = (w: Web) => w.repair !== undefined && !w.repair.done && w.repair.failed === undefined;
 
 function start(w: Web, o: { sandboxed: boolean; quiet: boolean }): Promise<void> {

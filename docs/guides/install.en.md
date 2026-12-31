@@ -112,7 +112,7 @@ An installation made before this setting existed stays in Chinese after an upgra
 
 | Step | What you do |
 |---|---|
-| Runtime environment | System dependencies and the sandbox are checked automatically. If all is well it moves on; otherwise you can [repair with one click](#automatic-repair) |
+| Runtime environment | System dependencies and the sandbox are checked automatically. If all is well it moves on; otherwise you can [repair with one click](#automatic-repair). If the shared environment cannot be used, repair it or choose "Use the tools of this machine for now" |
 | Model | Choose a provider, enter the API key and verify it. This also checks whether the model accepts images |
 | Feishu | Click "Create the app in Feishu" and confirm in Feishu. Permissions, events and callbacks are configured automatically, and the account that confirms becomes the first admin. If your organization restricts creating apps, set it up by hand; see [Connect Feishu](feishu.en.md) |
 | Start | Open the group that was created and send the first message. Installation is complete once the answer arrives |
@@ -308,4 +308,4 @@ While you have it, the bot does not handle new messages in that thread. Afterwar
 - **Google Antigravity**: direct mode only. Run `team-harness --direct --agent antigravity`; see [Use Google Antigravity](direct.en.md#use-google-antigravity).
 - **Direct mode**: uses the agent on this machine and its sign-in, without a sandbox or approvals; see [Direct mode](direct.en.md).
 
-<!-- English version of docs/guides/install.md at cdb67840a4d9 -->
+<!-- English version of docs/guides/install.md at f43afb887082 -->
