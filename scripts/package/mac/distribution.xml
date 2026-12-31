@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>Team Harness</title>
+  <welcome file="welcome.txt"/>
+  <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+  <domains enable_localSystem="true"/>
+  <allowed-os-versions><os-version min="14.0"/></allowed-os-versions>
+  <!-- With the wrong one, everything would run slowly in Rosetta, or not at all. -->
+  <installation-check script="fits()"/>
+  <script>
+    function fits() {
+      var intel = system.sysctl('hw.optional.arm64') != 1;
+      if (intel == @INTEL@) return true;
+      my.result.type = 'Fatal';
+      my.result.title = system.localizedString('OTHER_MAC');
+      my.result.message = system.localizedString(intel ? 'USE_INTEL' : 'USE_APPLE');
+      return false;
+    }
+  </script>
+  <choices-outline><line choice="all"/></choices-outline>
+  <choice id="all"><pkg-ref id="@ID@"/></choice>
+  <pkg-ref id="@ID@">files.pkg</pkg-ref>
+</installer-gui-script>

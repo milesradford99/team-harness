@@ -21,6 +21,8 @@ import { move, note, ROOT, setNote } from './home.ts';
 
 const run = promisify(execFile);
 const FETCH_MS = 120_000;
+/** The service waits 5 minutes for the end of an update. */
+const DOWNLOAD_MS = 240_000;
 /** How many are kept besides the one in use, to go back to when the service does. */
 const KEEP = 3;
 /** Everything the program needs; it has no packages. */
@@ -87,13 +89,23 @@ export const speaking = (protocol: number, root = ROOT): string | undefined =>
  */
 export async function fetchLatest(env: NodeJS.ProcessEnv = process.env, branch?: string, root = ROOT): Promise<string> {
   const repo = join(root, 'source.git');
-  if (!existsSync(repo)) throw new Error(tr`Where to update from is not recorded on this computer. Install it again.`);
+  const web = note('source', root);
+  if (!web && !existsSync(repo))
+    throw new Error(tr`Where to update from is not recorded on this computer. Install it again.`);
   if (branch && !/^\w[\w./-]*$/.test(branch)) throw new Error(tr`${branch} is not the name of a branch.`);
   const from = branch ? `refs/heads/${branch}` : 'HEAD';
   const options = { env: { ...env, GIT_TERMINAL_PROMPT: '0' }, timeout: FETCH_MS, windowsHide: true };
   const git = (...args: string[]) => run('git', ['-C', repo, '-c', 'core.autocrlf=false', ...args], options);
   const tree = mkdtempSync(join(root, 'fetched-'));
   try {
+    if (web) {
+      // Whoever installed from a package may not have git, and a Mac then offers to install it, whatever is asked of it.
+      const url = `${web}/archive/${from}.tar.gz`;
+      const curl = ['-fsSL', '--retry', '2', '-o', 'source.tar.gz', url];
+      await run('curl', curl, { ...options, cwd: tree, timeout: DOWNLOAD_MS });
+      await run('tar', ['-xf', 'source.tar.gz', '--strip-components=1'], { ...options, cwd: tree });
+      return install(tree, root);
+    }
     await git('fetch', '-q', '--no-tags', '--depth=1', 'origin', `+${from}:refs/heads/latest`);
     const tar = join(tree, 'source.tar');
     await git('archive', '--format=tar', '-o', tar, 'latest', ...PARTS);

@@ -329,7 +329,7 @@ The sandbox, the shared environment, background tasks and the network line are a
 
 The price is that memory is not returned automatically after heavy tasks, and that the service stops while the computer sleeps. If speed or stability on real machines gets in the way, first change the kind of virtualization, then reconsider the whole approach.
 
-**Decisions**: D-122
+**Decisions**: D-122, D-126
 **Guaranteed by**: INV-18, INV-20, `src/host/host.test.ts`, `src/host/vm.test.ts`, `src/brain/web/in-vm.test.ts`
 
 ## 9. Engineering
@@ -376,4 +376,4 @@ What has been published cannot be taken back, so it has to be stopped before it 
 - **When adding a decision**, add its number to the "Decisions" of the principle it belongs to. If none fits, it may only be a detail inside a module, or a new principle may be needed.
 - **When adding a principle**, write "Guaranteed by" first. If no check can be written, explain why and mark it "review"; there should be as few of these as possible.
 
-<!-- English version of docs/design.md at aa44ab4ec0a3 -->
+<!-- English version of docs/design.md at 040aef69baea -->

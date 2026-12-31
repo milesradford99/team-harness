@@ -25,7 +25,26 @@ cd team-harness
 
 The script builds and installs the `team-harness` command, adds missing system dependencies and opens the setup wizard in the browser. When admin rights are needed, `sudo` asks for the password once in the terminal. If the global npm directory is not writable, it installs to `~/.local` and adds that to `PATH`. Run `./install.sh --help` for all options.
 
-The project is not on npm yet, so it can only be installed from source.
+The project is not on npm yet. On Linux it is installed from source; for Mac and Windows there are also installers.
+
+### Use an installer
+
+When a [release](https://github.com/milesradford99/team-harness/releases) comes with installers, you can download one for a Mac or Windows. It needs neither Git nor any commands.
+
+| Computer | The file name ends in |
+|---|---|
+| Mac with an Apple chip | `mac-apple.pkg` |
+| Mac with an Intel processor | `mac-intel.pkg` |
+| Windows | `windows.exe` |
+
+The installers are not signed, so the system stops them at first. Only download them from the page above.
+
+- **Mac**: double-click the installer and click "Done" in the message. Open "System Settings > Privacy & Security", click "Open Anyway" at the bottom and follow the steps, which ask for your password.
+- **Windows**: click "More info" in the message, then "Run anyway". Windows 11 with Smart App Control on may not run it at all; [install from source](#install-on-windows) instead.
+
+A terminal window then opens and shows the progress, and the setup wizard opens in the browser at the end. If Windows has to restart, press Enter; the installation goes on when you have signed in again. If it is interrupted, open the installer again to go on.
+
+After that, open the admin console with "Team Harness" in the Applications folder or the start menu. Requirements and updates are the same as for an installation from source, described below; to uninstall, see [Stop and uninstall](#stop-and-uninstall).
 
 ### Install on a Mac
 
@@ -283,4 +302,4 @@ While you have it, the bot does not handle new messages in that thread. Afterwar
 - **Google Antigravity**: direct mode only. Run `team-harness --direct --agent antigravity`; see [Use Google Antigravity](direct.en.md#use-google-antigravity).
 - **Direct mode**: uses the agent on this machine and its sign-in, without a sandbox or approvals; see [Direct mode](direct.en.md).
 
-<!-- English version of docs/guides/install.md at f490052c9652 -->
+<!-- English version of docs/guides/install.md at 249a0899daf7 -->

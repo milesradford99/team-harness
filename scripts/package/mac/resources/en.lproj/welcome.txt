@@ -1,0 +1,5 @@
+Team Harness runs in a Linux virtual machine of its own on this Mac.
+
+This installer asks for your password once, to start Team Harness with this Mac. Then a Terminal window opens and does the rest: it downloads about 700 MB and creates the virtual machine. The setup wizard opens in the browser when it is done.
+
+It needs macOS 14 or later and 15 GB of free disk space.

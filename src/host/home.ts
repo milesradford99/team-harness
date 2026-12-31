@@ -1,7 +1,8 @@
 // The directory of the program outside on the computer:
 //   launch.ts      starts the version in use; stays the same when versions change
 //   versions/<id>/ one directory per version; `current` has the id of the one in use
-//   source.git     where updates come from, recorded when installing
+//   source.git     where updates come from, recorded when installing; the file `source` instead if from a package
+//   package/       what a package has brought, until everything is installed
 //   lima/, vm/     Lima and the virtual machine
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -13,9 +14,10 @@ export const ROOT = process.env.TH_HOST_ROOT ?? join(homedir(), '.team-harness-v
  * The small files next to it. `current`: Windows needs special rights for links, so it is a file too. `previous`: goes
  * back to this one unless the current one works. `failed`: did not work. `answer`: the end of the last update the
  * service asked for. `met`: the version that has spoken to a service with the same protocol. `command`: where the team-harness
- * command was put. `creating`: the virtual machine is being created, so there is nothing in it yet.
+ * command was put. `creating`: the virtual machine is being created, so there is nothing in it yet. `source`: the address
+ * of the repository on GitHub, if installed from a package.
  */
-export type Note = 'current' | 'previous' | 'failed' | 'answer' | 'met' | 'command' | 'creating';
+export type Note = 'current' | 'previous' | 'failed' | 'answer' | 'met' | 'command' | 'creating' | 'source';
 
 export function note(name: Note, root = ROOT): string | undefined {
   try {

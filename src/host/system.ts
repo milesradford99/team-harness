@@ -5,7 +5,9 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { availableParallelism, homedir, totalmem, userInfo } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { tr } from '../lang/index.ts';
 import { ROOT } from './home.ts';
+import { APP, PACKAGE, SHORTCUT } from './package.ts';
 
 const run = promisify(execFile);
 /** Only tests set the variable. */
@@ -35,7 +37,7 @@ const works = (cmd: string, args: string[]): Promise<boolean> =>
   );
 
 /** What a person repeats to try again. */
-export const INSTALLER = windows ? 'install.ps1' : 'install.sh';
+export const INSTALLER = PACKAGE ? tr`the installer` : windows ? 'install.ps1' : 'install.sh';
 
 export function limactl(root = ROOT): string {
   const own = join(root, 'lima', 'bin', windows ? 'limactl.exe' : 'limactl');
@@ -173,7 +175,7 @@ export function removeProgram(command: string | undefined) {
     return rmSync(ROOT, { recursive: true, force: true, maxRetries: 5 });
   }
   // Windows does not delete a program that is running, so this waits until it has ended.
-  const line = `ping -n 4 127.0.0.1 >nul & rmdir /s /q "${ROOT}"${command ? ` & del /q "${command}"` : ''}`;
+  const line = `ping -n 4 127.0.0.1 >nul & rmdir /s /q "${ROOT}"${command ? ` & del /q "${command}"` : ''} & del /q "${SHORTCUT}"`;
   const how = { windowsVerbatimArguments: true, windowsHide: true, detached: true, cwd: homedir() };
   spawn('cmd', ['/d', '/s', '/c', `"${line}"`], { ...how, stdio: 'ignore' }).unref();
 }
@@ -195,15 +197,15 @@ const asAdmin = (script: string, ...args: string[]): Promise<boolean> =>
 /**
  * What macOS needs to know to run the program from when the computer is on, before anyone logs in. It starts it again
  * if it crashes, but not after `team-harness vm stop`; when the computer shuts down, the virtual machine gets time to
- * do the same.
+ * do the same. node: which one runs it.
  */
-export function plist(root = ROOT): string {
+export function plist(root = ROOT, node = process.execPath): string {
   const text = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const { HOME = homedir(), TEAM_HARNESS_LANGUAGE = 'en' } = process.env;
   // Not that of this terminal: whenever it differs, the password would be asked for again. Git may be from Homebrew.
   const PATH = '/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin';
   const user = userInfo().username;
-  const args = [process.execPath, '--disable-warning=ExperimentalWarning', join(root, 'launch.ts'), 'run'];
+  const args = [node, '--disable-warning=ExperimentalWarning', join(root, 'launch.ts'), 'run'];
   const env = { HOME, USER: user, PATH, TEAM_HARNESS_LANGUAGE };
   const log = join(root, 'host.log');
   const string = (s: string) => `<string>${text(s)}</string>`;
@@ -281,7 +283,7 @@ export async function noAutostart(before: () => void, file = PLIST): Promise<boo
     );
     return !(await hasTask());
   }
-  if (!mac || !existsSync(file)) return true;
+  if (!mac || ![file, APP].some((f) => existsSync(f))) return true;
   before();
-  return asAdmin('launchctl bootout "system/$1" 2>/dev/null; rm -f "$2"', LABEL, file);
+  return asAdmin('launchctl bootout "system/$1" 2>/dev/null; rm -rf "$2" "$3"', LABEL, file, APP);
 }

@@ -1,0 +1,3 @@
+"OTHER_MAC" = "这个安装包用于其他型号的 Mac";
+"USE_INTEL" = "这台 Mac 使用 Intel 处理器，请下载名称以 mac-intel 结尾的安装包。";
+"USE_APPLE" = "这台 Mac 使用 Apple 芯片，请下载名称以 mac-apple 结尾的安装包。";
