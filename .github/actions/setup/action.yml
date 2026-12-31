@@ -11,11 +11,11 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v6
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
       with:
         node-version: ${{ inputs.node }}
         cache: npm
-    - uses: actions/setup-go@v6
+    - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
       if: inputs.go == 'true'
       with:
         go-version: stable
@@ -38,7 +38,7 @@ runs:
       shell: bash
     # The tests run without internet access and need an agy that is already there (test/CLAUDE.md). The version and
     # checksum are in test/support/agents.ts, so a new one gets a new cache.
-    - uses: actions/cache@v6
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/team-harness-test
         key: agy-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('test/support/agents.ts') }}
@@ -50,5 +50,5 @@ runs:
       shell: bash
       working-directory: test/fixtures/payment-service
     # Where the tests keep the logs of the services they start (test/support/brain.ts)
-    - run: echo "TH_TEST_LOGS=$RUNNER_TEMP/test-logs" >> "$GITHUB_ENV"
+    - run: echo "TH_TEST_LOGS=$RUNNER_TEMP/test-logs" >> "$GITHUB_ENV" # zizmor: ignore[github-env] a fixed path
       shell: bash

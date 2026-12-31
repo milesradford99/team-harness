@@ -18,13 +18,22 @@ jobs:
   rules:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          persist-credentials: false
           # The size of the change and changed contracts are found by comparing with the base branch
           fetch-depth: 0
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24
       - run: npm run check
-      - if: '!cancelled()'
+      # Dependabot writes its own descriptions
+      - if: "!cancelled() && github.event.pull_request.user.login != 'dependabot[bot]'"
         run: npm run check:pr
+      # Mistakes in the workflows, and ways to take them over. They hold the permission to write releases.
+      - name: Check the workflows
+        if: '!cancelled()'
+        run: |
+          git diff --quiet HEAD^1 HEAD -- .github && exit 0
+          pipx run actionlint-py==1.7.12.25
+          pipx run zizmor==1.33.1 --offline --min-severity medium .github

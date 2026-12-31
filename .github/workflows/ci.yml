@@ -33,8 +33,9 @@ jobs:
     outputs:
       code: ${{ steps.changed.outputs.code }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          persist-credentials: false
           # A PR is checked out as merged into its base, which is the first parent
           fetch-depth: 2
       - name: Whether more than documents and images changed
@@ -56,7 +57,9 @@ jobs:
     # A normal run takes about 4 minutes; one that hangs would otherwise go on for 6 hours.
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
         with:
           node: ${{ env.NODE_MAJOR }}
@@ -69,7 +72,7 @@ jobs:
       - name: Install script
         if: "!github.event.pull_request.draft"
         run: ./install.sh --prefix "$RUNNER_TEMP/th" --no-start && "$RUNNER_TEMP/th/bin/team-harness" --help
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: logs-quick
@@ -89,13 +92,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
         with:
           node: ${{ env.NODE_MAJOR }}
           go: 'true'
       - run: npm test -- --scenarios=${{ matrix.part }}
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: logs-scenarios-${{ strategy.job-index }}
