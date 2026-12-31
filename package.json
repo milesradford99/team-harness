@@ -59,7 +59,7 @@
     "test:real:opencli": "node --disable-warning=ExperimentalWarning --test test/real/opencli.real.ts"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "0.3.353",
+    "@anthropic-ai/claude-agent-sdk": "0.3.358",
     "@anthropic-ai/sandbox-runtime": "0.0.84",
     "@larksuiteoapi/node-sdk": "1.78.0",
     "@modelcontextprotocol/sdk": "1.32.3",
@@ -67,17 +67,17 @@
     "croner": "11.2.1",
     "mysql2": "3.27.0",
     "pg": "8.23.1",
-    "undici": "7.30.5",
+    "undici": "8.14.1",
     "ws": "8.23.4",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "@earendil-works/pi-coding-agent": "1.11.0",
     "@types/node": "22.20.8",
     "@types/pg": "8.23.1",
     "@types/ws": "8.18.2",
-    "protobufjs": "7.6.6",
+    "protobufjs": "8.8.1",
     "typescript": "7.1.2"
   },
   "overrides": {
