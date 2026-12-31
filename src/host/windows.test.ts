@@ -65,7 +65,7 @@ describe('install.ps1', () => {
   });
 });
 
-it('the packages (D-125) put things where the program looks for them when it uninstalls', () => {
+it('the packages (D-126) put things where the program looks for them when it uninstalls', () => {
   const setup = text('scripts/package/windows/setup.iss');
   assert.ok(SHORTCUT.endsWith(`\\${/^Name: "\{userprograms\}\\(.*?)"/m.exec(setup)?.[1]}.lnk`));
   const mac = text('scripts/package/mac/scripts/postinstall');
@@ -202,7 +202,9 @@ said=$(base64 -d <<< "\${BASH_REMATCH[1]}" | iconv -f UTF-16LE); echo "admin $sa
   it('starts by itself when the system says it has started it, but nothing runs', async () => {
     assert.match((await command(['vm', 'stop'])).out, /已停止/);
     writeFileSync(join(dir, 'stuck'), '');
+    env.TH_HOST_TRUST_MS = '500';
     assert.match((await command(['vm', 'start'])).out, /已连接/);
+    delete env.TH_HOST_TRUST_MS;
     rmSync(join(dir, 'stuck'));
   });
 

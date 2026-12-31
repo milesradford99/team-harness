@@ -27,6 +27,7 @@ const THINGS: Found[] = [
   { title: tr`Tutorial`, href: 'tour', also: tr`getting started guide how to use help example learn` },
   { title: tr`See what needs attention`, href: '', also: tr`home approvals problems expiring reminders` },
   { title: tr`Restart or start the service`, href: 'status', also: tr`stop the service restart` },
+  { title: tr`Uninstall`, href: 'status', also: tr`remove delete all data clean up` },
   { title: tr`Update, roll back or try out a version`, href: 'version', also: tr`upgrade new version branch PR` },
   {
     title: tr`Check the configuration and view the log`,

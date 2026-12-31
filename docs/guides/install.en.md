@@ -44,7 +44,7 @@ The installers are not signed, so the system stops them at first. Only download 
 
 A terminal window then opens and shows the progress, and the setup wizard opens in the browser at the end. If Windows has to restart, press Enter; the installation goes on when you have signed in again. If it is interrupted, open the installer again to go on.
 
-After that, open the admin console with "Team Harness" in the Applications folder or the start menu. Requirements, updates and uninstalling are the same as for an installation from source, described below.
+After that, open the admin console with "Team Harness" in the Applications folder or the start menu. Requirements and updates are the same as for an installation from source, described below; to uninstall, see [Stop and uninstall](#stop-and-uninstall).
 
 ### Install on a Mac
 
@@ -157,7 +157,7 @@ After installation, run `team-harness` to open the admin console:
 - **Members and access**: who can use the bots and which repositories they can change. Changes take effect immediately, are recorded under access changes, and all admins are notified. If a member cannot use the bot, click "Someone cannot use it? Find out why", choose the member, and go through the checks.
 - **Bots and tools**: the model, run mode and Feishu app of each bot, the model accounts and network line they use, and the external tools and credentials they can access.
 - **Internal network**: [members' computers](computers.en.md) and the [task page](tasks.en.md).
-- **System**: starting and restarting the service, configuration checks and logs, updates, the Harness repository and more.
+- **System**: starting, restarting, [stopping and uninstalling](#stop-and-uninstall) the service, configuration checks and logs, updates, the Harness repository and more.
 
 If you do not know where a setting is, use the search at the top left.
 
@@ -204,7 +204,7 @@ team-harness rollback 0.1.0-1e59b2e       # roll back to a given version
 - **If it does not start**: the old version is restored automatically, with the reason and the log.
 - **Rolling back** only replaces the program. Task records, permissions and configuration are kept, and no network is needed. The current version and the 2 versions installed most recently are kept.
 - **Harness repository**: in a repository created by the setup wizard, the new version's instructions, default setup script and similar files are merged after an update. The team's changes are kept, and team rules you have edited do not change. If direct pushes to the main branch are not allowed, the update is pushed to a separate branch and the admins are asked to merge it.
-- **Backups**: before each update or trial, the database and `config.json` are backed up to `~/.team-harness/backups`; the last 3 are kept. Use them only if data is damaged: stop the service, delete `brain.db-wal` and `brain.db-shm`, copy the backup over `brain.db` and start the service. Permissions revoked after the backup come back, so check them again. These backups do not include local projects and are on the same disk as the data, so they do not replace a [full backup](#back-up-and-restore).
+- **Backups**: before each update or trial, the database and `config.json` are backed up to `~/.team-harness/backups`; the last 3 are kept. Use them only if data is damaged: [stop the service](#stop-and-uninstall), delete `brain.db-wal` and `brain.db-shm`, copy the backup over `brain.db` and start the service. Permissions revoked after the backup come back, so check them again. These backups do not include local projects and are on the same disk as the data, so they do not replace a [full backup](#back-up-and-restore).
 
 ### Try out a branch or PR
 
@@ -268,6 +268,28 @@ team-harness restore <file>               # restore into an empty data directory
 - **Restoring**: [install](#install) on the new machine without opening the wizard (`./install.sh --no-start`), run `restore`, then follow the steps it lists to enter credentials and start. The version must not be older than the one that made the backup.
 - **Afterwards**: permissions revoked after the backup are valid again, so check them before you start. Tasks unfinished at the time of the backup do not continue. Old threads can still be used; the agent reads the thread again.
 
+## Stop and uninstall
+
+Open "Service status" in the admin console.
+
+| Action | Effect |
+|---|---|
+| Stop the service | The bots no longer respond and the service no longer starts with the machine. Data and configuration are kept. Click "Start the service" on the same page when you need it again |
+| Uninstall | Stops the service and deletes the program. The data directory `~/.team-harness` is kept, and a new [installation](#install) continues with it |
+| Uninstall and delete data | Stops the service, saves a [backup](#back-up-and-restore) to your home directory, then deletes the program and the data directory. You have to type `team-harness` to confirm. This cannot be undone. If the backup fails, nothing is deleted |
+
+- Running tasks are interrupted. Before you delete the data, make sure that the code in threads is pushed; the backup does not include code that was not pushed.
+- On a Mac or Windows, "Stop the service" only stops the service in the virtual machine. To stop the whole virtual machine, use `team-harness vm stop`. To uninstall, run `team-harness vm uninstall` in a terminal on that computer; it makes a backup and then deletes the virtual machine with all its data.
+- If the service runs directly in a terminal, press Ctrl-C there first, then uninstall.
+- If the admin console does not open, `team-harness service remove` stops the service and `team-harness service install` starts it again.
+
+The following is not deleted. Remove it yourself if you no longer need it:
+
+- The Feishu app, the GitHub App and access tokens: delete them on their platforms.
+- The connecting program on members' computers, see [Connect members' computers](computers.en.md).
+- The source directory, and the system packages, system settings and agent programs, such as Claude Code, that were added during the installation.
+- The `PATH` line that the install script added to `~/.bashrc` or `~/.zshrc`, marked `# Team Harness`.
+
 ## Take over a session
 
 To continue the task of a thread in a terminal, run `team-harness takeover` to list recent threads, then `team-harness takeover <session>`. Follow the instructions to continue in another terminal with your own Claude Code, and press Enter to hand it back when you are done.
@@ -280,4 +302,4 @@ While you have it, the bot does not handle new messages in that thread. Afterwar
 - **Google Antigravity**: direct mode only. Run `team-harness --direct --agent antigravity`; see [Use Google Antigravity](direct.en.md#use-google-antigravity).
 - **Direct mode**: uses the agent on this machine and its sign-in, without a sandbox or approvals; see [Direct mode](direct.en.md).
 
-<!-- English version of docs/guides/install.md at 2f0fccb4c619 -->
+<!-- English version of docs/guides/install.md at 249a0899daf7 -->

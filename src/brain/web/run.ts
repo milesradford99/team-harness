@@ -57,8 +57,10 @@ export async function runWeb(dataDir: string, o: { port?: number; fresh?: Pick<S
   const resume = resumed();
   const state = openState(dataDir);
   let moved: Moved = () => {};
+  let leave = () => {};
   const next = new Promise<Parameters<Moved> | undefined>((resolve) => {
     moved = (...to) => resolve(to);
+    leave = () => resolve(undefined);
     process.once('SIGTERM', () => resolve(undefined));
     // While the system password is being asked for in this terminal, Ctrl-C means not entering it, not closing the
     // admin console.
@@ -66,7 +68,7 @@ export async function runWeb(dataDir: string, o: { port?: number; fresh?: Pick<S
   });
   // In a virtual machine only one port is forwarded to the computer outside, where the browser is (D-122).
   const port = resume?.port || o.port || (outside() ? CONSOLE_PORT : 0);
-  const web = await startWeb(state, { ...o, port, ...(resume ? { resume } : {}), moved }).catch((e) => {
+  const web = await startWeb(state, { ...o, port, ...(resume ? { resume } : {}), moved, leave }).catch((e) => {
     if (e.code !== 'EADDRINUSE') throw e;
     throw new Error(
       tr`Port ${port} is in use, most likely by an admin console that is already open. Use that one, or close it with Ctrl-C in its terminal first.`,

@@ -29,11 +29,27 @@ function guide(w: Web, s: Screen, said: Html): Html {
 
 export const finished = (w: Web) => marks(w).has('finished');
 
-export function page(w: Web, s: Screen, o: { base: string; nonce: string; said?: Reply | undefined }): string {
-  const inConsole = finished(w);
-  const said = o.said ? flash(o.said) : html``;
-  return html`<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<base href="${o.base}"><title>${s.title} · Team Harness</title><link rel="icon" href="${favicon}"><style>${new Html(inConsole ? CONSOLE : GUIDE)}</style>
-<script nonce="${o.nonce}" type="module">${new Html(CLIENT)}</script></head><body>
-${inConsole ? frame(w, s, said) : guide(w, s, said)}</body></html>`.text;
+interface Shown {
+  base: string;
+  nonce: string;
 }
+
+const whole = (title: string, o: Shown, style: string, body: Html) =>
+  html`<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<base href="${o.base}"><title>${title} · Team Harness</title><link rel="icon" href="${favicon}"><style>${new Html(style)}</style>
+<script nonce="${o.nonce}" type="module">${new Html(CLIENT)}</script></head><body>
+${body}</body></html>`.text;
+
+export function page(w: Web, s: Screen, o: Shown & { said?: Reply | undefined }): string {
+  const said = o.said ? flash(o.said) : html``;
+  return finished(w) ? whole(s.title, o, CONSOLE, frame(w, s, said)) : whole(s.title, o, GUIDE, guide(w, s, said));
+}
+
+/** After uninstalling: reads nothing from the data directory, which may be deleted, and leads nowhere. */
+export const lastPage = (s: Screen, o: Shown): string =>
+  whole(
+    s.title,
+    o,
+    GUIDE,
+    html`<div class="bar">${logo}Team Harness</div><div class="shell"><div></div><main>${s.body}</main></div>`,
+  );

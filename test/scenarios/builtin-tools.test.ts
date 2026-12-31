@@ -193,7 +193,8 @@ describe('built-in: read-only database queries', { timeout: 180_000 }, () => {
       const t = tool({
         use: 'mysql',
         connect: { DB: `127.0.0.1:${port}` },
-        env: { DB_NAME: 'shop', DB_USER: 'app' },
+        // MySQL 8 takes passwords only over an encrypted connection by default, and makes a certificate for it.
+        env: { DB_NAME: 'shop', DB_USER: 'app', ...(maria ? {} : { DB_TLS: 'require' }) },
         keys: { DB_PASSWORD: 'db' },
       });
       await readsOnly(t, 'SELECT SLEEP(60)');

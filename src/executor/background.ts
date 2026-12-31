@@ -93,6 +93,7 @@ exec ${quote(shell)} ${quote(join(dir, 'command.sh'))}
  * not running, it can take up to twice as long.
  */
 const startScript = (dir: string, until: number) => `rm -f ${quote(join(dir, 'result'))}
+: > ${quote(join(dir, 'began'))}
 [ "$(date +%s)" -lt ${Math.floor(until / 1000)} ] || exit 0
 exec env -i /bin/sh ${quote(join(dir, 'env.sh'))}
 `;
@@ -217,7 +218,7 @@ export function openBackground(dataDir: string, reach: () => Reach): BackgroundJ
       await jobs.stop(key);
       mkdirSync(dir, { recursive: true, mode: 0o700 });
       const write = (name: string, text: string) => writeFileSync(join(dir, name), text, { mode: 0o600 });
-      rmSync(join(dir, 'result'), { force: true });
+      for (const name of ['result', 'began']) rmSync(join(dir, name), { force: true });
       write('env.sh', script(dir, command));
       write('start.sh', startScript(dir, until));
       write('stop.sh', stopScript(dir));
@@ -234,7 +235,11 @@ export function openBackground(dataDir: string, reach: () => Reach): BackgroundJ
         ...['--user', '--quiet', `--unit=${unitOf(key)}`, `--working-directory=${cwd}`],
         ...properties.map((p) => `--property=${p}`),
         ...['--', '/bin/sh', join(dir, 'start.sh')],
-      ]);
+      ]).catch((e) => {
+        // A command that fails at once can be over before systemd, on a busy machine, has noted that it started, and is
+        // then reported as failed to start. It did run: look() tells how it ended.
+        if (!existsSync(join(dir, 'began'))) throw e;
+      });
     },
 
     async look(key) {

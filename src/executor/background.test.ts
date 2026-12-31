@@ -190,3 +190,26 @@ it('an oversized log keeps only its tail and says that some was removed', () => 
   trimLog(file, 100, 6);
   assert.equal(readFileSync(file, 'utf8'), '（日志过大，更早的内容已删除）\n最后');
 });
+
+it('D-102: a command that fails before systemd notes that it started has run, not failed to start', {
+  skip,
+}, async () => {
+  const [data, dir, bin] = [temp(), temp(), temp()];
+  const jobs = openBackground(data, () => ({ probe: [] }));
+  // What systemd-run does when it loses that race: the command runs and is over, and it still exits with 1.
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: the shell should expand it
+  writeFileSync(join(bin, 'systemd-run'), '#!/bin/sh\nPATH=${PATH#*:} systemd-run "$@"\nsleep 0.5\nexit 1\n', {
+    mode: 0o755,
+  });
+  const path = process.env.PATH;
+  process.env.PATH = `${bin}:${path}`;
+  try {
+    const job = { command: 'echo why; exit 7', serve: false, until: later(60_000) };
+    await jobs.start({ ...job, key: 'k9', dir });
+    assert.deepEqual(await jobs.look('k9'), { state: 'ended', how: 'exit', code: '7' });
+    assert.equal(jobs.log('k9').tail, 'why');
+    await assert.rejects(jobs.start({ ...job, key: 'k10', dir: join(dir, 'missing') }));
+  } finally {
+    process.env.PATH = path;
+  }
+});

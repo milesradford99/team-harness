@@ -1,4 +1,4 @@
-// Builds the installers for Mac and Windows (D-125): node scripts/package.ts <mac|windows> <directory>. The one for a
+// Builds the installers for Mac and Windows (D-126): node scripts/package.ts <mac|windows> <directory>. The one for a
 // Mac needs a Mac, the one for Windows needs Inno Setup; .github/workflows/package.yml runs both.
 //
 // A package only brings what the computer lacks to run the same install.sh or install.ps1 as from a clone: this commit

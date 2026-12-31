@@ -1,4 +1,4 @@
-# Builds the installers for Mac and Windows (D-125) and tries them out. Not for every change: only for a version tag, when
+# Builds the installers for Mac and Windows (D-126) and tries them out. Not for every change: only for a version tag, when
 # someone starts it by hand, or when a maintainer puts the label "package" on a PR (remove and add it to run it again).
 # The packages are not signed. Those of a tag end up in a draft release, which a maintainer publishes.
 name: package

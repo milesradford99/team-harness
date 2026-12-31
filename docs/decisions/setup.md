@@ -126,7 +126,7 @@
 
 **重新考虑**：Windows 上 QEMU 长期运行不稳定时，先只换这一处的虚拟化方式（Lima 的 HCS 或 WSL2），其余不动。真机上的速度影响使用时，重新评估整个方案。
 
-## D-125 Mac 和 Windows 的安装包
+## D-126 Mac 和 Windows 的安装包
 
 **决定**：Mac 用 `.pkg`，Apple 芯片和 Intel 各一个；Windows 用 Inno Setup 做的 `.exe`。包里只有源码和 Node.js，放好以后打开一个终端窗口，运行和从源码安装相同的脚本，进度也在那里显示。不需要 Git。暂不签名。
 

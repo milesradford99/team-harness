@@ -1,4 +1,4 @@
-﻿; The installer for Windows (D-125), built by scripts/package.ts with Inno Setup 6. It only puts the files into the home
+﻿; The installer for Windows (D-126), built by scripts/package.ts with Inno Setup 6. It only puts the files into the home
 ; directory, without an administrator, and then setup.ps1 does the rest in a window.
 [Setup]
 AppId=TeamHarness

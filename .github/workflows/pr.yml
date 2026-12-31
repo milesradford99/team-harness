@@ -1,7 +1,6 @@
 # Governance checks (documents, dependencies, contracts, invariants, decisions), and whether the PR description is
 # complete and does not understate the size (D-71).
 # A workflow of its own: it runs for every PR and again when the description changes, without running all tests again.
-# One job for everything, since every job is billed for at least a minute.
 name: pr
 
 on:
