@@ -52,7 +52,7 @@ The sandbox is built with [sandbox-runtime](https://github.com/anthropic-experim
 
 | Isolation | How |
 |---|---|
-| Files | Reading the whole home directory, the data directory and `/tmp` is forbidden first. Then the session's own directories and the mirrors of repositories its group can read (read-only) are opened one by one. The agent can only read the team's rules and skills |
+| Files | Reading the whole home directory, the data directory and `/tmp` is forbidden first; on the system of this machine, only system directories are left at the top as well. Then the session's own directories and the mirrors of repositories its group can read (read-only) are opened one by one. The agent can only read the team's rules and skills |
 | Network | The sandbox has a network namespace of its own without an outside interface. The only connection leads to the proxy |
 | Processes | A separate process space without the service and other tasks in it. There are no privileged capabilities, programs cannot raise their privileges, and Unix sockets cannot be created |
 | Environment variables | Only variables that are listed are passed in. Credentials are replaced by placeholders, so that tools such as `gh` are willing to send requests |
@@ -122,7 +122,7 @@ Every decision of the gateway is written to `egress_log`: session, turn, request
 ## Other ways to run
 
 - **Mac and Windows**: the service and the sandbox run in a dedicated Linux virtual machine. The design is the same, with one more boundary around it. The virtual machine mounts no directory of the computer. The service has its own account, and a firewall keeps that account from reaching the computer, except for name resolution and the ports of the proxies it needs. The program outside starts the virtual machine and forwards ports, and does not trust the service inside. See [host](../modules/host.md).
-- **Direct mode**: there is no sandbox and there are no approvals. The agent uses the same system account as the service and can read credentials and change records. The gateway adds credentials and blocks nothing. **Neither of the two guarantees holds.** It is only for one person or a small team with full trust. See [direct mode](../guides/direct.en.md).
+- **Direct mode**: there is no sandbox and there are no approvals. The agent uses the same system account as the service and can read credentials and change records. The gateway adds credentials and blocks nothing. Threads merely use directories of their own, without enforced isolation. **Neither of the two guarantees holds.** It is only for one person or a small team with full trust. See [direct mode](../guides/direct.en.md) and [working directory and isolation](../guides/platforms.en.md#working-directory-and-isolation).
 - **Members' computers**: on such a computer, the agent can do whatever its owner can, and only runs the owner's tasks. The team's credentials stay with the service. See [computers](../modules/computers.md).
 
 Which rules hold in which case is defined in the [scope of the invariants](invariants.en.md#scope).
@@ -172,9 +172,9 @@ The following risks remain. Make sure you can accept them before you deploy:
 - **People in one thread share a working directory.** Someone can deliberately leave a program there that runs during the task of a later person with more access. The admin console lists the earlier requesters. Do not let members you do not fully trust share a thread with people who have write access.
 - **An upstream may echo credentials.** If a connected system returns the authentication header in its response, the agent can read it. Check this when connecting a system.
 - **Whoever takes over the machine has every credential.** Credentials are not encrypted and are protected by file permissions only, because the service has to restart unattended. Use a dedicated account with little access for each system.
-- **Threads without the shared environment use the system of this machine.** It is on by default, except for threads started before the first build finished, or when the system does not allow building it or it was turned off. Outside the home and data directories, the agent may then be able to read files that the account of the service can read. Run `team-harness doctor` to confirm that the shared environment has been built, and do not keep unrelated sensitive files on this machine. See [environments](../guides/platforms.en.md).
+- **Threads without the shared environment use the system of this machine.** It is on by default, except for threads started before the first build finished, or when the system does not allow building it or it was turned off. The agent can then read what the account of the service can read in system directories such as `/etc` and `/usr`; other directories stay hidden. Run `team-harness doctor` to confirm that the shared environment has been built, and do not keep sensitive files in system directories. See [environments](../guides/platforms.en.md).
 - **It relies on the kernel and the sandbox component.** A vulnerability in either can break the isolation. sandbox-runtime is still in beta, so its version is pinned, and all sandbox tests run again before an upgrade.
 
 If you find a way to break these guarantees, report it privately as described in [SECURITY.md](../../SECURITY.md).
 
-<!-- English version of docs/architecture/security.md at eeee14295441 -->
+<!-- English version of docs/architecture/security.md at 4d51754e3316 -->

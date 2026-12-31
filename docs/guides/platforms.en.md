@@ -50,6 +50,52 @@ The sandbox without the shared environment uses the tools installed on this mach
 - Of tools installed in the home directory or elsewhere outside the system directories, such as `/opt`, only Node.js, npm, Go, Python and Rust are supported, including those installed with fnm, nvm, mise, asdf, rustup and uv. Install others with the system package manager.
 - Installing the system service records the `PATH` of that terminal. After installing tools in a new directory, run `team-harness service install` again in a new terminal.
 
+## Working directory and isolation
+
+Both modes start in the same place: each thread has its own directory, and the agent starts in `ws/` inside it. Several bots in one thread each have their own. The difference is what it can reach from there. In sandbox mode the system enforces the isolation; in direct mode each thread merely uses its own directory.
+
+```text
+~/.team-harness/          data directory
+├── env/<number>/         shared environment, read-only, one for all threads
+└── s/<session>/          directory of one thread
+    ├── ws/               working directory, where the agent starts
+    │   ├── AGENTS.md     team rules
+    │   └── projects/     copies of business repositories, separate for each thread
+    ├── notes/            notes
+    ├── out/              files to send to the thread
+    └── sys/              what this thread changed in the shared environment, such as installed software
+```
+
+| Outside the working directory | Sandbox mode | Direct mode |
+|---|---|---|
+| Directories of other threads | Not visible | Can read and write |
+| The home directory and the logins in it | Not visible | Can read and write; shared by all threads |
+| System directories such as `/usr` and `/etc` | Those of the shared environment; without it, those of this machine, read-only | Those of this machine |
+| `/tmp`, ports and processes | Separate for each thread | Shared with this machine |
+
+Before an agent starts in sandbox mode, it gets a set of directories of its own. The root is replaced with the shared environment plus the changes of this thread, and only what is necessary is added, such as the working directory. Other files do not exist in the sandbox, so they can be neither read nor changed.
+
+Direct mode has no such step. The agent is an ordinary program started by the login user, and it can do whatever that user can do. Between threads this means:
+
+- **Separate**: working directories, copies of repositories, conversations, notes, and software installed only for the current thread. A thread runs one task at a time.
+- **Possible conflicts**: settings and caches in the home directory, software installed on this machine, `/tmp` and ports. For example, two threads cannot use port 3000 at the same time.
+- **Not prevented**: an agent is able to read and change the directories of other threads. Direct mode is therefore only for one person or a small team with full trust.
+
+With a [fixed working directory](direct.en.md#a-fixed-working-directory) in direct mode, all threads start in that directory and no longer have copies of their own.
+
+### The shared environment in direct mode
+
+In direct mode the agent runs on this machine and only borrows commands from the shared environment. Commands installed by the team's script, such as `python3` and `node`, run in the shared environment; others run on this machine. They see different directories:
+
+| | Commands of this machine | Commands of the shared environment |
+|---|---|---|
+| Working directory, home directory, `/tmp` | Those of this machine | Those of this machine, with the same content |
+| `/usr`, `/etc`, `/var`, `/opt` | Those of this machine | Those of the shared environment |
+
+Reading the same system file with `cat` and with `python3` can therefore give different results. Run `command -v python3` to see where a command comes from: a path that contains `team/bin` means the shared environment. To use the command of this machine, write the full path, such as `/usr/bin/python3`.
+
+The agent is not moved into the shared environment as a whole, because the `sudo` of this machine would not work there, and MCP servers and hooks with absolute paths would break.
+
 ## How the service runs
 
 - **Sandbox dependencies**: bubblewrap, socat and ripgrep; uidmap as well for the shared environment.
@@ -74,4 +120,4 @@ The log under "Service status" lists errors and warnings first and merges identi
 
 For other tools, just ask the bot in a thread, for example "run `gh --version` and tell me the result".
 
-<!-- English version of docs/guides/platforms.md at 6e3ace4d8106 -->
+<!-- English version of docs/guides/platforms.md at 109f9c697e5d -->
