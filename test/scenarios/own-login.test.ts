@@ -85,6 +85,8 @@ before(async () => {
     // Does not really reach Claude's sign-in service.
     HTTPS_PROXY: 'http://127.0.0.1:9',
     NO_PROXY: '127.0.0.1',
+    // Without claude it installs it when there is an npm in PATH, which would try again for over a minute.
+    npm_config_offline: 'true',
   };
 });
 after(() => lab.close());

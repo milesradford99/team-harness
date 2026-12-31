@@ -62,7 +62,7 @@ export function skipDefaultSetup(dataDir: string) {
  */
 export const cleanEnv = (): Record<string, string | undefined> => ({
   ...{ PATH: process.env.PATH, HOME: process.env.HOME, LANG: 'C.UTF-8', TEAM_HARNESS_LANGUAGE: 'zh' },
-  ...{ TH_RETRY_MS: '500,500,500,500', TH_LOOK_MS: '200' },
+  ...{ TH_RETRY_MS: '500,500,500,500', TH_LOOK_MS: '200', TH_SITE_GAP_MS: '500' },
   ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
 });
 

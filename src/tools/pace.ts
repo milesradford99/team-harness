@@ -10,6 +10,8 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 /** Waits 10 to 25 seconds after the last one ended before starting the next, about as fast as a person reads a page. */
 const GAP_MS = [10_000, 25_000] as const;
+/** For tests, which do not wait that long. */
+const SHORT_GAP_MS = Number(process.env.TH_SITE_GAP_MS);
 /**
  * A command of the agent usually waits two minutes; with this many in front, ask it to come back later rather than wait
  * until it times out.
@@ -129,7 +131,7 @@ export class Pace {
     line.pending.push(v);
     try {
       await before;
-      const gap = GAP_MS[0] + Math.random() * (GAP_MS[1] - GAP_MS[0]);
+      const gap = SHORT_GAP_MS || GAP_MS[0] + Math.random() * (GAP_MS[1] - GAP_MS[0]);
       const wait = line.last + gap - this.#now();
       if (wait > 0) await this.#sleep(wait);
       if (this.#store.paused(v.site)) return undefined;

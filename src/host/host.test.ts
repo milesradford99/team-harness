@@ -350,7 +350,7 @@ describe('running', { skip: !LAN, timeout: 120_000 }, () => {
       stdio: 'ignore',
     });
 
-  it('does not restart the virtual machine for its memory when that would interrupt something or gain little', async () => {
+  it('does not restart the virtual machine for its memory while a task is waiting', async () => {
     writeFileSync(join(dir, 'memory'), '4113M');
     const db = new DatabaseSync(join(dataDir(), 'brain.db'));
     db.exec('PRAGMA busy_timeout = 5000');
@@ -361,9 +361,15 @@ describe('running', { skip: !LAN, timeout: 120_000 }, () => {
     const { out } = await command('vm', 'start');
     delete env.HTTPS_PROXY;
     assert.match(out, /占用这台电脑的内存：4\.0 GB/);
+    db.close();
     await goesOn('a task is waiting');
+  });
+
+  it('nor while someone is using a command, or when there is little to gain', async () => {
     const used = someone();
     await delay(700);
+    const db = new DatabaseSync(join(dataDir(), 'brain.db'));
+    db.exec('PRAGMA busy_timeout = 5000');
     db.exec(`UPDATE turns SET status = 'done'`);
     db.close();
     await delay(1200);

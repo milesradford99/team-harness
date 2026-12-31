@@ -5,10 +5,14 @@
 // enable-linger).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { BrainProcess, CLI, NODE_ARGS, until } from '../support/brain.ts';
 import { bash, Lab } from '../support/lab.ts';
 import { APP_ID, APP_SECRET, MockFeishu } from '../support/mock-feishu.ts';
+import { inThisNet } from '../support/same-net.ts';
 import { text, WebClient } from '../support/web-client.ts';
 
 const CHAT = 'oc_team';
@@ -16,6 +20,19 @@ const skip = !process.env.CI && '会动本账号真正的服务，只在 CI 上�
 const lab = new Lab();
 let feishu: MockFeishu;
 let dataDir: string;
+
+/**
+ * systemd starts the service in the outer network, where the mock Feishu and model cannot be reached. The rest of the
+ * service file stays as installed.
+ */
+const DROP_IN = join(homedir(), '.config/systemd/user/team-harness.service.d');
+function startInThisNet() {
+  const words = [process.execPath, ...NODE_ARGS, CLI, 'start', '--data-dir', dataDir].map((w) => `'${w}'`);
+  const script = join(lab.dir('enter-'), 'start.sh');
+  writeFileSync(script, inThisNet(words.join(' ')));
+  mkdirSync(DROP_IN, { recursive: true });
+  writeFileSync(join(DROP_IN, 'test.conf'), `[Service]\nExecStart=\nExecStart=/bin/sh ${script}\n`);
+}
 
 const run = (words: string[]) =>
   BrainProcess.command(process.execPath, [...NODE_ARGS, CLI, ...words, '--data-dir', dataDir], {});
@@ -39,10 +56,12 @@ describe('start at boot', { timeout: 300_000, skip }, () => {
     feishu = await MockFeishu.start();
     feishu.members.set(CHAT, [['ou_pm', 'pm-bob']]);
     dataDir = lab.dir('svc-');
+    startInThisNet();
   });
 
   after(async () => {
     await run(['service', 'remove']);
+    rmSync(DROP_IN, { recursive: true, force: true });
     feishu.close();
     await lab.close();
   });
