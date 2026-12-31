@@ -92,7 +92,15 @@ export class WebClient {
   async moved(part: string, ms = 20_000): Promise<Seen> {
     const deadline = Date.now() + ms;
     while (Date.now() < deadline) {
-      const { headers, body } = await this.raw(`part/${part}`);
+      // While the pages are handed over to another process, nobody answers for a moment; the browser waits as well.
+      const seen = await this.raw(`part/${part}`).catch((e) => {
+        if (!['ECONNREFUSED', 'ECONNRESET'].includes(e.code)) throw e;
+      });
+      if (!seen) {
+        await new Promise((r) => setTimeout(r, 200));
+        continue;
+      }
+      const { headers, body } = seen;
       if (typeof headers['x-done'] === 'string') return this.open(headers['x-done']);
       if (/class="say bad"/.test(body)) throw new Error(`${part} failed: ${text(body)}`);
       await new Promise((r) => setTimeout(r, 200));

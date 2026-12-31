@@ -4,19 +4,22 @@
 import { writeSettings } from '../../config/index.ts';
 import { language, tr } from '../../lang/index.ts';
 import { boot } from '../service.ts';
-import { type Act, type Part, type Screen, settingsOf, type Web } from './context.ts';
-import type { Html } from './html.ts';
+import { type Act, type Part, type Screen, settingsOf, type Visit, type Web } from './context.ts';
+import { type Html, html } from './html.ts';
 import { finished } from './layout.ts';
 import { inTerminal, serviceOf } from './running.ts';
-import { poll, press, waiting } from './ui.ts';
+import { head, poll, press, waiting } from './ui.ts';
 
 const other = language === 'en' ? 'zh' : 'en';
 
-/** The button that switches to the other language, named in that language so whoever needs it finds it. */
-export const switcher = (kind = 'quiet mini'): Html =>
+/**
+ * The button that switches to the other language, named in that language so whoever needs it finds it. step: the step of
+ * the setup wizard it is on, which stays selected and comes back afterwards.
+ */
+export const switcher = (step = ''): Html =>
   press('language', new Intl.DisplayNames([other], { type: 'language' }).of(other) ?? other, {
-    kind,
-    with: { to: other },
+    kind: 'quiet mini',
+    with: { to: other, step },
   });
 
 const HEAD_START_MS = 500;
@@ -35,17 +38,24 @@ export const languageActs: Record<string, Act> = {
         await boot(w.state, w.runner).catch((e: Error) => console.error(e.message));
       w.moved?.('', { TEAM_HARNESS_LANGUAGE: to });
     }, HEAD_START_MS);
-    return { go: 'language' };
+    return { go: f.get('step') ? `language?step=${stepIn(f.get('step'))}` : 'language' };
   },
 };
 
-const back = (w: Web) => ({ go: finished(w) ? 'system' : '' });
+/** The steps that have the button (layout.ts); anything else counts as the first. */
+const stepIn = (step: string | null | undefined) => (step === 'model' ? 'model' : 'machine');
+
+const place = (w: Web, v: Visit) => (finished(w) ? 'system' : `guide/${stepIn(v.q.get('step'))}`);
 
 /** Asked for by the waiting page: the process that takes over is not switching and sends the browser on. */
-export const switchingPart: Part = (w) =>
-  w.switching ? waiting(tr`Switching the language`) : { ...back(w), good: tr`The language was switched.` };
+export const switchingPart: Part = (w, v) =>
+  w.switching ? waiting(tr`Switching the language`) : { go: place(w, v), good: tr`The language was switched.` };
 
-export const switchingPage = (w: Web): Screen | { go: string } =>
-  w.switching
-    ? { title: tr`Language`, at: 'system', body: poll('switching', waiting(tr`Switching the language`), 1000, 60) }
-    : back(w);
+export function switchingPage(w: Web, v: Visit): Screen | { go: string } {
+  const at = place(w, v);
+  if (!w.switching) return { go: at };
+  const title = tr`Language`;
+  const wait = poll(`switching?step=${stepIn(v.q.get('step'))}`, waiting(tr`Switching the language`), 1000, 60);
+  // The admin console writes the title above the page by itself, the wizard does not.
+  return { title, at, body: finished(w) ? wait : html`${head(title)}${wait}` };
+}

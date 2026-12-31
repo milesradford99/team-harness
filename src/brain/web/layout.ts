@@ -23,7 +23,7 @@ function guide(w: Web, s: Screen, said: Html): Html {
   const i = steps.findIndex((x) => x.id === at);
   const item = (x: Step, n: number) =>
     html`<li class="${x.state}"><a href="guide/${x.id}"${x.id === at && html` aria-current="step"`}><i>${x.state === 'done' ? icon('check') : n + 1}</i><span>${x.name}</span>${x.state === 'skip' && html`<small>${tr`Skipped`}</small>`}${x.state === 'done' && html`<span class="vh">${tr`Done`}</span>`}</a></li>`;
-  return html`<div class="bar">${logo}Team Harness<span>${tr`Setup wizard`}</span>${['machine', 'model'].includes(at) && !w.local && html`<div class="right">${switcher()}</div>`}</div>
+  return html`<div class="bar">${logo}Team Harness<span>${tr`Setup wizard`}</span>${['machine', 'model'].includes(at) && !w.local && html`<div class="right">${switcher(at)}</div>`}</div>
 <div class="shell"><nav class="stepper" aria-label="${tr`Setup steps`}"><ol>${steps.map(item)}</ol>${i >= 0 && html`<p class="at">${trHtml`Step ${i + 1} of ${steps.length}: ${steps[i]?.name}`}</p>`}</nav><main>${said}${s.body}</main></div>`;
 }
 

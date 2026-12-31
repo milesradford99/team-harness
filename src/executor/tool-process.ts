@@ -1,7 +1,7 @@
 // Starts a tool process (D-79, INV-17): puts the program files in place, runs it once in a sandbox of its own, collects
 // the output, stops it when time is up, and leaves nothing behind. In the sandbox it cannot see the data directory, the
-// home directory or /tmp, can only connect to declared addresses, and has only the declared credentials in its
-// environment.
+// home directory, /tmp or anything else of the machine that is not part of the system, can only connect to declared
+// addresses, and has only the declared credentials in its environment.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
@@ -14,7 +14,7 @@ import { removeTree } from './recycle.ts';
 import { ensureDir, writeFile } from './safe-fs.ts';
 import { binOf, createPrograms, tidyPrograms } from './tool-programs.ts';
 import type { ToolInit } from './tool-runner.ts';
-import { homeRules, inHome, toolPath } from './toolchains.ts';
+import { hidden, machineRules, toolPath } from './toolchains.ts';
 
 const RUNNER = fileURLToPath(new URL('./tool-runner.ts', import.meta.url));
 /**
@@ -45,7 +45,7 @@ function addresses(connect: Record<string, string>) {
 }
 
 function initOf(p: ToolProcess, dataDir: string, dir: string, tmp: string): ToolInit {
-  const home = homeRules([]);
+  const machine = machineRules([]);
   const { env, forwards } = addresses(p.connect);
   // `node` is always the service's own, whether or not the machine has one and in whatever version. A company CA file
   // is often in the home directory; unless it is allowed, programs cannot read it and print a warning.
@@ -74,14 +74,13 @@ function initOf(p: ToolProcess, dataDir: string, dir: string, tmp: string): Tool
     hosts: [...new Set(Object.values(p.connect))],
     forwards,
     filesystem: {
-      denyRead: [...home.denyRead, dataDir, '/tmp'],
+      denyRead: [...machine.denyRead, dataDir, '/tmp'],
       allowRead: [
-        ...home.allowRead,
+        ...machine.allowRead,
         dir,
         tmp,
         ...bins,
-        ...(ca ? [ca] : []),
-        ...(p.programs ?? []).map((d) => realpathSync(d)).filter(inHome),
+        ...(p.programs ?? []).map((d) => realpathSync(d)).filter(hidden),
       ],
       allowWrite: [tmp],
       denyWrite: [dir],

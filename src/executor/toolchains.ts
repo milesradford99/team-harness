@@ -75,7 +75,7 @@ const inside = (dir: string, path: string) => path.startsWith(`${dir}${sep}`);
 export const inHome = (path: string) => [homedir(), real(homedir())].some((h) => inside(h, path));
 
 /**
- * What a sandbox without the shared environment sees of the machine's root directory: what programs need to run.
+ * What a sandbox on the machine's own system sees of its root directory: what programs need to run.
  * Everything else is hidden without having to be known, such as /run with sign-ins of other programs, or a /data
  * somebody added. bin and lib are directories of their own on some systems; /nix is where NixOS keeps its programs.
  */
@@ -88,7 +88,7 @@ const hiddenDirs = () =>
     .map((e) => join('/', e.name));
 
 /** The root itself does not count: opening it for a program there would open everything. */
-const hidden = (path: string) => inHome(path) || (path !== sep && !SYSTEM.has(path.split(sep)[1] ?? ''));
+export const hidden = (path: string) => inHome(path) || (path !== sep && !SYSTEM.has(path.split(sep)[1] ?? ''));
 
 const pathDirs = () =>
   (process.env.PATH ?? '/usr/bin:/bin').split(delimiter).filter((d) => isAbsolute(d) && existsSync(d));
@@ -174,9 +174,9 @@ export function homeRules(argv: string[]): { denyRead: string[]; allowRead: stri
 }
 
 /**
- * For threads that use the machine's own system because there is no shared environment: besides the home directory,
- * everything at the top that is not part of the system is hidden too. The same programs are opened again, and the
- * certificate of a private CA.
+ * For what uses the machine's own system, which is tool processes and, without the shared environment, threads: besides
+ * the home directory, everything at the top that is not part of the system is hidden too. The same programs are opened
+ * again, and the certificate of a private CA.
  */
 export function machineRules(argv: string[]): { denyRead: string[]; allowRead: string[] } {
   const ca = process.env.NODE_EXTRA_CA_CERTS;

@@ -175,7 +175,7 @@ function guideAt(w: Web, rest: string, v: Visit) {
 export async function find(w: Web, path: string, v: Visit): Promise<Screen | Elsewhere | undefined> {
   const [first = '', ...others] = path.split('/');
   const rest = others.join('/');
-  if (path === 'language') return switchingPage(w);
+  if (path === 'language') return switchingPage(w, v);
   if (first === 'guide') return guideAt(w, rest, v);
   // With nothing but warnings the first step passes too; before anything is set up it stops there first, so people
   // repair it or choose to go on without.
