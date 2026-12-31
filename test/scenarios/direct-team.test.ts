@@ -180,6 +180,16 @@ describe("the team's abilities in direct mode", { timeout: 300_000 }, () => {
       assert.match(out, /shop-code/);
       assert.match(out, /netcheck one from-mine/);
       assert.ok(out.includes(`${m.home} from-machine\nfrom-mine\nlocal-service`), out);
+      // The agent is told which commands run elsewhere, and what it is told is true: they are in team/bin, and see
+      // another /etc than the machine's own commands, but the same /tmp.
+      const asked = lab.mock.requests.findLast((r) => r.script === 'cmd')?.raw ?? '';
+      assert.match(asked, /in a directory ending in `team\/bin`/);
+      assert.doesNotMatch(asked, /This is a copy of the team's shared environment/, 'only the sandbox is one');
+      const told = await run(
+        b,
+        `which netcheck; cat /etc/team.conf || echo machine-has-none; f=$(mktemp /tmp/th-XXXXXX); echo same | put-in ../../../$f; cat $f; rm -f $f`,
+      );
+      assert.match(told, /\/team\/bin\/netcheck\n[\s\S]*machine-has-none\nsame/);
     });
 
     it("the team's programs can start their own sandbox, even with a cleared environment; with bwrap installed in the thread, the bridge still works", async () => {
