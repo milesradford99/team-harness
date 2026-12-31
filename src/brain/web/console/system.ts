@@ -25,6 +25,7 @@ import { inTerminal, outdated, serviceOf } from '../running.ts';
 import { careful, checks, copy, later, more, press, row, rows } from '../ui.ts';
 import { handle } from './fix.ts';
 import { card, chip, empty, facts, pad } from './parts.ts';
+import { uninstallActs, uninstallChoices } from './uninstall.ts';
 
 function serviceCard(w: Web): Html {
   const now = serviceOf(w);
@@ -55,12 +56,14 @@ function serviceCard(w: Web): Html {
   return card(
     tr`Service`,
     pad(facts(lines)),
-    installed &&
+    html`<div class="acts">${
+      installed &&
       careful(
         tr`Stop the service`,
         tr`The bots no longer respond, and the service no longer starts with the machine. Data and configuration are kept.`,
         press('stop', tr`Stop the service`, { kind: 'no mini', busy: tr`Stopping` }),
-      ),
+      )
+    }${uninstallChoices(w)}</div>`,
   );
 }
 
@@ -143,6 +146,7 @@ async function askModels(w: Web): Promise<Reply> {
 }
 
 export const systemActs: Record<string, Act> = {
+  ...uninstallActs,
   'models-ask': askModels,
   'environment-retry': (w) => {
     retrySnapshot(w.state.dataDir);

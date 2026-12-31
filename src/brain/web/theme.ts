@@ -24,7 +24,7 @@ pre { margin: 0; line-height: 1.65; white-space: pre-wrap; max-height: 460px; ov
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-top: 16px; }
-.card > header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); min-height: 46px; } .card > header .r { font-size: 13px; }
+.card > header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); min-height: 46px; } .card > header .r { font-size: 13px; } .card > header .acts { margin-top: 0; }
 .card > .in, .card > [data-load] > .in { padding: 16px 20px; } .card .in > .say:first-child { margin-top: 0; } .card > .in + [data-load], .card > [data-load] > .in + .rows { border-top: 1px solid var(--line); } .card > .in + .in { border-top: 1px solid var(--line); }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 14px; border: 1px solid transparent; border-radius: 6px;

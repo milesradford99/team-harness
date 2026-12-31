@@ -18,7 +18,6 @@ import {
   openBrowser,
   Projects,
   readSettings,
-  type Settings,
   seedHarness,
   writeSettings,
 } from '../../src/config/index.ts';
@@ -112,7 +111,11 @@ if (fresh) {
   demoPending(state.db, state.secrets);
   // There is no real service: whatever is changed counts as applied.
   const log = appliedLog(state);
-  const bots = () => everyBot(readSettings(dataDir) as Settings).map((b) => b.id ?? '');
+  // Trying "Uninstall and delete data" really deletes the demo data.
+  const bots = () => {
+    const now = readSettings(dataDir);
+    return now ? everyBot(now).map((b) => b.id ?? '') : [];
+  };
   const apply = () => log.write(fingerprint(state, log.salt), { busy: [], bots: bots() });
   apply();
   setInterval(apply, 200).unref();

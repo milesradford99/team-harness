@@ -11,6 +11,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -19,6 +20,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { tr } from '../lang/index.ts';
+import { removeTree } from './recycle.ts';
 import { AS_ROOT, type BuildRequest, ENV_FILE, FINISH, ORIGIN, PREPARE } from './snapshot-scripts.ts';
 import { onPath } from './toolchains.ts';
 
@@ -260,16 +262,27 @@ export class Snapshots {
     for (const { name } of all) if (!used.has(name)) await this.#remove(name);
   }
 
-  /** An unfinished one has files that belong to other subuids, so delete it in the same kind of namespace. */
-  #remove(name: string): Promise<void> {
-    const dir = join(this.#dir, name);
-    if (!existsSync(dir)) return Promise.resolve();
-    return new Promise((resolve, reject) => {
-      const rm = spawn('unshare', [...AS_ROOT, 'rm', '-rf', dir], { stdio: 'ignore' });
-      rm.on('error', reject);
-      rm.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(tr`Cannot delete ${dir}`))));
-    });
-  }
+  #remove = (name: string) => removeAsRoot(join(this.#dir, name));
+}
+
+/** An unfinished one has files that belong to other subuids, so delete it in the same kind of namespace. */
+function removeAsRoot(dir: string): Promise<void> {
+  if (!existsSync(dir)) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const rm = spawn('unshare', [...AS_ROOT, 'rm', '-rf', dir], { stdio: 'ignore' });
+    rm.on('error', reject);
+    rm.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(tr`Cannot delete ${dir}`))));
+  });
+}
+
+/** For uninstalling: deletes the whole data directory. Nothing may be using it any more. */
+export async function removeDataDir(dataDir: string): Promise<void> {
+  // Without the tools for namespaces nothing was ever built, and the ordinary way below is enough.
+  await removeAsRoot(join(dataDir, 'env')).catch(() => {});
+  const real = realpathSync(dataDir);
+  await removeTree(real);
+  // It may be a link to another disk.
+  rmSync(dataDir, { force: true });
 }
 
 /** The environment variables of a login in the snapshot: the output of `env -0`. */

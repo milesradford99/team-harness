@@ -9,10 +9,10 @@ import { after, before, describe, it } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Versions } from '../../src/config/index.ts';
 import { until } from '../support/brain.ts';
-import { servicePid } from '../support/fake-systemd.ts';
+import { fakeSystemd, servicePid } from '../support/fake-systemd.ts';
 import { BIG_FILE, CHAT, git, type Installed, install, ROOT } from '../support/installed.ts';
 import { bash, Lab } from '../support/lab.ts';
-import { text } from '../support/web-client.ts';
+import { text, WebClient } from '../support/web-client.ts';
 
 const lab = new Lab([], { onDisk: true });
 let machine: Installed;
@@ -180,5 +180,29 @@ describe('updating and rolling back in the admin console', { timeout: 600_000 },
     await web.press('restart');
     assert.equal(pulse(), fixed);
     assert.doesNotMatch(text((await web.open('')).body), /服务仍在运行版本/);
+  });
+
+  it('uninstalling on the "Service status" page with all data: a backup first, then the service, the program, the command and the data are gone and the process of the page ends', async () => {
+    const home = lab.dir('home-');
+    const env = { ...fakeSystemd(units), HOME: home };
+    const page = await WebClient.start(join(prefix, 'bin/team-harness'), ['--data-dir', dataDir], env);
+    assert.match(text((await page.open('status')).body), /停止服务.*卸载.*卸载并删除数据/);
+    assert.match(text((await page.press('uninstall', { data: 'delete', name: 'x' })).body), /未删除任何内容/);
+    assert.ok(servicePid(units));
+    const said = text((await page.press('uninstall', { data: 'delete', name: 'team-harness' })).body);
+    assert.match(said, /Team Harness 已卸载.*备份文件/);
+    assert.doesNotMatch(said, /未能完全删除/);
+    assert.equal(servicePid(units), undefined);
+    for (const gone of [dataDir, join(prefix, 'lib/team-harness'), join(prefix, 'bin/team-harness')])
+      assert.ok(!existsSync(gone), gone);
+    const [file = ''] = readdirSync(home).filter((f) => f.endsWith('.tar.gz'));
+    assert.ok(said.includes(join(home, file)));
+    const closed = () =>
+      page
+        .open('')
+        .then(() => false)
+        .catch(() => true);
+    for (const end = Date.now() + 30_000; !(await closed()); await delay(200)) assert.ok(Date.now() < end);
+    assert.ok(!existsSync(dataDir), 'nothing brings it back');
   });
 });

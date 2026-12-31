@@ -300,7 +300,7 @@
 
 更新由管理员触发，而不是无人值守：能够向主干合入代码的人，不应因此能够直接替换持有全部凭据的服务。可以试用未合入的分支，但只限源仓库中的分支，不接受来自复刻仓库的代码。
 
-**依据**：D-76、D-94、D-120
+**依据**：D-76、D-94、D-120、D-125
 **保证**：`scripts/governance/principles.ts`、`test/scenarios/update.test.ts`、`test/scenarios/update-try.test.ts`、`test/scenarios/backup.test.ts`
 
 ### P-31 配置整体生效，或者完全不生效

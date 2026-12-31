@@ -175,6 +175,10 @@ export interface Web {
   moved?: Moved;
   /** The pages are being handed over to a process in the other language (language.ts). */
   switching?: boolean;
+  /** Uninstalled: the only page there still is (console/uninstall.ts). */
+  gone?: Screen;
+  /** Ends the process of the web pages; missing in demos. */
+  leave?: () => void;
   /** The latest version found last time, or why it could not be found. */
   latest?: { at: number; value: Promise<Latest | Error>; got?: Latest } | undefined;
   /** The branches that could be tried out last time: only installs commits that were listed on the page. */

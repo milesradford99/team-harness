@@ -300,7 +300,7 @@ Every version is stored separately, and switching only changes a pointer. A new 
 
 Updates are triggered by an admin and do not happen unattended: being able to merge code into the main branch should not mean being able to replace a service that holds every credential. A branch that has not been merged can be tried, but only a branch of the source repository, never code from a fork.
 
-**Decisions**: D-76, D-94, D-120
+**Decisions**: D-76, D-94, D-120, D-125
 **Guaranteed by**: `scripts/governance/principles.ts`, `test/scenarios/update.test.ts`, `test/scenarios/update-try.test.ts`, `test/scenarios/backup.test.ts`
 
 ### P-31 Configuration takes effect as a whole or not at all
@@ -376,4 +376,4 @@ What has been published cannot be taken back, so it has to be stopped before it 
 - **When adding a decision**, add its number to the "Decisions" of the principle it belongs to. If none fits, it may only be a detail inside a module, or a new principle may be needed.
 - **When adding a principle**, write "Guaranteed by" first. If no check can be written, explain why and mark it "review"; there should be as few of these as possible.
 
-<!-- English version of docs/design.md at b549ca6fd7ec -->
+<!-- English version of docs/design.md at aa44ab4ec0a3 -->
