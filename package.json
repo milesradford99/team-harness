@@ -52,6 +52,7 @@
     "test": "node --disable-warning=ExperimentalWarning scripts/test.ts",
     "test:quick": "node --disable-warning=ExperimentalWarning scripts/test.ts --quick",
     "test:prepare": "node --disable-warning=ExperimentalWarning test/support/agents.ts",
+    "test:upgrade": "node --disable-warning=ExperimentalWarning test/support/upgrade.ts",
     "test:mutate": "node --disable-warning=ExperimentalWarning scripts/mutate.ts",
     "verify": "npm run check && npm run typecheck && npm run lint && npm run test:quick",
     "test:real:notes": "node --disable-warning=ExperimentalWarning test/real/notes.real.ts",
