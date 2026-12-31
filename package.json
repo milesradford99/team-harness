@@ -79,5 +79,13 @@
     "@types/ws": "8.18.2",
     "protobufjs": "7.6.6",
     "typescript": "7.1.2"
+  },
+  "overrides": {
+    "@anthropic-ai/sandbox-runtime": {
+      "zod": "$zod"
+    },
+    "@earendil-works/pi-coding-agent": {
+      "minimatch": "11.0.25"
+    }
   }
 }
