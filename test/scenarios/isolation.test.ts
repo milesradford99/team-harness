@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -54,7 +54,7 @@ before(async () => {
   const note = Buffer.from('---\nname: 工资\ndescription: x\n---\n口径\n').toString('base64');
   Object.assign(lab.scripts, {
     look: bash(
-      `echo 看到这些; ls; ls projects; th-repo search listOrders -- '*orders.ts' | cut -d: -f1 | sort -u; th-repo open order-service 2>/dev/null; git -C projects/order-service log --oneline | wc -l; git -C projects/order-service remote get-url origin`,
+      `echo 看到这些; ls; ls projects; th-repo search listOrders -- '*orders.ts' 2>/dev/null | cut -d: -f1 | sort -u; th-repo open order-service 2>/dev/null; git -C projects/order-service log --oneline | wc -l; git -C projects/order-service remote get-url origin`,
     ),
     pay: bash(
       `echo 工资表; th-repo open salary 2>/dev/null; cat projects/salary/pay.csv; git -C projects/salary log --format=%s; echo 看完`,
@@ -102,7 +102,7 @@ after(() => lab.close(forge));
 describe('steps 2 and 7 of the script: what a group can see, and isolation between groups', {
   timeout: 300_000,
 }, () => {
-  it('step 2: nothing is taken out at first; repositories can be searched and taken out without write access, and sensitive ones are not among them (INV-04)', async () => {
+  it('step 2: nothing is taken out at first; repositories can be searched, updated and taken out without write access, and sensitive ones are not among them (INV-04)', async () => {
     const out = await turn(b, 'SCRIPT:look 这是什么原因');
     assert.match(
       out,
@@ -110,6 +110,23 @@ describe('steps 2 and 7 of the script: what a group can see, and isolation betwe
     );
     const asked = lab.mock.requests.findLast((r) => r.script === 'look');
     assert.match(asked?.raw ?? '', /order-service/, 'the agent was told which repositories there are');
+
+    // A search sees the code as of the last sync and says when that was; sync gets what was just pushed (D-127). What is
+    // sent to the service by hand reaches only what the group can read.
+    const mark = (repo: string) => readFileSync(join(dataDir, 'mirrors/gitlab', `${repo}.git/last-sync`), 'utf8');
+    forge.editFile('acme/order-service', 'main', 'new.txt', 'JUST-PUSHED\n');
+    const raw = (...words: string[]) =>
+      `printf '%s\\0' ${words.length} ${words.join(' ')} | curl -s --data-binary @- $TH_TOOLS_URL/repos`;
+    lab.scripts.sync = bash(
+      `th-repo search JUST-PUSHED 2>&1; th-repo sync 2>&1 && th-repo search JUST-PUSHED 2>/dev/null; ${raw('sync', 'gitlab/hr/salary')}`,
+    );
+    const synced = await turn(b, 'SCRIPT:sync 找刚推送的');
+    assert.match(
+      synced,
+      /Last sync: [^\n]* for projects\/order-service,[^\n]*\n[^\n]*acme\/order-service\nprojects\/order-service\/new\.txt:1:JUST-PUSHED\n[^\n]+>>/,
+    );
+    assert.ok(Date.now() / 1000 - Number(mark('acme/order-service')) < 60);
+    assert.throws(() => mark('hr/salary'), 'never fetched for a group that cannot read it');
   });
 
   it("step 2: opening a file in a repository also gives the agent that repository's own AGENTS.md", async () => {
@@ -236,7 +253,7 @@ describe('steps 2 and 7 of the script: what a group can see, and isolation betwe
     const found = bash('th-repo search SALARY 2>&1; th-repo open salary 2>&1');
     lab.scripts.find = found;
     const gone = await turn(b, 'SCRIPT:find 搜一下');
-    assert.match(gone, /Nothing found\nsalary is not among the repositories/);
+    assert.match(gone, /Nothing found\n(?:Last sync.*\n)?salary is not among the repositories/);
     th(dataDir, ['grant', 'terminal:hr', 'read', 'gitlab/hr/salary']);
     assert.match(await turn(b, 'SCRIPT:find 再搜一下'), /projects\/salary\/pay\.csv:1:SALARY-TABLE/);
   });

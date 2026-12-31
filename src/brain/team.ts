@@ -21,7 +21,7 @@ import type { Seat } from '../session/index.ts';
 import { createToolbox, ToolStore } from '../tools/index.ts';
 import type { Alarm } from './line.ts';
 import { logTo } from './log.ts';
-import { gitRepos, keepSynced } from './repo-sync.ts';
+import { createRepoSync, gitRepos } from './repo-sync.ts';
 import { siteNotices } from './site-notices.ts';
 import type { State } from './state.ts';
 import { ToolLogins } from './tool-logins.ts';
@@ -91,6 +91,18 @@ export async function openTeam(
       return '';
     }
   };
+  const projects = new Projects(dataDir);
+  const shelves = createRepoShelves({
+    ...{ dataDir, projects },
+    source: (ref) => gitSource(systems, issuers, ref),
+  });
+  /** How many open sides may use this machine's git login; the mirrors are shared, and so is what updates them. */
+  let logins = 0;
+  const sync = createRepoSync({
+    shelf: () => shelves(logins > 0),
+    all: () => gitRepos(systems),
+    grounds: access.grounds,
+  });
   // Tool processes and agents are separate, and a credential is only handed to that one process when it is called
   // (INV-17).
   const tools = await createToolbox({
@@ -101,6 +113,7 @@ export async function openTeam(
     key: secrets.forGateway,
     logins: new ToolLogins(db, secrets.logins),
     onLogin: siteNotices(alarm),
+    repos: sync.answer,
     systems: (group, bot) =>
       systems.list().flatMap(({ name, about, off, resources, sensitive = [] }) => {
         const readable = [...resources, ...sensitive].some((r) =>
@@ -109,12 +122,7 @@ export async function openTeam(
         return about && !off && readable ? [`${name}: ${about}`] : [];
       }),
   });
-  const projects = new Projects(dataDir);
   const snapshots = new Snapshots({ dataDir, log: logTo(tr`Environment`) });
-  const shelves = createRepoShelves({
-    ...{ dataDir, projects },
-    source: (ref) => gitSource(systems, issuers, ref),
-  });
   return {
     team: { projects, snapshots, watcher: createWatcher(systems, issuers), toolIndex: tools },
     async inside({ gitLogin = false, ...how }) {
@@ -122,17 +130,20 @@ export async function openTeam(
       // the gateway.
       const host = await startProjectHost(projects, { direct: !!how.own });
       const shelf = shelves(gitLogin);
-      const stop = keepSynced(shelf, () => gitRepos(systems));
+      if (gitLogin) logins++;
       const gateway = createGateway({ ...how, db, systems, issuers, authorizer: access, tools, projects: host });
       return {
         ...{ gateway, systems, snapshots, shelf },
         ...{ toolsUrl: tools.url, projectsUrl: host.url },
         close() {
-          stop();
+          if (gitLogin) logins--;
           return host.close();
         },
       };
     },
-    close: tools.close,
+    close() {
+      sync.stop();
+      return tools.close();
+    },
   };
 }

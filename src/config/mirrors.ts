@@ -1,8 +1,8 @@
-// Mirrors of business repositories (D-05, D-60, D-127): the service keeps a bare repository of each and updates it in
-// the background, whatever the threads do; sessions search it and make shared clones of it.
+// Mirrors of business repositories (D-05, D-60, D-127): the service keeps a bare repository of each and updates it
+// after someone used it; sessions search it and make shared clones of it.
 // Only the service writes them; a session sees just those of its group, read-only. No gc is done (git.ts), or
 // repositories in sessions would lose objects.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RepoShelf, ResourceRef, SessionRepo } from '../contracts/index.ts';
 import { Git } from './git.ts';
@@ -20,6 +20,8 @@ export interface ShelfOptions {
 }
 
 const PARALLEL = 6;
+/** In the mirror, so sessions can read it too: when it was last updated (contracts/repos.ts). */
+const LAST_SYNC = 'last-sync';
 
 type Mirror = { ref: ResourceRef; dir: string; git: Git; url: string };
 
@@ -53,7 +55,10 @@ async function update(m: Mirror) {
     if (name) await m.git.run(['symbolic-ref', 'HEAD', name]);
   }
   const refs = ['+refs/heads/*:refs/heads/*', '+refs/tags/*:refs/tags/*'];
+  // The time before asking: what is pushed meanwhile may be missing.
+  const at = Math.floor(Date.now() / 1000);
   await m.git.run(['fetch', '-q', '--prune', '--no-write-fetch-head', m.url, ...refs]);
+  writeFileSync(join(m.dir, LAST_SYNC), `${at}\n`);
 }
 
 export interface SyncedShelf extends RepoShelf {
@@ -62,6 +67,8 @@ export interface SyncedShelf extends RepoShelf {
    * failed.
    */
   sync(refs: ResourceRef[]): Promise<ResourceRef[]>;
+  /** When its mirror was last updated, in milliseconds: 0 if that is not known, undefined if there is no mirror. */
+  syncedAt(ref: ResourceRef): number | undefined;
 }
 
 /**
@@ -110,12 +117,22 @@ export function createRepoShelves(o: ShelfOptions): (gitLogin: boolean) => Synce
     return true;
   };
 
+  const dirOf = (ref: ResourceRef) => join(o.dataDir, 'mirrors', ref.system, `${ref.name}.git`);
+  const syncedAt = (ref: ResourceRef) => {
+    if (!existsSync(join(dirOf(ref), 'HEAD'))) return undefined;
+    try {
+      return Number(readFileSync(join(dirOf(ref), LAST_SYNC), 'utf8')) * 1000 || 0;
+    } catch {
+      return 0;
+    }
+  };
+
   return (gitLogin) => {
     const mirrorsOf = async (refs: ResourceRef[]): Promise<Mirror[]> => {
       const found = await Promise.all(refs.map(async (ref) => ({ ref, s: await o.source(ref) })));
       return found.flatMap(({ ref, s }) => {
         if (!s) return [];
-        const dir = join(o.dataDir, 'mirrors', ref.system, `${ref.name}.git`);
+        const dir = dirOf(ref);
         const machine = gitLogin && !s.header;
         const git = new Git({ dir, dataDir: o.dataDir, url: s.url, header: () => s.header, machine });
         return [{ ref, dir, url: s.url, git }];
@@ -142,11 +159,11 @@ export function createRepoShelves(o: ShelfOptions): (gitLogin: boolean) => Synce
       prepare: (refs) => shelve(refs, [], refresh),
       list: (refs, had) => shelve(refs, had, present),
       async sync(refs) {
-        const used = refs.filter((r) => existsSync(join(o.dataDir, 'mirrors', r.system, `${r.name}.git`, 'HEAD')));
-        const mirrors = await mirrorsOf(used);
+        const mirrors = await mirrorsOf(refs.filter((r) => syncedAt(r) !== undefined));
         await inTurn(mirrors, refresh);
         return mirrors.filter((m) => behind.has(m.dir)).map((m) => m.ref);
       },
+      syncedAt,
     };
   };
 }

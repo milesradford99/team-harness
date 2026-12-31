@@ -2,7 +2,7 @@
 // working directory, each at its own path (D-05).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -39,7 +39,7 @@ it('D-127: a place once given stays, and is not given to a repository added late
   assert.deepEqual(placesOf(on('github', 'shop/Web'), had), ['projects/github-shop-Web'], 'even when it was withdrawn');
 });
 
-describe('D-127: turns use the mirrors as they are, and the background updates them', () => {
+describe('D-127: turns use the mirrors as they are, and only sync updates them', () => {
   const root = mkdtempSync(join(tmpdir(), 'mirrors-'));
   after(() => rmSync(root, { recursive: true, force: true }));
   const git = (cwd: string, ...args: string[]) =>
@@ -60,7 +60,7 @@ describe('D-127: turns use the mirrors as they are, and the background updates t
       projects: new Projects(join(root, dataDir)),
     })(false);
 
-  it('the first use fetches; later ones do not, until the background has', async () => {
+  it('the first use fetches; later ones do not, until sync has', async () => {
     const remote = make('a');
     const refs = on('git', 'a');
     const shelf = shelfAt('d1');
@@ -72,13 +72,15 @@ describe('D-127: turns use the mirrors as they are, and the background updates t
     assert.deepEqual(newest((await shelf.list(refs, [])).repos), ['two']);
   });
 
-  it('the background leaves out repositories nobody has used', async () => {
+  it('sync leaves out repositories nobody has used', async () => {
     make('unused');
-    assert.deepEqual(await shelfAt('d2').sync(on('git', 'unused')), []);
+    const shelf = shelfAt('d2');
+    assert.deepEqual(await shelf.sync(on('git', 'unused')), []);
+    assert.equal(shelf.syncedAt({ system: 'git', name: 'unused' }), undefined);
     assert.ok(!existsSync(join(root, 'd2/mirrors/git/unused.git')));
   });
 
-  it('one that cannot be fetched is not tried again by every turn, and is back once the background gets it', async () => {
+  it('one that cannot be fetched is not tried again by every turn, and is back once sync gets it', async () => {
     const refs = on('git', 'late');
     const shelf = shelfAt('d3');
     assert.deepEqual((await shelf.list(refs, [])).failed, refs);
@@ -89,5 +91,25 @@ describe('D-127: turns use the mirrors as they are, and the background updates t
     rmSync(remote, { recursive: true });
     assert.deepEqual(await shelf.sync(refs), refs, 'a failed update is reported');
     assert.deepEqual(newest((await shelf.list(refs, [])).repos), ['one'], 'and the previous copy is still used');
+  });
+
+  it('each successful update leaves its time in the mirror; a failed one leaves the old time', async () => {
+    const remote = make('marked');
+    const ref = { system: 'git', name: 'marked' };
+    const shelf = shelfAt('d4');
+    const before = Math.floor(Date.now() / 1000) * 1000;
+    const mark = join((await shelf.list([ref], [])).repos[0]?.mirror ?? '', 'last-sync');
+    const at = shelf.syncedAt(ref) ?? 0;
+    assert.ok(at >= before && at <= Date.now());
+    writeFileSync(mark, '1000\n');
+    assert.equal(shelfAt('d4').syncedAt(ref), 1_000_000, 'also after a restart');
+    rmSync(remote, { recursive: true });
+    await shelf.sync([ref]);
+    assert.equal(shelf.syncedAt(ref), 1_000_000);
+    make('marked');
+    await shelf.sync([ref]);
+    assert.ok((shelf.syncedAt(ref) ?? 0) >= before);
+    rmSync(mark);
+    assert.equal(shelf.syncedAt(ref), 0, 'a mirror from before there were marks');
   });
 });

@@ -17,7 +17,10 @@ export interface SessionRepo {
    * as usual.
    */
   url: string;
-  /** The service's mirror (a bare repository). */
+  /**
+   * The service's mirror (a bare repository). For one with a remote, its file `last-sync` holds when it was last
+   * updated, in seconds since 1970.
+   */
   mirror: string;
   /** What a local project is for, one sentence written when it was created. */
   about?: string;
@@ -30,9 +33,9 @@ export interface RepoShelf {
    */
   prepare(refs: ResourceRef[]): Promise<{ repos: SessionRepo[]; failed: ResourceRef[] }>;
   /**
-   * The same list from the mirrors as they are, without waiting for the network: they are kept up to date in the
-   * background. Only a repository this machine has never fetched is fetched now, once; if that fails it is in failed
-   * until the background gets it. had: what this thread was given before, whose places stay the same.
+   * The same list from the mirrors as they are, without waiting for the network: they are updated after they are
+   * used. Only a repository this machine has never fetched is fetched now, once; if that fails it is in failed until a
+   * later update gets it. had: what this thread was given before, whose places stay the same.
    */
   list(refs: ResourceRef[], had: SessionRepo[]): Promise<{ repos: SessionRepo[]; failed: ResourceRef[] }>;
 }

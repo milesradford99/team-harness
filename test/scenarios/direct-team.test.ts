@@ -180,6 +180,14 @@ describe("the team's abilities in direct mode", { timeout: 300_000 }, () => {
       assert.match(out, /shop-code/);
       assert.match(out, /netcheck one from-mine/);
       assert.ok(out.includes(`${m.home} from-machine\nfrom-mine\nlocal-service`), out);
+      // Using a repository updates it afterwards, and the agent can also ask for that (D-127).
+      const mark = join(m.dataDir, 'mirrors/github/acme/shop.git/last-sync');
+      writeFileSync(mark, '1000\n');
+      await run(b, 'th-repo search shop-code');
+      await until(() => readFileSync(mark, 'utf8') !== '1000\n', 10_000, 'updated after the search');
+      forge.editFile('acme/shop', 'main', 'new.txt', 'JUST-PUSHED\n');
+      const synced = await run(b, 'th-repo sync shop; th-repo search JUST-PUSHED');
+      assert.match(synced, /projects\/shop\/new\.txt:1:JUST-PUSHED/);
       // The agent is told which commands run elsewhere, and what it is told is true: they are in team/bin, and see
       // another /etc than the machine's own commands, but the same /tmp.
       const asked = lab.mock.requests.findLast((r) => r.script === 'cmd')?.raw ?? '';

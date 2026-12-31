@@ -42,18 +42,19 @@ export function judgeRelay(req: EgressRequest, url: URL, tag: ModelRelay['tag'],
 }
 
 /**
- * Calling server-side tools: only one address passes. Which tool may be used and whether approval is needed is asked of
+ * Calling server-side tools, and `th-repo` saying which repositories it used (D-127): only these two addresses pass. Which tool may be used and whether approval is needed is asked of
  * policy on the tools side, which reads the arguments; the gateway does not read bodies (INV-11).
  */
 export function judgeTools(req: EgressRequest, url: URL, tools: ToolsHost): Judged {
-  if (req.method !== 'POST' || url.pathname !== '/th' || url.search) {
+  const summary = { '/th': 'tools', '/repos': 'repositories' }[url.pathname];
+  if (req.method !== 'POST' || !summary || url.search) {
     return denied(tr`Server-side tools can only be called with the th command`);
   }
   const { sessionKey, turnId, commander, readOnly } = req;
   const [name, value] = tools.tag({ sessionKey, turnId, commander, ...(readOnly ? { readOnly } : {}) });
   return {
     verdict: { action: 'allow', removeHeaders: [...CREDENTIAL_HEADERS, name], setHeaders: [[name, value]] },
-    summary: 'tools',
+    summary,
     credential: '',
   };
 }

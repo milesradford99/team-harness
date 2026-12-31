@@ -14,7 +14,7 @@
 |---|---|
 | 云元数据地址 | 永远拒绝，写进接入配置就接不上 |
 | 模型中继 | 只放 Messages API 和读 |
-| 服务端工具（`inside.ts`） | 只放 `POST /th`，换上一次性标记（[tools.md](tools.md)） |
+| 服务端工具（`inside.ts`） | 只放 `POST /th` 和 `th-repo` 用的 `POST /repos`，换上一次性标记（[tools.md](tools.md)） |
 | 本机项目（`inside.ts`） | 只放 git 克隆和推送的地址，问过 policy，换上一次性标记（[config.md](config.md)） |
 | 接入过的系统 | 地址、方法、参数都在配置里写明，资源登记过，policy 说有权限：换上凭据放行。否则拒绝 |
 | 内置的公共开发站点（`PUBLIC_DEV`） | 只读，不带凭据，每个群都能用 |

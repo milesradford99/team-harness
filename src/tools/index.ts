@@ -4,12 +4,12 @@ import type { AccessDesk, Authorizer, GroupKey, ToolIndex, ToolRunner } from '..
 import { tr } from '../lang/index.ts';
 import { Calls, narrow, SYSTEM } from './call.ts';
 import { commandsOf, guideText } from './catalog.ts';
-import { startEndpoint, type ToolEndpoint } from './endpoint.ts';
+import { type Answer, REPO_PATH, startEndpoint, TOOL_PATH, type ToolEndpoint } from './endpoint.ts';
 import { type LoginTokens, Runs } from './run.ts';
 import type { ToolStore } from './store.ts';
 
 export { BUILTINS, type Builtin, type BuiltinField } from './builtin.ts';
-export { SYSTEM as TOOL_SYSTEM } from './call.ts';
+export { type Caller, type Reply, SYSTEM as TOOL_SYSTEM } from './call.ts';
 export { commandsOf, guideText } from './catalog.ts';
 export { describeTool } from './describe.ts';
 export {
@@ -42,6 +42,8 @@ export interface ToolboxOptions {
   systems?: (group: GroupKey, bot?: string) => string[];
   /** A call found that a website needs an admin to log in or pass a captcha (D-93). */
   onLogin?: (tool: string, siteLabel: string, paused: boolean) => void;
+  /** Answers `th-repo`, which comes in the same way (D-127). */
+  repos: Answer;
 }
 
 export const systemText = (lines: string[]) =>
@@ -71,7 +73,10 @@ export async function createToolbox(o: ToolboxOptions): Promise<Toolbox> {
       .install(t)
       .catch((e: Error) => console.error(tr`Could not download the program of the tool ${t.name}: ${e.message}`));
   runs.tidy(enabled());
-  const endpoint = await startEndpoint((who, words, files) => calls.answer(who, words, files));
+  const endpoint = await startEndpoint({
+    [TOOL_PATH]: (who, words, files) => calls.answer(who, words, files),
+    [REPO_PATH]: o.repos,
+  });
   return {
     ...endpoint,
     guide(sessionKey, group, { look, bot }) {

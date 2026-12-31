@@ -33,13 +33,26 @@ async function place(ws: string, r: SessionRepo) {
   await run('git', ['-C', dir, 'remote', 'set-url', 'origin', r.url], { env: ENV });
 }
 
+/** Written into the mirror by the service (contracts/repos.ts). */
+function lastSync(mirror: string): string {
+  try {
+    const at = new Date(Number(readFileSync(join(mirror, 'last-sync'), 'utf8')) * 1000);
+    return `${at.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+  } catch {
+    return 'unknown';
+  }
+}
+
 /** For a local project, git remote -v shows the address as rewritten this time, so write out the fixed one. */
 const lineOf = (r: SessionRepo) =>
-  `- ${r.dir}/: ${r.about === undefined ? `${r.ref.name} on ${r.ref.system}` : `local project ${r.url}, ${r.about}`}`;
+  `- ${r.dir}/: ${r.about === undefined ? `${r.ref.name} on ${r.ref.system}, last sync ${lastSync(r.mirror)}` : `local project ${r.url}, ${r.about}`}`;
 
 /** How to use them is read with the list, when it is needed, and not in the prompt of every turn. */
 const USAGE = `- \`${REPO_COMMAND} open <name>\` puts the latest code of one in the directory shown below, ready to edit, commit and push. It does not change one that is already there: run git pull in it to get the latest code.
-- \`${REPO_COMMAND} search <pattern>\` searches the default branch of all of them without taking any out. It takes the options of git grep, such as \`${REPO_COMMAND} search -i 'pay.*timeout' -- '*.ts'\`; \`${REPO_COMMAND} search -l '' -- '*Dockerfile'\` finds files by name. This code can be a few minutes old.
+- \`${REPO_COMMAND} search <pattern>\` searches the default branch of all of them without taking any out. It takes the options of git grep, such as \`${REPO_COMMAND} search -i 'pay.*timeout' -- '*.ts'\`; \`${REPO_COMMAND} search -l '' -- '*Dockerfile'\` finds files by name.
+- \`${REPO_COMMAND} sync [<name>...]\` gets the latest code for searching, of all of them or of those named, and waits until it is there.
+
+Searching sees the code as of the last sync. The list shows when that was at the start of this turn, and each search shows the oldest. After you open or search repositories, those last synced over 5 minutes ago are updated in the background. So run sync only if that is too old for the question, such as when looking for something that was just pushed.
 
 For questions about code, find the related repository here or by searching, then open it and read the files there.`;
 
