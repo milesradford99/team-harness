@@ -134,6 +134,8 @@
 
 **打包不频繁**：只在推送版本标签、手动运行，或维护者给 PR 加上 `package` 标签时进行。公开仓库使用[标准机器免费](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)，但免费账号的构建产物[共 500 MB](https://docs.github.com/en/actions/reference/limits)，所以只留 2 天；Release 里的文件长期保留。
 
+**发版的两道保证**：标签所在的提交在 `main` 上通过了完整检查，才生成 Release 草稿；只改了文档的提交不触发检查，看它之前的那一个。安装包附上 GitHub 的[来源证明](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)，可以验证它由本仓库的工作流打出。它不是签名，系统照样会警告。
+
 **没选**
 
 - 把虚拟机镜像和 Lima 也放进包里：每种芯片多 1 GB 左右，见 D-122。
