@@ -207,7 +207,7 @@ Create `tools/<name>/tool.json` in the Harness repository. List only the tools t
 
 - The last command-line argument is the name of the action. Parameters are in environment variables `ARG_<PARAMETER NAME IN CAPITALS>` and also arrive as JSON on standard input.
 - Exit code 0 means success, and standard output is the result. On failure, write the reason to standard error.
-- It uses the commands installed on the machine of the service and cannot install dependencies. If you need third-party packages, bundle them into one file. A tool can have at most 100 text files, 4 MB in total.
+- It uses the commands installed on the machine of the service and cannot install dependencies. Outside the system directories, nothing on the machine is visible, and [tools installed elsewhere](platforms.en.md#tools-on-this-machine) may not work. If you need third-party packages, bundle them into one file. A tool can have at most 100 text files, 4 MB in total.
 - The `type` of a parameter can be `string`, `number`, `boolean`, `json` or `file`. `file` is a file in the workspace, and the value is its path in the program's current directory, for example `"sheet": { "type": "file", "description": "The spreadsheet to import" }`. It is not supported when forwarding to an MCP server.
 - Parameters are limited to 100 KB and output to 10 MB. Write temporary files to `$TMPDIR`; they are deleted after the run.
 - If the internal system uses a private CA, put the CA certificate in the directory of the tool and set the environment variable the program needs, for example `"env": { "NODE_EXTRA_CA_CERTS": "ca.crt" }`; `curl` uses `CURL_CA_BUNDLE`.
@@ -258,4 +258,4 @@ team-harness tool off order-api                          # disable it at once; u
 - Official command lines cannot be used interactively.
 - Every call is a separate process without state, and results that keep streaming are not supported.
 
-<!-- English version of docs/guides/tools.md at 63e0d8588e89 -->
+<!-- English version of docs/guides/tools.md at 0f0adbdf5749 -->

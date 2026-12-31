@@ -54,13 +54,26 @@ after(async () => {
 });
 
 describe('installing from the web page', { timeout: 300_000 }, () => {
-  it('one command opens the wizard; going to a later step before the earlier ones are done leads back', async () => {
+  it('one command opens the wizard; going to a later step before the earlier ones are done leads back; switching the language stays at the step', async () => {
     assert.match(web.output, /在浏览器中(打开|访问)/);
     const first = await web.open('');
     assert.equal(web.at, 'guide/model', 'nothing is wrong with this machine, so it starts at the model');
     assert.match(text(first.body), /第 2 步，共 4 步：模型/);
     await web.open('guide/start');
     assert.equal(web.at, 'guide/model');
+
+    // Switching the language keeps the step selected while waiting, and the same step comes back.
+    const switched = async (step: string, to: string, name: RegExp) => {
+      await web.open(`guide/${step}`);
+      const wait = await web.press('language', { to, step });
+      assert.match(wait.body, new RegExp(`href="guide/${step}" aria-current="step"`));
+      const part = /data-poll="(part\/switching[^"]*)"/.exec(wait.body)?.[1] ?? '';
+      const seen = await web.moved(part.replace('part/', ''));
+      assert.equal(web.at, `guide/${step}`);
+      assert.match(text(seen.body), name);
+    };
+    await switched('machine', 'en', /Step 1 of 4: Runtime environment/);
+    await switched('model', 'zh', /第 2 步，共 4 步：模型/);
   });
 
   it('model: a wrong key says what the problem is right there and keeps what was filled in; a right one moves on', async () => {

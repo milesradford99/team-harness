@@ -71,7 +71,7 @@ import { modeActs } from './mode-step.ts';
 import { changeModel, modelPart } from './model-choice.ts';
 import { modelStep, saveModel } from './model-step.ts';
 import { refreshPlanNow } from './plan-view.ts';
-import { repairAct, repairable, repairing } from './repair.ts';
+import { computer, repairAct, repairing } from './repair.ts';
 import { runActs } from './running.ts';
 import { alive, firstAsk, settingUp, startActs, startGroups, startStep } from './start-step.ts';
 
@@ -175,11 +175,11 @@ function guideAt(w: Web, rest: string, v: Visit) {
 export async function find(w: Web, path: string, v: Visit): Promise<Screen | Elsewhere | undefined> {
   const [first = '', ...others] = path.split('/');
   const rest = others.join('/');
-  if (path === 'language') return switchingPage(w);
+  if (path === 'language') return switchingPage(w, v);
   if (first === 'guide') return guideAt(w, rest, v);
-  // With nothing but warnings the first step passes too; before anything is set up it stops there first, so people see
-  // that it can be repaired with one click.
-  if (!settingsOf(w) && repairable(w)) return { go: 'guide/machine' };
+  // With nothing but warnings the first step passes too; before anything is set up it stops there first, so people
+  // repair it or choose to go on without.
+  if (!settingsOf(w) && computer(w).some((c) => c.level === 'warn')) return { go: 'guide/machine' };
   if (!finished(w)) return { go: `guide/${todo(w) ?? 'start'}` };
   return rest ? own(DETAIL, first)?.(w, { ...v, rest: decodeURIComponent(rest) }) : own(CONSOLE, first)?.(w, v);
 }

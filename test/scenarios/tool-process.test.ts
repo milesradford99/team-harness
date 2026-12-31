@@ -90,7 +90,7 @@ describe('the sandbox of a tool process (INV-17)', { timeout: 180_000 }, () => {
     assert.deepEqual(readdirSync(join(dataDir, 't', 'b')), []);
   });
 
-  it("cannot see the data directory, the home directory, the service's environment variables or outside processes", async () => {
+  it("cannot see the data directory, the home directory, other directories of the machine, the service's environment variables or outside processes", async () => {
     process.env.TH_TEST_LEAK = 'top-secret';
     const r = await sh(
       `cat ${secret} ${dataDir}/secrets.json; ls ${dataDir}; env; cat /proc/*/cmdline /proc/*/environ | tr '\\0' ' '`,
@@ -98,6 +98,9 @@ describe('the sandbox of a tool process (INV-17)', { timeout: 180_000 }, () => {
     delete process.env.TH_TEST_LEAK;
     assert.doesNotMatch(r.out + r.err, /top-secret|--test/);
     assert.ok(existsSync(secret) && secret.startsWith(homedir()));
+    // Of the machine, only the system directories. Not /opt: on CI machines Node.js is there, which is opened.
+    const { out } = await sh('ls -A /run /var /mnt /srv 2>/dev/null | grep -v ":$"; ls /usr | grep -x bin');
+    assert.equal(out.trim(), 'bin');
   });
 
   it('connects to declared TCP and HTTP addresses, and never to undeclared ones', async () => {

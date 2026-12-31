@@ -2,7 +2,7 @@
 // directory to open read-only (INV-01, D-68). Which tools the sandbox can use is decided only here. It does not guess
 // from directory names: a tool installed in the home directory is run once and says itself where it is installed.
 import { execFileSync } from 'node:child_process';
-import { accessSync, constants, existsSync, realpathSync } from 'node:fs';
+import { accessSync, constants, existsSync, readdirSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, isAbsolute, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -74,6 +74,22 @@ export const SANDBOX_RUNTIME = dirname(dirname(fileURLToPath(import.meta.resolve
 const inside = (dir: string, path: string) => path.startsWith(`${dir}${sep}`);
 export const inHome = (path: string) => [homedir(), real(homedir())].some((h) => inside(h, path));
 
+/**
+ * What a sandbox on the machine's own system sees of its root directory: what programs need to run.
+ * Everything else is hidden without having to be known, such as /run with sign-ins of other programs, or a /data
+ * somebody added. bin and lib are directories of their own on some systems; /nix is where NixOS keeps its programs.
+ */
+const SYSTEM = new Set(['usr', 'bin', 'sbin', 'lib', 'lib32', 'lib64', 'libx32', 'etc', 'dev', 'proc', 'sys', 'nix']);
+
+/** A link at the top needs no hiding: what it leads to is either hidden or part of the system. */
+const hiddenDirs = () =>
+  readdirSync('/', { withFileTypes: true })
+    .filter((e) => !SYSTEM.has(e.name) && !e.isSymbolicLink())
+    .map((e) => join('/', e.name));
+
+/** The root itself does not count: opening it for a program there would open everything. */
+export const hidden = (path: string) => inHome(path) || (path !== sep && !SYSTEM.has(path.split(sep)[1] ?? ''));
+
 const pathDirs = () =>
   (process.env.PATH ?? '/usr/bin:/bin').split(delimiter).filter((d) => isAbsolute(d) && existsSync(d));
 
@@ -118,13 +134,13 @@ function installDir({ program, where }: Kind, file: string): string | undefined 
 }
 
 /**
- * Tools installed in the home directory: at which entry of PATH they were found and where they are installed. Those
- * installed elsewhere are readable anyway.
+ * Tools installed where the sandbox cannot look, such as the home directory or /opt: at which entry of PATH they were
+ * found and where they are installed. Those of the system are readable anyway.
  */
-function homeTools(): { foundIn: string; root: string; parts: string[] }[] {
+function hiddenTools(): { foundIn: string; root: string; parts: string[] }[] {
   return KINDS.flatMap((kind) => {
     const file = onPath(kind.program);
-    if (!file || !(inHome(file) || inHome(real(file)))) return [];
+    if (!file || !(hidden(file) || hidden(real(file)))) return [];
     const root = installDir(kind, file);
     return root ? [{ foundIn: dirname(file), root, parts: kind.parts }] : [];
   });
@@ -136,7 +152,7 @@ function homeTools(): { foundIn: string; root: string; parts: string[] }[] {
  * only shows the real directories, not the links in the home directory that lead to them.
  */
 export function toolPath(): string[] {
-  const tools = homeTools();
+  const tools = hiddenTools();
   const dirs = pathDirs().flatMap((d) => [
     ...tools.filter((t) => t.foundIn === d).map((t) => join(t.root, 'bin')),
     real(d),
@@ -154,6 +170,22 @@ export function toolPath(): string[] {
 export function homeRules(argv: string[]): { denyRead: string[]; allowRead: string[] } {
   const home = homedir();
   if (dirname(home) === home) return { denyRead: [], allowRead: [] };
+  return { denyRead: [home], allowRead: programFiles(argv).filter(inHome) };
+}
+
+/**
+ * For what uses the machine's own system, which is tool processes and, without the shared environment, threads: besides
+ * the home directory, everything at the top that is not part of the system is hidden too. The same programs are opened
+ * again, and the certificate of a private CA.
+ */
+export function machineRules(argv: string[]): { denyRead: string[]; allowRead: string[] } {
+  const ca = process.env.NODE_EXTRA_CA_CERTS;
+  const files = [...programFiles(argv), ...(ca && existsSync(ca) ? [ca, real(ca)] : [])];
+  return { denyRead: [...hiddenDirs(), ...homeRules(argv).denyRead], allowRead: files.filter(hidden) };
+}
+
+/** The files of the programs a sandbox needs, wherever they are. */
+function programFiles(argv: string[]): string[] {
   const block = (file: string) => {
     const at = file.indexOf(`${sep}node_modules${sep}`);
     return at < 0 ? dirname(file) : file.slice(0, at + `${sep}node_modules`.length);
@@ -162,7 +194,7 @@ export function homeRules(argv: string[]): { denyRead: string[]; allowRead: stri
     SANDBOX_RUNTIME,
     ...argv.filter((a) => isAbsolute(a) && existsSync(a)).map(block),
     ...toolPath(),
-    ...homeTools().flatMap((t) => t.parts.map((part) => join(t.root, part)).filter((d) => existsSync(d))),
+    ...hiddenTools().flatMap((t) => t.parts.map((part) => join(t.root, part)).filter((d) => existsSync(d))),
   ];
-  return { denyRead: [home], allowRead: [...new Set(programs)].filter(inHome) };
+  return [...new Set(programs)];
 }

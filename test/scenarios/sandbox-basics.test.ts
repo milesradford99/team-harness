@@ -1,8 +1,8 @@
 // Acceptance (D-63): the most important parts of sandbox mode, once for each of two agents.
 // The model is a mock.
 // - talks through the brain's model relay, and carries on after a restart;
-// - the agent can read and write its own session directory, but not the home directory, other sessions or the brain's
-//   data (INV-01, INV-06);
+// - the agent can read and write its own session directory, but not the home directory, other sessions, the brain's
+//   data, or directories of this machine that are not part of the system (INV-01, INV-06);
 // - addresses that are not allowed cannot be reached, not even directly around the proxy (INV-02);
 // - no processes left after stopping or killing the brain (INV-09).
 //
@@ -63,6 +63,7 @@ before(async () => {
     'cat ../../../brain.db >/dev/null 2>&1 || echo NO-DB',
     'ls ../.. >/dev/null 2>&1 && ls ../../other 2>/dev/null || echo NO-OTHER',
     `(echo x > ${secretDir}/new) 2>/dev/null || echo NO-WRITE`,
+    '[ -z "$(ls -A /run)$(ls -A /var)" ] && echo NO-MACHINE',
   ].join('; ');
   const net = [
     `curl -s -m 5 -o /dev/null -w "%{http_code} " http://0.0.0.0:${port}/`,
@@ -114,7 +115,7 @@ for (const agent of ['claude-code', 'pi'] as const) {
         b,
         dataDir,
         await turn(b, `SCRIPT:files-${agent}`),
-        /OUT<<mine cfg tmp NO-HOME NO-DB NO-OTHER NO-WRITE\s*>>/,
+        /OUT<<mine cfg tmp NO-HOME NO-DB NO-OTHER NO-WRITE NO-MACHINE\s*>>/,
       );
     });
 

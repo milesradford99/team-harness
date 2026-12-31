@@ -126,13 +126,31 @@ describe('one-click repair', { skip, timeout: 120_000 }, () => {
     assert.ok(!m.log.includes('planted') && !existsSync(join(m.dir, 'planted')));
   });
 
-  it('stops at the first step even with only warnings, so the repair button can be seen', async () => {
+  it('the shared environment cannot be built: stops at the first step to repair it or to go on without on purpose, and carries on as usual once repaired', async () => {
     const m = new Machine('newuidmap');
     m.program('pkexec', 'exec "$@"');
     const w = await m.open(DESKTOP);
     const first = await w.open('');
     assert.equal(first.at, 'guide/machine');
-    assert.match(text(first.body), /可以自动修复：安装 uidmap。.*一键修复.*运行环境检查通过.*开始配置/);
+    assert.match(text(first.body), /可以自动修复：安装 uidmap。.*一键修复.*无法使用共用环境.*暂时使用本机工具/);
+    assert.doesNotMatch(text(first.body), /开始配置/);
+    assert.equal((await w.open('guide/model')).at, 'guide/model', 'going on without is possible');
+    assert.match(text((await w.press('recheck', {})).body), /仍有检查项未通过/);
+    // Installed by the real apt-get it would be a link to the system's own.
+    symlinkSync('/usr/bin/newuidmap', join(m.bin, 'newuidmap'));
+    assert.match(text((await w.press('recheck', {})).body), /运行环境检查通过。/);
+    const fixed = text((await w.open('guide/machine')).body);
+    assert.match(fixed, /运行环境检查通过.*开始配置/);
+    assert.doesNotMatch(fixed, /暂时使用本机工具/);
+  });
+
+  it('it cannot be repaired from here either: still stops at the first step instead of going on without a word', async () => {
+    const m = new Machine('newuidmap');
+    m.sudo(false);
+    const w = await m.open();
+    const first = await w.open('');
+    assert.equal(first.at, 'guide/machine');
+    assert.match(text(first.body), /需要管理员权限.*uidmap.*无法使用共用环境.*重新检查.*暂时使用本机工具/);
   });
 
   it('closing the password window: says it was cancelled, and the button is still there', async () => {

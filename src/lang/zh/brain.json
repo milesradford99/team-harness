@@ -2602,6 +2602,8 @@
   "Where data is stored": "数据存放位置",
   "The configuration, credentials and records are in <code>{0}</code> and can only be read by the current operating system user. Once Feishu is connected, a service that starts with the machine is installed; you can disable it in the admin console.": "配置、凭据和运行记录保存在 <code>{0}</code>，仅当前登录用户可读。接入飞书后会安装一个开机自动启动的服务，可在管理后台停用。",
   "Start the setup": "开始配置",
+  "Use the tools of this machine for now": "暂时使用本机工具",
+  "Tools installed outside the system directories may not work. Once the problem is solved, new threads use the shared environment automatically": "安装在系统目录以外的工具可能无法使用。问题解决后，新话题自动使用共用环境",
   "The runtime environment passed all checks.": "运行环境检查通过。",
   "Some checks still do not pass.": "仍有检查项未通过。",
   "Messages in Feishu groups are handled by Team Harness on this machine, which connects to the model, the code platform and the Harness repository": "飞书群组中的消息由这台机器上的 Team Harness 处理，它连接模型、代码平台和 Harness 仓库",
