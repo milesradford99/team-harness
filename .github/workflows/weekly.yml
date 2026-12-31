@@ -87,4 +87,4 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: node --disable-warning=ExperimentalWarning scripts/package.ts mac out
-      - run: bash scripts/package/mac/try.sh out
+      - run: bash scripts/package/mac/try.sh out/*-mac-intel.pkg

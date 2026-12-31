@@ -2,7 +2,7 @@
 # Installs the package for this kind of Mac on a machine of GitHub, as a person would, and looks at what it leaves.
 # Those with an Apple chip (package.yml) cannot run virtual machines, so install.sh is expected to stop because of that.
 # Those with an Intel processor (weekly.yml) can, so there it goes on to the setup wizard and restarts the virtual machine.
-#   scripts/package/mac/try.sh <directory with both packages>
+#   scripts/package/mac/try.sh <package>   the one for the other kind has to be next to it
 set -euo pipefail
 root="${HOME}/.team-harness-vm"
 source="${root}/package/source"
@@ -11,11 +11,12 @@ fail() { echo "✗ $1" >&2; exit 1; }
 
 virtual="$(sysctl -n kern.hv_support 2>/dev/null || echo unknown)"
 echo "Virtual machines: ${virtual}"
-if [ "$(uname -m)" = arm64 ]; then mine=apple other=intel; else mine=intel other=apple; fi
-if sudo installer -pkg "$1"/*-mac-"${other}.pkg" -target / 2>&1; then fail "the package for ${other} can be installed here"; fi
-[ ! -e "${root}" ] || fail "the package for ${other} has left something"
+if [ "$(uname -m)" = arm64 ]; then other="${1/-mac-apple/-mac-intel}"; else other="${1/-mac-intel/-mac-apple}"; fi
+[ "${other}" != "$1" ] && [ -f "${other}" ] || fail "this needs the package for this kind of Mac, with the other one next to it"
+if sudo installer -pkg "${other}" -target / 2>&1; then fail "the package for the other kind can be installed here"; fi
+[ ! -e "${root}" ] || fail "the package for the other kind has left something"
 
-sudo installer -pkg "$1"/*-mac-"${mine}.pkg" -target / -verboseR || { sudo tail -n 60 /var/log/install.log; exit 1; }
+sudo installer -pkg "$1" -target / -verboseR || { sudo tail -n 60 /var/log/install.log; exit 1; }
 [ ! -e "/Library/Application Support/Team Harness" ] || fail "the files are still in the shared place"
 [ "$(stat -f %Su "${root}/package/from")" = "$(id -un)" ] || fail "the files belong to someone else"
 [ -x "/Applications/Team Harness.app/Contents/MacOS/team-harness" ] || fail "the app is missing"
