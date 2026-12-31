@@ -95,7 +95,7 @@ esac
 
 node_ok() {
   [ "${OS}" != Darwin ] || [ -x "${NODE_HOME}/bin/node" ] || return 1
-  command -v node >/dev/null && command -v npm >/dev/null &&
+  command -v node >/dev/null && { [ "${OS}" = Darwin ] || command -v npm >/dev/null; } &&
     node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(${NODE_OK}?0:1)" 2>/dev/null
 }
 fetch() {
@@ -130,6 +130,12 @@ download_node() (
     rm -rf "${NODE_HOME}" && mv "${tmp}/new" "${NODE_HOME}"
 )
 [ "${OS}" != Darwin ] || export PATH="${NODE_HOME}/bin:${PATH}"
+# A package has brought one along (scripts/package.ts).
+if [ -n "${TH_HOST_PACKAGE:-}" ] && ! node_ok; then
+  rm -rf "${NODE_HOME}"
+  mv "${TH_HOST_PACKAGE}/node" "${NODE_HOME}"
+  hash -r
+fi
 if ! node_ok; then
   old=""
   [ "${OS}" = Darwin ] || old="$(node -p process.versions.node 2>/dev/null || true)"

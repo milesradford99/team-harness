@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.team-harness.open</string>
+<key>CFBundleName</key><string>Team Harness</string>
+<key>CFBundleExecutable</key><string>team-harness</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<!-- Without it, macOS takes a script for a program for Intel and offers to install Rosetta. -->
+<key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSUIElement</key><true/>
+</dict></plist>

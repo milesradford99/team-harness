@@ -2,7 +2,7 @@
 
 > - **负责**：服务装在 Mac 或 Windows 上时，虚拟机外面的那个程序：安装和卸载、启动和停止虚拟机、把电脑的地址告诉服务、在内网地址上开放端口、更新自己、把命令转进虚拟机。代码在 `src/host/`。
 > - **不负责**：虚拟机里的服务（和 Linux 上是同一个）；成员的电脑（[computers](computers.md)）。
-> - **决策**：[D-122](../decisions/setup.md)，不变量 INV-18、INV-20。
+> - **决策**：[D-122、D-125](../decisions/setup.md)，不变量 INV-18、INV-20。
 
 **Mac 和 Windows 都在真机上装成功过，也试过睡眠后恢复和重启后不登录就启动；长时间运行还没有确认。** 自动测试用假的 Lima、ssh 和系统命令，防火墙规则用真的 `nft`；`install.ps1` 只检查内容，不运行，改了要在真的 Windows 上试。
 
@@ -34,6 +34,15 @@ Windows 上由 `install.ps1` 检查和准备，再运行同一个 `install.ts`�
 Mac 的开机启动用 `/Library/LaunchDaemons`，以安装的人的账号运行，不登录也启动。内容没变就不再要密码；没给密码时照常装完，并说明重启后要手动启动。
 
 `team-harness vm uninstall` 先把备份放到主目录，输入名称后才删除；备份失败就停下。
+
+## 安装包
+
+`scripts/package.ts` 做出 Mac 的 `.pkg` 和 Windows 的 `.exe`，没有签名。包里是这个提交的浅克隆、Node.js 和更新来源的地址，放到 `~/.team-harness-vm/package/`，再打开一个终端窗口运行同一个 `install.sh` 或 `install.ps1`（环境变量 `TH_HOST_PACKAGE` 指向这个目录），装完删掉。浅克隆让虚拟机里的服务照常知道自己的版本和更新来源。
+
+- **Mac**（`scripts/package/mac/`）：`postinstall` 以管理员身份写好开机启动的文件，和 `install.ts` 要写的一字不差，所以不再问第二次密码。`command` 写好之前 `launch.ts run` 什么也不做，装到一半重启也不会抢着启动虚拟机。它还在“应用程序”里放一个打开后台的入口。管理员运行的都是 root 才能改的文件。
+- **Windows**（`scripts/package/windows/`）：安装程序本身不要管理员权限，由 `install.ps1` 问一次。要重启时登记 `RunOnce`，重新登录后继续。开始菜单里有打开后台的入口。
+- **不需要 Git**：来源记在文件 `source` 里，外面的程序用 `curl` 从 GitHub 下载整份源码。没有装开发工具的 Mac，运行 `git` 会弹窗要求安装。
+- **试装**：打包的工作流里，Windows 真的装一遍再卸载；Mac 的机器开不了虚拟机，只查到 `install.sh` 因此停下为止。
 
 ## 收回内存
 

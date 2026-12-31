@@ -83,5 +83,6 @@ async function supervise() {
   }
 }
 
-if (process.argv[2] === 'run') await supervise();
-else await import(pathToFileURL(entry(read('current'))).href);
+// The system may start this before everything is installed, and then has to leave the virtual machine to the installer.
+if (process.argv[2] !== 'run') await import(pathToFileURL(entry(read('current'))).href);
+else if (read('command')) await supervise();

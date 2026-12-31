@@ -125,3 +125,21 @@
 **接受的风险**：虚拟机内存启动时按需分配，但跑过重任务后不会自动还给宿主机，直到虚拟机重启（Mac 实测从约 1 GB 涨到 4.1 GB 后不回落，Windows 实测从 1.6 GB 涨到 4.5 GB 后也不回落；Lima 没有回收内存的代码），靠上限兜底，想收回就重启虚拟机。查过现成的回收办法，都没有实测：Mac 上 Lima 建了内存气球但不驱动它，别人在 macOS 26 上驱动了也不还，Lima 的自动回收（PR 6057，未合并）要 macOS 27；Windows 上按 QEMU 11.2 的源码，还内存那一步没有实现。空闲时自动重启虚拟机来收回，条件和数字见 [host](../modules/host.md#收回内存)；8 GB 内存的电脑只分到约 2 GB，够不够用没有测；读写大量小文件在 Mac 上没有看到变慢，Windows 上只量了虚拟机里的；没有打开硬件虚拟化时慢到不能用，安装时检查，没打开就停下；电脑睡眠时服务停止；直连碰不到外面电脑的文件和登录；Apple 芯片 Mac 上虚拟机内大概率用不了 Mac GPU，本地小模型（D-114）会明显变慢；Lima 在 Windows 上用 QEMU 是 2.2 起的默认方式，还比较新，QEMU 固定用 11.2.0 的安装包并核对 SHA-512，来源只有一个个人维护的网站。电脑的内网地址变了，已配对的电脑要重新配对，建议在路由器上固定地址。Mac 真机的[检查](../evidence.md#安装与虚拟机)全部通过，Windows 真机的[检查](../evidence.md#安装与虚拟机)只有 `limactl stop` 没通过，改为从里面关机。睡眠后恢复、重启后不登录就启动均已在真机上试过；长时间连续运行还没有确认。
 
 **重新考虑**：Windows 上 QEMU 长期运行不稳定时，先只换这一处的虚拟化方式（Lima 的 HCS 或 WSL2），其余不动。真机上的速度影响使用时，重新评估整个方案。
+
+## D-125 Mac 和 Windows 的安装包
+
+**决定**：Mac 用 `.pkg`，Apple 芯片和 Intel 各一个；Windows 用 Inno Setup 做的 `.exe`。包里只有源码和 Node.js，放好以后打开一个终端窗口，运行和从源码安装相同的脚本，进度也在那里显示。不需要 Git。暂不签名。
+
+**为什么**：从源码安装要会用终端、要有 Git，Windows 上重启后还要自己回到原来的目录再运行一次。安装的逻辑只留一份，两种装法才不会各自出错。
+
+**打包不频繁**：只在推送版本标签、手动运行，或维护者给 PR 加上 `package` 标签时进行。公开仓库使用[标准机器免费](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)，但免费账号的构建产物[共 500 MB](https://docs.github.com/en/actions/reference/limits)，所以只留 2 天；Release 里的文件长期保留。
+
+**没选**
+
+- 把虚拟机镜像和 Lima 也放进包里：每种芯片多 1 GB 左右，见 D-122。
+- 图形的进度窗口：多一套界面，安装脚本的提示还要再写一遍。
+- 签名：Mac 的开发者账号每年收费，个人账号会公开真实姓名；微软的签名服务只对[少数国家的个人](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart)开放。
+
+**接受的代价**：没有签名，Mac 上要到系统设置里点“仍要打开”；Windows 会先警告，打开了“智能应用控制”的[可能直接拦下](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)，只能从源码安装。
+
+**重新考虑**：有人因为警告装不上时。面向开源项目的 [SignPath](https://signpath.org/terms.html) 免费为 Windows 签名，但要求先发布过。

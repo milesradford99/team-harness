@@ -52,5 +52,6 @@
   "Installing Team Harness in the virtual machine (downloads up to 350 MB, takes a few minutes)": "正在虚拟机中安装 Team Harness（最多下载 350 MB，需要几分钟）",
   "Setting it to start with this computer, also before anyone logs in. The system asks for your password": "正在设置开机自动启动，无需登录。系统会询问你的密码",
   "It will not start by itself after this computer restarts; use team-harness vm start then. To set this up, run {0} again": "电脑重启后不会自动启动，需要运行 team-harness vm start。要设置自动启动，请再次运行 {0}",
-  "Run {0} again to go on from here; nothing has to be removed first.": "再次运行 {0} 即可从这里继续，不需要先清理。"
+  "Run {0} again to go on from here; nothing has to be removed first.": "再次运行 {0} 即可从这里继续，不需要先清理。",
+  "the installer": "安装包"
 }

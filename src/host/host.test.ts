@@ -10,6 +10,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -185,6 +186,7 @@ describe('running', { skip: !LAN, timeout: 120_000 }, () => {
     execFileSync('git', ['init', '-q', '--bare', join(root(), 'source.git')]);
     execFileSync('git', ['-C', join(root(), 'source.git'), 'remote', 'add', 'origin', `file://${upstream()}`]);
     use(install(upstream(), root()), root());
+    writeFileSync(join(root(), 'command'), 'team-harness');
     copyFileSync(join(REPO, 'src/host/launch.ts'), join(root(), 'launch.ts'));
     host = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(root(), 'launch.ts'), 'run'], {
       env,
@@ -304,6 +306,22 @@ describe('running', { skip: !LAN, timeout: 120_000 }, () => {
     assert.match(await update(), /电脑上的程序未能更新：这台电脑无法获取新版本/);
     assert.equal(current(), now);
     origin(`file://${upstream()}`);
+  });
+
+  it('installed from a package, it updates without git, and names what cannot be downloaded', async () => {
+    const now = current();
+    const archive = join(dir, 'web/archive');
+    mkdirSync(archive, { recursive: true });
+    writeFileSync(join(root(), 'source'), `file://${dir}/web`);
+    renameSync(join(root(), 'source.git'), join(dir, 'source.git'));
+    assert.match(await update(), /电脑上的程序未能更新：这台电脑无法获取新版本/);
+    change('relay.ts', (t) => `${t}\n// another change\n`);
+    // As GitHub packs it: everything in one directory.
+    git('archive', '--prefix=team-harness-abc/', '-o', join(archive, 'HEAD.tar.gz'), 'main');
+    assert.equal(await update(), '');
+    assert.notEqual(current(), now);
+    renameSync(join(dir, 'source.git'), join(root(), 'source.git'));
+    rmSync(join(root(), 'source'));
   });
 
   it('with a new protocol it waits for the service to be updated; when the service goes back, so does it', async () => {
