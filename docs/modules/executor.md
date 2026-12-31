@@ -37,5 +37,5 @@
 
 | 风险 | 应对 |
 |---|---|
-| sandbox-runtime 仍是 beta，接口会变 | 锁定版本；CI 里跑沙箱和端到端场景 |
+| sandbox-runtime 仍是 beta，接口会变 | 锁定版本；CI 里跑沙箱和端到端场景。它声明的 zod 3 有[已知漏洞](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)，`package.json` 的 `overrides` 换成 zod 4：它只用 `zod/v3`，zod 4 里也有。[上游](https://github.com/anthropics/sandbox-runtime/issues/778)放宽版本后删掉 |
 | 服务崩溃后沙箱进程成了孤儿，继续跑工具、重试模型请求（实测） | runner 独立进程组、IPC 断开即整组清理；cgroup 兜底，启动时清扫残留 |

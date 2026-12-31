@@ -15,9 +15,3 @@ Please do not open a public issue. Use GitHub's private vulnerability reporting 
 Fixes go to `main` and into the next release. Only the latest release is supported: before 1.0, fixes are not added to earlier versions, so update to get them.
 
 修复合入 `main`，并随下一个版本发布。仅支持最新版本：1.0 之前不向更早的版本补发修复，请更新后使用。
-
-## Known advisories in dependencies / 依赖中的已知公告
-
-`npm audit --omit=dev` reports [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) for the `zod` inside `@anthropic-ai/sandbox-runtime`: validating oversized data can exhaust memory. No version of that package with the fix exists yet. Here it only validates the sandbox configuration, which the service writes itself, so agents and people outside cannot pass data to it.
-
-`npm audit --omit=dev` 会报告 `@anthropic-ai/sandbox-runtime` 自带的 `zod` 存在 [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)：校验过大的数据可能耗尽内存。该组件尚无包含修复的版本。在本项目中它只校验由服务自行写入的沙箱配置，智能体和外部人员无法向它传入数据。
