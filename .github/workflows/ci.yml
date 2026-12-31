@@ -23,6 +23,8 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-24.04
+    # A normal run takes 10 to 15 minutes; one that hangs would otherwise go on for 6 hours.
+    timeout-minutes: 40
     env:
       # The oldest supported version and the current LTS
       NODE_MAJOR: ${{ github.event_name == 'pull_request' && '22' || '24' }}
@@ -47,6 +49,13 @@ jobs:
           # The scenario for starting at boot needs a systemd user instance
           sudo loginctl enable-linger "$USER"
       - run: npm ci
+      # The tests run without internet access and need an agy that is already there (test/CLAUDE.md). The version and
+      # checksum are in test/support/agents.ts, so a new one gets a new cache.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/team-harness-test
+          key: agy-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('test/support/agents.ts') }}
+      - run: npm run test:prepare
       # pr.yml checks this for PRs; here it is checked again after merging
       - if: github.event_name == 'push'
         run: npm run check
