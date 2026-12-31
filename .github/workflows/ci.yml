@@ -23,8 +23,8 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    # A normal run takes 10 to 15 minutes; one that hangs would otherwise go on for 6 hours.
-    timeout-minutes: 40
+    # A normal run takes about 25 minutes; one that hangs would otherwise go on for 6 hours.
+    timeout-minutes: 45
     env:
       # The oldest supported version and the current LTS
       NODE_MAJOR: ${{ github.event_name == 'pull_request' && '22' || '24' }}
@@ -60,6 +60,9 @@ jobs:
           path: ~/.cache/team-harness-test
           key: agy-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('test/support/agents.ts') }}
       - run: npm run test:prepare
+      # Compiles the standard library, which would otherwise count towards the time limit of the acceptance script
+      - run: go test -run '^$' ./...
+        working-directory: test/fixtures/payment-service
       # pr.yml checks this for PRs; here it is checked again after merging
       - if: github.event_name == 'push'
         run: npm run check
