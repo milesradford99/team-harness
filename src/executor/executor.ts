@@ -138,7 +138,7 @@ function guideOf(
 async function fill(p: SessionPaths, req: TurnRequest, first: boolean, harness: ExecutorOptions['harness']) {
   if (first) await furnish(p, harness);
   if (req.readTools) await refurnish(p, req.repos);
-  writeIndex(p.ws, req.repos ?? []);
+  writeIndex(p.ws, req.repos ?? [], !req.readTools);
 }
 
 /**

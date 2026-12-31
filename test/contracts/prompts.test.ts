@@ -168,7 +168,7 @@ it('a part or a tool that is not registered is found by the check', () => {
       ],
     });
   const known =
-    "Built-in prompt\n# Answering in the group\nThe team's repositories are listed in projects/README.md. To save space, none is in the working directory until you take it out:";
+    "Built-in prompt\n# Answering in the group\nThe team's repositories are listed in projects/README.md. None is in the working directory at first: `th-repo open <name>` takes one out, and `th-repo search <pattern>` searches all of them. Use these instead of git clone; the list explains how.";
   assert.deepEqual(undocumented(sent(known, 'mcp__team__wait')), []);
   // What we write starts with one of these three. When the start changes, parts.ts must change too, or nothing is
   // checked at all.

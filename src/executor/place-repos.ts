@@ -37,14 +37,22 @@ async function place(ws: string, r: SessionRepo) {
 const lineOf = (r: SessionRepo) =>
   `- ${r.dir}/: ${r.about === undefined ? `${r.ref.name} on ${r.ref.system}` : `local project ${r.url}, ${r.about}`}`;
 
+/** How to use them is read with the list, when it is needed, and not in the prompt of every turn. */
+const USAGE = `- \`${REPO_COMMAND} open <name>\` puts the latest code of one in the directory shown below, ready to edit, commit and push. It does not change one that is already there: run git pull in it to get the latest code.
+- \`${REPO_COMMAND} search <pattern>\` searches the default branch of all of them without taking any out. It takes the options of git grep, such as \`${REPO_COMMAND} search -i 'pay.*timeout' -- '*.ts'\`; \`${REPO_COMMAND} search -l '' -- '*Dockerfile'\` finds files by name. This code can be a few minutes old.
+
+For questions about code, find the related repository here or by searching, then open it and read the files there.`;
+
 /**
  * Writes the list, in every turn: the readable repositories change, and threads started earlier do not have the file.
  * The agent can change the working directory, so only write in ways that do not follow links.
+ * commands: it can run commands, so the list also explains how to use the repositories.
  */
-export function writeIndex(ws: string, repos: SessionRepo[]) {
+export function writeIndex(ws: string, repos: SessionRepo[], commands: boolean) {
   // Even if none can be read any more, what was written before has to change.
   if (!repos.length && !existsSync(join(ws, INDEX))) return;
-  writeFile(ws, INDEX, `# Repositories\n\n${repos.map(lineOf).join('\n') || 'None yet'}\n`);
+  const list = repos.map(lineOf).join('\n') || 'None yet';
+  writeFile(ws, INDEX, ['# Repositories', ...(commands && repos.length ? [USAGE] : []), `${list}\n`].join('\n\n'));
 }
 
 /** Places all of them. Returns those that could not be placed; the others are not affected. */
@@ -100,11 +108,6 @@ export function repoGuide(repos: SessionRepo[], fresh = false, base = ''): strin
   return [
     '# Repositories',
     '',
-    `The team's repositories are listed in ${list}. To save space, none is in the working directory until you take it out:`,
-    '',
-    `- \`${REPO_COMMAND} open <name>\` puts the latest code of one in its directory under ${base}projects/, ready to edit, commit and push. Use it instead of git clone. For one that is already there, it changes nothing: run git pull to get the latest code.`,
-    `- \`${REPO_COMMAND} search <pattern>\` searches the default branch of all of them without taking any out, and takes the options of git grep: \`${REPO_COMMAND} search -i 'pay.*timeout' -- '*.ts'\`, or \`${REPO_COMMAND} search -l '' -- '*Dockerfile'\` to find files by name. The code it searches can be a few minutes old.`,
-    '',
-    'For questions about code, find the related repository in the list or by searching, then open it and read the files there.',
+    `The team's repositories are listed in ${list}. None is in the working directory at first: \`${REPO_COMMAND} open <name>\` takes one out, and \`${REPO_COMMAND} search <pattern>\` searches all of them. Use these instead of git clone; the list explains how.`,
   ].join('\n');
 }
