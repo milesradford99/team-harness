@@ -1,0 +1,18 @@
+{
+  "name": "logs",
+  "category": "monitor",
+  "hosts": ["logs.corp", "10.0.0.9:443"],
+  "routes": [
+    {
+      "path": "/{index}/_search",
+      "method": ["GET", "POST"],
+      "resource": "{index}",
+      "query": ["size", "from"],
+      "access": "read"
+    },
+    { "path": "/{index}/_doc/:id", "method": ["GET", "PUT"], "resource": "{index}" }
+  ],
+  "keys": { "read": "logs" },
+  "resources": ["order", "payment"],
+  "sensitive": []
+}

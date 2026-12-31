@@ -1,0 +1,215 @@
+<!doctype html>
+<!--
+  Source of the diagrams in the README and docs/architecture/README.md, in both languages, light and dark.
+  Render them again with render.sh in this directory after changing this file, and check that the alt texts still match.
+
+  Open with #diagram,language,theme: how, architecture or modules; en or zh; light or dark.
+  Boxes are placed by hand: x, y, width, height. Icons: Lucide (ISC), see THIRD_PARTY_LICENSES.md.
+-->
+<meta charset="utf-8">
+<style>
+  :root { --bg: #f6f7f9; --inner: #fbfcfd; --panel: #fff; --line: #dfe2e7; --ink: #171717; --soft: #5f6670; --subtle: #f1f3f6; --wire: #8a929e;
+    --blue: #0b62c4; --blue-pale: #e8f1fd; --violet: #6b4fd8; --violet-pale: #efebfd; --teal: #0e7c86; --teal-pale: #e2f4f5;
+    --amber: #8f5600; --amber-pale: #fff1d2; --green: #18794e; --green-pale: #e3f4ea; --gray: #4c535d; --gray-pale: #eceef2; --go: #171717; --go-ink: #fff; }
+  .dark { --bg: #12151a; --inner: #161a20; --panel: #1b1f25; --line: #333942; --ink: #ededed; --soft: #a3abb6; --subtle: #242932; --wire: #7c8694;
+    --blue: #6cb0ff; --blue-pale: #172a42; --violet: #ac98ff; --violet-pale: #28224a; --teal: #5cc9d3; --teal-pale: #15333a;
+    --amber: #f0b454; --amber-pale: #362812; --green: #4cc38a; --green-pale: #15301f; --gray: #b4bcc7; --gray-pale: #2a2f38; --go: #ededed; --go-ink: #171717; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.45 "Noto Sans", "Noto Sans CJK SC", system-ui, sans-serif; }
+  #stage { position: relative; width: 960px; overflow: hidden; }
+  #wires { position: absolute; inset: 0; }
+  .box, .frame { position: absolute; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); }
+  .box { padding: 11px 12px; box-shadow: 0 1px 2px #0000000d; }
+  .frame { background: none; border-color: var(--wire); border-radius: 14px; }
+  .frame.fill { background: var(--inner); border-color: var(--line); }
+  .frame > b { position: absolute; left: 14px; top: 9px; font-size: 13px; } .frame > b span { color: var(--soft); font-weight: 400; margin-left: 6px; }
+  .box.key { border: 1.5px solid var(--blue); background: var(--blue-pale); }
+  .box.stack::before, .box.stack::after { content: ""; position: absolute; z-index: -1; inset: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .box.stack::before { transform: translate(5px, -5px); } .box.stack::after { transform: translate(10px, -10px); z-index: -2; }
+  .head { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; line-height: 1.25; }
+  .head small { font-weight: 400; color: var(--soft); font-size: 12px; }
+  .tile { flex: none; width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; }
+  svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .blue { color: var(--blue); background: var(--blue-pale); } .violet { color: var(--violet); background: var(--violet-pale); }
+  .teal { color: var(--teal); background: var(--teal-pale); } .amber { color: var(--amber); background: var(--amber-pale); }
+  .green { color: var(--green); background: var(--green-pale); } .gray { color: var(--gray); background: var(--gray-pale); }
+  .key .tile { background: var(--blue); color: var(--bg); }
+  .text { color: var(--soft); margin-top: 6px; } .text p { margin: 0 0 3px; } .text b { color: var(--ink); }
+  .chip { display: flex; align-items: center; gap: 7px; border-radius: 7px; padding: 5px 9px; margin-top: 7px; font-weight: 600; font-size: 12.5px; line-height: 1.35; }
+  .chip svg { width: 15px; height: 15px; } .pair { display: flex; gap: 10px; } .pair > * { flex: 1; }
+  .bubble { background: var(--subtle); border-radius: 8px; padding: 6px 10px; margin-top: 3px; } .bubble.ask { background: var(--blue-pale); }
+  .who { color: var(--soft); font-size: 12px; margin-top: 9px; } .at { color: var(--blue); }
+  .buttons { display: flex; gap: 7px; margin-top: 9px; } .buttons i { font-style: normal; font-weight: 600; font-size: 12.5px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 11px; white-space: nowrap; }
+  .buttons .go { background: var(--go); color: var(--go-ink); border-color: var(--go); }
+  .label { position: absolute; transform: translate(-50%, -50%); background: var(--bg); color: var(--soft); font-size: 12px; line-height: 1.3; text-align: center; padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
+  .label.in { background: var(--inner); } .label.bare { background: none; }
+  code { font: 600 12px "Noto Sans Mono", monospace; }
+  .row { position: absolute; display: flex; gap: 9px; } .row b { display: block; font-size: 13.5px; line-height: 1.3; } .row span:last-child { color: var(--soft); font-size: 12.5px; }
+  .label em { font-style: normal; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--go); color: var(--go-ink); font-weight: 700; font-size: 11px; margin-right: 5px; }
+</style>
+<body>
+<script>
+  const [name = 'how', lang = 'en', theme = 'light'] = location.hash.slice(1).split(',');
+  const t = (en, cn) => (lang === 'zh' ? cn : en);
+  document.body.className = theme;
+  const ICONS = {
+    tasks: '<path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"/>',
+    approvals: '<path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/>',
+    people: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
+    repos: '<path d="M18 19a5 5 0 0 1-5-5v8"/><path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"/><circle cx="13" cy="12" r="2"/><circle cx="20" cy="19" r="2"/>',
+    tools: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+    settings: '<path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+    computer: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
+    inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+    clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+    plug: '<path d="M12 22v-5"/><path d="M15 8V2"/><path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z"/><path d="M9 8V2"/>',
+    key: '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
+    bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
+    book: '<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/>',
+    server: '<rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/>',
+    branch: '<path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>',
+    external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    status: '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+    cpu: '<path d="M12 20v2"/><path d="M12 2v2"/><path d="M17 20v2"/><path d="M17 2v2"/><path d="M2 12h2"/><path d="M2 17h2"/><path d="M2 7h2"/><path d="M20 12h2"/><path d="M20 17h2"/><path d="M20 7h2"/><path d="M7 20v2"/><path d="M7 2v2"/><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/>',
+    shield: '<path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.700a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+    chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    warn: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+    ok: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  };
+  const icon = (n) => `<svg class="i" viewBox="0 0 24 24">${ICONS[n]}</svg>`;
+  let html = '';
+  let wires = '';
+  const place = (x, y, w, h) => `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+  const head = (i, color, title, small = '') =>
+    `<div class="head"><span class="tile ${color}">${icon(i)}</span><span>${title}${small && ` <small>${small}</small>`}</span></div>`;
+  const text = (...lines) => `<div class="text">${lines.map((l) => `<p>${l}</p>`).join('')}</div>`;
+  const chip = (i, color, s) => `<div class="chip ${color}">${icon(i)}<span>${s}</span></div>`;
+  const box = (x, y, w, h, inner, cls = '') => { html += `<div class="box ${cls}" style="${place(x, y, w, h)}">${inner}</div>`; };
+  const frame = (x, y, w, h, title, small = '', cls = 'fill') => { html += `<div class="frame ${cls}" style="${place(x, y, w, h)}"><b>${title}<span>${small}</span></b></div>`; };
+  const label = (x, y, s, cls = '') => { html += `<div class="label ${cls}" style="left:${x}px;top:${y}px">${s}</div>`; };
+  const row = (x, y, w, i, title, s = '') => { html += `<div class="row" style="left:${x}px;top:${y}px;width:${w}px"><span class="tile gray">${icon(i)}</span><span><b>${title}</b>${s}</span></div>`; };
+  const num = (n, s) => `<em>${n}</em>${s}`;
+  // A line through the points with rounded corners and an arrowhead at the end (both: at the start too).
+  const wire = (points, { color = 'wire', both = false, dash = false } = {}) => {
+    const r = 9;
+    let d = `M${points[0]}`;
+    for (let i = 1; i < points.length - 1; i++) {
+      const [p, c, n] = [points[i - 1], points[i], points[i + 1]];
+      const near = (q) => { const l = Math.hypot(q[0] - c[0], q[1] - c[1]); return [c[0] + ((q[0] - c[0]) / l) * r, c[1] + ((q[1] - c[1]) / l) * r]; };
+      d += ` L${near(p)} Q${c} ${near(n)}`;
+    }
+    d += ` L${points.at(-1)}`;
+    wires += `<path d="${d}" fill="none" stroke="var(--${color})" stroke-width="1.75" ${dash ? 'stroke-dasharray="5 4"' : ''} marker-end="url(#${color})" ${both ? `marker-start="url(#${color})"` : ''}/>`;
+  };
+
+  const how = () => {
+    box(24, 24, 208, 226, `${head('chat', 'violet', t('Feishu', '飞书'), t('group or chat', '群组或私聊'))}
+      <div class="who">${t('Mia Zhou', '周明')}</div><div class="bubble ask"><span class="at">@Team Harness</span> ${t('Fix it and open a PR', '修一下，提个 PR')}</div>
+      <div class="who">Team Harness</div><div class="bubble">${t('Fixed, all tests pass.', '已修好，测试全部通过。')} <span class="at" style="white-space:nowrap">${t('View PR', '查看 PR')}</span></div>`);
+    frame(300, 24, 424, 446, t('Your machine', '你的机器'));
+    box(316, 60, 176, 190, head('server', 'violet', 'Team Harness') + text(
+      t('Answers simple questions', '简单的问题直接回答'),
+      t('Splits work into tasks that run side by side', '要动手的分成任务，同时进行'),
+      t("Brings the team's rules, skills and notes", '带上团队的规则、技能和笔记')));
+    box(554, 74, 144, 176, `${head('bot', 'teal', t('Agent', '智能体'))}${text(t('Claude Code or Pi, each task in a sandbox', 'Claude Code 或 Pi，任务在沙箱中运行'))}${chip('shield', 'green', t('No credentials inside', '沙箱里没有凭据'))}`, 'stack');
+    box(316, 312, 392, 142, `${head('key', 'blue', t('Gateway', '网关'), t('the only way out of the sandbox', '沙箱唯一的出口'))}
+      ${text(t('Who asked for it? Which resource? Read or write?', '谁发起的？哪个资源？读还是写？'))}
+      <div class="pair">${chip('ok', 'green', t('Allowed: adds the credential', '有权限：附加凭据'))}${chip('warn', 'amber', t('No write access: asks for approval', '缺写入权限：申请审批'))}</div>`, 'key');
+    box(24, 312, 208, 142, `${head('approvals', 'amber', t('Owner or admin', '负责人或管理员'))}
+      ${text(t('Mia Zhou requests to write to order-service', '周明申请写入 order-service'))}
+      <div class="buttons"><i class="go">${t('Approve once', '批准本次')}</i><i>${t('Reject', '拒绝')}</i></div>`);
+    frame(784, 24, 152, 446, t('Outside', '外部'));
+    [['cpu', t('Models', '模型'), t('Your provider', '你选的服务商')], ['branch', t('Code platforms', '代码平台'), t('GitHub, GitLab, Gitee', 'GitHub、GitLab、Gitee')], ['server', t('Your systems', '团队的系统'), t('Documents, internal services', '文档、内部服务')], ['external', t('Public websites', '公开网站'), t('Read-only', '只读')]]
+      .forEach(([i, title, s], n) => row(798, 70 + n * 100, 128, i, title, s));
+    wire([[232, 110], [316, 110]]); label(265, 92, num(1, t('task', '任务')), 'bare');
+    wire([[316, 205], [232, 205]]); label(265, 187, num(5, t('reply', '结果')), 'bare');
+    wire([[492, 150], [554, 150]]); label(523, 132, num(2, t('start', '启动')), 'bare');
+    wire([[626, 250], [626, 312]], { color: 'blue' }); label(626, 280, num(3, t('every request', '所有请求')), 'in');
+    wire([[708, 383], [784, 383]], { color: 'green' }); label(753, 365, num(4, t('sent', '放行')), 'bare');
+    wire([[316, 383], [232, 383]], { color: 'amber' }); label(265, 365, t('asks', '申请'), 'bare');
+    wire([[128, 312], [128, 281], [404, 281], [404, 250]], { color: 'amber' }); label(214, 281, t('approved: continues', '批准后自动继续'));
+    return 494;
+  };
+
+  const architecture = () => {
+    const X = [44, 269, 494, 719];
+    const W = 197;
+    box(X[0], 24, W, 92, head('chat', 'violet', t('Feishu', '飞书')) + text(t('Groups and private chats', '群组和私聊')));
+    box(X[1], 24, W, 92, head('inbox', 'violet', t('Task page', '任务页')) + text(t('What needs you, on phone or computer', '手机或电脑，处理要本人决定的事')));
+    box(X[2], 24, W, 92, head('settings', 'violet', t('Admin console', '管理后台')) + text(t('Setup wizard, access, records, usage', '安装向导、权限、记录、用量')));
+    box(X[3], 24, W, 92, head('repos', 'violet', t('Harness repository', 'Harness 仓库')) + text(t('Rules, skills, notes, in git', '规则、技能和笔记，存放在 git 中')));
+    frame(24, 154, 912, 404, t('Service', '服务'), t('on one machine, outside the sandbox', '运行在一台机器上，在沙箱外'));
+    const y1 = 190, y2 = 318, y3 = 446;
+    box(X[0], y1, W, 94, head('chat', 'gray', t('Channel adapters', '渠道适配')) + text(t('Messages, cards, clicks', '消息、卡片、点击，认出是谁在说话')));
+    box(X[1], y1, W, 94, head('tasks', 'gray', t('Sessions', '会话')) + text(t('Front desk, tasks, queue; a thread is a session', '前台、任务、排队；一个话题就是一个会话')));
+    box(X[2], y1, W, 94, head('book', 'gray', t('State and audit', '状态与审计')) + text(t('SQLite: sessions, access, audit, usage', 'SQLite：会话、授权、审计、用量')));
+    box(X[3], y1, W, 94, head('repos', 'gray', t('Team content', '团队内容')) + text(t("Rules, skills, notes and repository mirrors", '规则、技能、笔记，本群仓库的镜像')));
+    box(X[0], y2, W, 94, head('approvals', 'amber', t('Approvals', '审批')) + text(t('Asks whoever can approve, then continues', '找能批的人；批准后自动继续')));
+    box(X[1], y2, W, 94, head('people', 'amber', t('Policy', '权限')) + text(t('<b>Read</b>: by group', '<b>能看什么</b>：按群组配置'), t('<b>Write</b>: by requester', '<b>能做什么</b>：看发起人的权限')));
+    box(X[2], y2, W, 94, head('tools', 'gray', t('Server-side tools', '服务端工具')) + text(t('Databases, MCP, official command lines', '数据库、MCP、官方命令行')));
+    box(X[3], y2, W, 94, head('clock', 'gray', t('Schedules, waits', '定时与等待')) + text(t('Timed tasks, open PRs, background jobs', '定时任务、关注 PR、后台任务')));
+    box(X[0], y3, W, 94, head('cpu', 'gray', t('Runners', 'Runner 进程')) + text(t('One per session, so every request is traceable', '每个会话一个；让网关知道是谁的请求')));
+    box(X[1], y3, 647, 94, head('key', 'blue', t('Gateway and model relay', '网关与模型中继')) + text(
+      t('Maps every request to <b>system + resource + read or write</b>, and asks policy.', '把每个请求对应到<b>系统 + 资源 + 读或写</b>，再问权限。'),
+      t('Adds credentials and model keys only to the headers, and records the request and usage.', '凭据和模型 Key 只加在请求头里，并记录请求和用量。')), 'key');
+    frame(24, 616, 690, 192, t('Where the agent runs', '智能体在哪里运行'));
+    box(44, 652, 250, 140, head('shield', 'teal', t('Sandbox', '沙箱'), t('default', '默认')) + text(
+      t('Claude Code or Pi, shared environment', 'Claude Code 或 Pi，使用团队的共用环境')) + chip('shield', 'green', t('No credentials inside', '没有凭据')), '');
+    box(306, 652, 194, 140, head('server', 'gray', t('Direct mode', '直连模式')) + text(
+      t("This machine's files and logins, without approvals", '使用本机的文件和登录，没有审批'), t('Only authorized members', '仅限授权的成员')));
+    box(512, 652, 184, 140, head('computer', 'gray', t("Member's computer", '成员电脑')) + text(
+      t('Mac, Windows or Linux, for tasks of its owner', 'Mac、Windows 或 Linux，只做主人的任务')));
+    frame(752, 616, 184, 192, t('Outside', '外部'));
+    [['cpu', t('Models', '模型')], ['branch', t('Code platforms', '代码平台')], ['server', t('Internal systems', '内部系统')], ['external', t('Public websites', '公开网站')]].forEach(([i, a], n) => {
+      html += `<div class="head" style="position:absolute;left:768px;top:${652 + n * 37}px;font-size:13px"><span class="tile gray">${icon(i)}</span>${a}</div>`;
+    });
+    for (const x of X) wire([[x + W / 2, 116], [x + W / 2, 154]], { both: true });
+    wire([[X[0] + W, y1 + 47], [X[1], y1 + 47]]);
+    wire([[X[1] + 98, y3], [X[1] + 98, y2 + 94]], { color: 'blue' }); label(X[1] + 98, 429, t('allowed?', '有权限吗'), 'in');
+    wire([[X[2] + 98, y3], [X[2] + 98, y2 + 94]], { color: 'blue' }); label(X[2] + 98, 429, t('<code>th</code> command', '<code>th</code> 命令'), 'in');
+    wire([[X[1], y2 + 47], [X[0] + W, y2 + 47]], { color: 'amber' });
+    wire([[X[0] + 98, y2], [X[0] + 98, y1 + 94]], { color: 'amber' }); label(X[0] + 98, 301, t('approval cards', '审批卡片'), 'in');
+    wire([[142, y3 + 94], [142, 616]]); label(142, 587, t('starts and resumes', '启动、恢复'));
+    wire([[282, 652], [282, y3 + 94]], { color: 'blue' }); label(300, 587, t('every request', '所有请求'), 'blue');
+    wire([[844, y3 + 94], [844, 616]], { color: 'green' }); label(844, 587, t('sent with the credential', '附加凭据后转发'), 'green');
+    return 832;
+  };
+
+  const modules = () => {
+    const A = 48, B = 284, C = 518, D = 752, W = 160;
+    frame(24, 24, 912, 562, 'brain', t('puts the modules together; they do not import each other', '把各模块接起来；模块之间不互相导入'), '');
+    const m = (x, y, h, i, color, title, s, cls) => box(x, y, W, h, head(i, color, title) + text(s), cls);
+    m(A, 66, 84, 'chat', 'violet', 'channels', t('Feishu, terminal', '飞书、终端'));
+    m(A, 172, 84, 'inbox', 'violet', 'task-page', t('To-dos in a browser', '浏览器中的待处理'));
+    m(B, 66, 190, 'tasks', 'violet', 'session', t('Threads, turns and the queue; front desk and tasks; schedules, waits and background tasks', '话题、轮次和排队；前台和任务；定时、等待和后台任务'));
+    m(C, 66, 190, 'bot', 'teal', 'executor', t('Runner processes and the sandbox; drivers for each agent; shared environment', 'Runner 进程和沙箱；各种智能体的驱动；共用环境'));
+    m(D, 66, 84, 'computer', 'teal', 'computers', t('Owned by members', '成员的电脑'));
+    m(A, 290, 94, 'book', 'gray', 'memory', t('Notes and who taught them', '笔记，以及是谁教的'));
+    m(A, 424, 94, 'settings', 'gray', 'config', t('Settings, keys, Harness repository', '配置、凭据、Harness 仓库'));
+    m(B, 424, 94, 'people', 'amber', 'policy', t('Access, approvals, audit', '权限、审批、审计'));
+    m(C, 424, 94, 'key', 'blue', 'gateway', t('Egress, credentials, model relay', '出网、凭据、模型中继'), 'key');
+    m(D, 424, 94, 'tools', 'teal', 'tools', t('Server-side tools', '服务端工具'));
+    wire([[A + W, 108], [B, 108]]); label(246, 92, t('messages', '消息'));
+    wire([[A + W, 214], [B, 214]]); label(246, 198, t('actions', '操作'));
+    wire([[B + W, 130], [C, 130]]); label(481, 114, t('a turn', '启动一轮'));
+    wire([[C + W, 108], [D, 108]]); label(715, 84, t('a turn<br>there', '在电脑上<br>运行'));
+    wire([[C + 80, 256], [C + 80, 424]], { color: 'blue' }); label(C + 80, 340, t('every outgoing request', '所有出网请求'), 'blue');
+    wire([[C, 470], [B + W, 470]], { color: 'blue' }); label(481, 454, t('allowed?', '有权限吗'), 'blue');
+    wire([[C + W, 470], [D, 470]], { color: 'blue' }); label(715, 454, '<code>th</code>', 'bare');
+    wire([[D + 80, 424], [D + 80, 214], [C + W, 214]]); label(D + 80, 320, t('starts a tool process', '启动工具进程'));
+    wire([[D + 80, 518], [D + 80, 540], [B + 80, 540], [B + 80, 518]], { color: 'blue' }); label(C + 175, 540, t('is this action allowed?', '这个动作有权限吗'), 'blue');
+    wire([[B + 100, 256], [B + 100, 424]], { color: 'amber', both: true }); label(B + 100, 390, t('group access,<br>approvals', '群组能否使用、<br>审批'), 'amber');
+    wire([[B + 30, 256], [B + 30, 340], [A + W, 340]], { both: true }); label(262, 340, t('notes', '笔记'));
+    wire([[A + 80, 424], [A + 80, 384]]); label(A + 80, 405, t('rules, skills, notes', '规则、技能、笔记'));
+    wire([[A + 80, 518], [A + 80, 566], [C + 40, 566], [C + 40, 518]]); label(A + 180, 566, t('credentials', '凭据'));
+    box(24, 602, 448, 50, `<div class="head"><span class="tile gray">${icon('plug')}</span>contracts <small>${t('types only: the one way modules interact', '只有类型：模块之间唯一的交互方式')}</small></div>`);
+    box(488, 602, 448, 50, `<div class="head"><span class="tile gray">${icon('chat')}</span>lang <small>${t('language of the interface, for every module', '界面的语言，各模块都能用')}</small></div>`);
+    return 676;
+  };
+
+  const height = { how, architecture, modules }[name]();
+  const markers = ['wire', 'blue', 'amber', 'green'].map((c) => `<marker id="${c}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--${c})"/></marker>`).join('');
+  document.body.innerHTML = `<div id="stage" style="height:${height}px">${html}<svg id="wires" width="960" height="${height}"><defs>${markers}</defs>${wires}</svg></div>`;
+  // Labels go above the lines.
+  for (const l of document.querySelectorAll('.label')) document.getElementById('stage').append(l);
+</script>

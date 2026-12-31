@@ -1,0 +1,23 @@
+{
+  "description": "Staging machine: see the status of services, restart them",
+  "run": ["sh", "main.sh"],
+  "keys": { "SSH_KEY": "staging-ssh" },
+  "env": { "SSH_USER": "deploy" },
+  "connect": { "HOST": "staging-1.corp:22" },
+  "actions": {
+    "status": {
+      "description": "The status of a service and the last 50 lines of its log",
+      "access": "read",
+      "input": {
+        "service": { "type": "string", "description": "Name of the service", "options": ["order-service", "web-shop"] }
+      }
+    },
+    "restart": {
+      "description": "Restart a service",
+      "access": "write",
+      "input": {
+        "service": { "type": "string", "description": "Name of the service", "options": ["order-service", "web-shop"] }
+      }
+    }
+  }
+}

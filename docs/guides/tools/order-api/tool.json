@@ -1,0 +1,21 @@
+{
+  "description": "Order back office: look up orders, close unpaid ones",
+  "run": ["sh", "main.sh"],
+  "keys": { "TOKEN": "order-api" },
+  "connect": { "API": "orders.corp:443" },
+  "actions": {
+    "show": {
+      "description": "Look up one order, as JSON",
+      "access": "read",
+      "input": { "id": { "type": "string", "description": "Order number" } }
+    },
+    "close": {
+      "description": "Close an unpaid order",
+      "access": "write",
+      "input": {
+        "id": { "type": "string", "description": "Order number" },
+        "reason": { "type": "string", "description": "Why it is closed" }
+      }
+    }
+  }
+}

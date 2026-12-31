@@ -1,0 +1,136 @@
+安装向导和管理后台的网页。文案和视觉规范见 [style.md](../../../docs/style.md)。为什么这样做见 [D-64](../../../docs/decisions/setup.md)，谁能打开、能改什么见 [INV-12](../../../docs/architecture/invariants.md)。
+
+- 服务端直接拼 HTML，没有前端框架，也没有构建。`client.ts` 只是让它更顺手；关掉脚本，表单照样能交，只是要自己刷新。
+- 放进页面的字一律经 `html` 模板转义。同事和 agent 写的字会出现在这里。
+- 向导一屏只处理一件事（`style.ts`）；装完以后是标准管理台（`console/`）。两者共用 `theme.ts` 的设计变量和控件，只有布局不同。改飞书应用、网络线路这类连接时用的是向导的那几步，套后台的样子；机器人怎么跑只在机器人的页面改（D-116）。
+- 后台加功能，先考虑放进已有的页面，单独一页的在 `console/nav.ts` 里归好组；每项设置只归一页管，别处放链接。规则见 style.md 第 5 节。
+- 颜色、字号、圆角只在 `theme.ts` 里定，页面里不写死。
+- 凭据不放回页面、不放进地址、不放进 `keep`。
+- 试看样子：`npm run demo:web`，从零走引导：`npm run demo:web -- --new`。
+
+## 文件
+
+新加文件先在这里写一行它负责什么（治理检查核对）。
+
+- `run.ts`：`team-harness` 命令：起服务，自动打开浏览器
+- `server.ts`：HTTP 服务：只听本机、带随机口令、改东西的请求只认自己的页面（INV-12）
+- `routes.ts`：哪个地址是哪一页，哪个按钮做什么
+- `context.ts`：每一页、每个按钮拿到的东西和返回什么；读写配置和几个小标记
+- `layout.ts`：整页的骨架：没装完是向导，装完是后台
+- `html.ts`：拼 HTML、转义、表格和时间
+- `ui.ts`：向导和后台共用的零件：卡片、提示、按钮、表单、检查结果、等待
+- `client.ts`：浏览器里的一小段脚本
+- `screen.ts`：登录画面的脚本：换上新画面，把点击、拖动和按键送回去（D-93）
+- `theme.ts`：设计变量（颜色、字号、圆角，浅色和深色）和两边共用的控件样式
+- `icons.ts`：内联的图标（Lucide）、标志和 favicon
+- `style.ts`：向导的布局：顶栏、左侧步骤、一块内容
+- `data.ts`：从各模块查出要显示的数据，只读
+- `sessions.ts`：把轮次归成会话，把 agent 的对话记录按轮次分开
+- `markdown.ts`：把 agent 写的 Markdown 排成网页
+- `guide.ts`：向导有哪几步、每步做到哪了
+- `map.ts`：向导开头的架构示意图
+- `machine-step.ts`：第一步：这台机器
+- `repair.ts`：一键修复的提示、进度和结果，打开后台时静默修（D-82）
+- `model-step.ts`：第二步：模型
+- `local-step.ts`：没有 API Key 时用本地小模型体验：说明、下载进度、登记，概览里的提醒（D-114）
+- `accounts.ts`：登记过哪些账号、哪些机器人在用，改名和删除（D-90）
+- `account-form.ts`：给机器人选账号的表单，选已有的或当场加一个，每个机器人共用（D-90）
+- `vendors.ts`：模型服务商和填 API Key 的表单，每处共用
+- `direct-step.ts`：第二步的直连模式：用哪个智能体，用哪种登录（D-78）
+- `login.ts`：登录 Claude 或 Google 账号：显示链接、交授权码，登录好了就登记，每处共用
+- `bots.ts`：有哪几个机器人、怎么称呼、连着没有；添加、改名、删除（D-88）
+- `bot-edit.ts`：改一个机器人怎么跑，第一个和其余的同一套：真的问过一次、通过了才写进配置（D-116）
+- `model-choice.ts`：向导里选模型，两种模式共用：现在实际用的，选择和更换，验证通过才保存（D-80）；定时任务也用它的表单
+- `effort.ts`：选思考强度，放在选模型旁边，每处共用（D-104）
+- `window.ts`：选上下文窗口，放在思考强度旁边，每处共用（D-106）
+- `plan-view.ts`：订阅套餐的用量怎么显示，和“刷新”按钮（D-104）
+- `spares.ts`：换模型、换首选账号时，备用账号留哪些、逐个重新验证（D-105）
+- `mode-step.ts`：第一个机器人在沙箱模式和直连模式之间来回切换，另一边的配置留着（D-78）；验证通过之前正在用的不动
+- `line-step.ts`：网络线路：测试、确认出口、启用和停用（D-77）
+- `line-check.ts`：哪些机器人会用这条线路，启用之前逐个真的问一次（D-89）
+- `line-switch.ts`：每个机器人的开关：模型请求经不经过网络线路（D-89）
+- `feishu-step.ts`：第三步：飞书，逐项查权限，认出你是谁
+- `feishu-link.ts`：等飞书那边点确认；点的人成为第一个管理员；换了应用，授权照旧（D-88）
+- `feishu-manual.ts`：手动配置飞书应用，验证通过才保存
+- `code-step.ts`：代码平台（装好以后在后台接），一键建 GitHub App 或者用令牌，勾仓库
+- `repos.ts`：平台上有哪些仓库能选、怎么接入
+- `own-repos.ts`：直连模式里不填凭据，用本机的 git 登录接入仓库（D-86）
+- `tokens.ts`：每个平台去哪拿令牌、要勾什么
+- `harness-step.ts`：Harness 仓库：放在哪，连接和检查
+- `local-harness.ts`：把 Harness 仓库存在本机：一键建立、编辑团队规则、搬到代码平台（D-87）
+- `setup-run.ts`：模型和飞书配好之后自动做的：建本机 Harness 仓库，启动服务，建好第一个群组（D-113）
+- `start-step.ts`：最后一步：自动做的几件事到哪了，去飞书发第一条消息，收到回答就装好了
+- `applying.ts`：改了设置之后等服务换好再回答，没换成的写明原因、在每一页提醒（D-109）
+- `language.ts`：切换语言：写配置，把页面交给用新语言的进程，重启一次服务（D-123）
+- `running.ts`：服务在运行、正在启动还是没运行，是不是还在跑旧版本，怎么重启；在终端里跑的不代劳
+- `environment.ts`：共用环境正在构建时的提示，构建完自己刷新
+- `groups-list.ts`：机器人在哪些群组里，启用、停用、新建群组，把机器人拉进群
+- `console/nav.ts`：后台的分类：左侧有哪几组，每一页归在哪一处（D-64）
+- `console/frame.ts`：后台的骨架：左侧分组导航、搜索框、标题栏
+- `console/style.ts`：后台的布局：侧栏、标题栏、表格
+- `console/parts.ts`：后台的零件：卡片、数字、筛选、翻页、名字
+- `console/chart.ts`：每天一根的柱子
+- `console/overview.ts`：概览：结论、待处理、每个机器人的状态、近 7 天的使用情况
+- `console/tour.ts`：新手教程的页面、进度和入口：概览的卡片，通用设置里重新体验（D-115）
+- `console/tour-steps.ts`：新手教程有哪几步，每一步怎么算做到
+- `console/todos.ts`：概览的事项：现在就要处理的和有空再看的，能当场做的直接给按钮
+- `console/troubles.ts`：哪些机器人访问不了模型，从最近一次任务得出
+- `console/search.ts`：搜索：按要办的事、别的叫法和名字找页面
+- `console/sessions.ts`：任务记录：列表，和一个会话的页面
+- `console/talk.ts`：会话页里的一轮，按对话来排：谁说了什么，智能体怎么回答
+- `console/record.ts`：处理过程里的一条条内容：上下文、思考、工具调用和结果
+- `console/received.ts`：发给智能体的话拆成一段段，不显示标签
+- `console/schedules.ts`：定时任务列表，选择团队公共群（D-101）
+- `console/schedule-menu.ts`：能对一个定时任务做什么，列表的菜单和详情页的按钮共用；做完、运行完自动更新页面
+- `console/schedule.ts`：一个定时任务：内容、权限、运行记录，立即运行、暂停、删除和转移（D-101、D-103）
+- `console/schedule-setup.ts`：一个定时任务由哪个机器人运行、用哪个模型，列表和详情页共用，验证通过才换（D-107）
+- `console/schedule-batch.ts`：定时任务批量操作（暂停、转移、换机器人、换模型）与旧公共群迁移
+- `console/background.ts`：后台任务：长命令和 web 服务的清单，看日志，停止（D-102）
+- `console/turns.ts`：一个任务的审批、访问记录和用量，各页共用的任务表
+- `console/log.ts`：审批记录和权限变更
+- `console/pending.ts`：在等管理员处理的事，当场批准、拒绝、恢复，由服务照点卡片处理（D-112）
+- `console/access-draft.ts`：智能体起草的一份接入配置：全部改动、提醒和按钮
+- `console/usage.ts`：用量
+- `console/people.ts`：成员，打开时从飞书同步名单，给权限、收回权限
+- `console/bots.ts`：机器人列表（D-88），点哪一项改哪一项，和共用的网络线路
+- `console/bots-pick.ts`：列表里的勾选，选了哪几个写在地址里（D-116）
+- `console/bots-plan.ts`：几个一起改时，每一个改不改、为什么、怎么改
+- `console/bots-many.ts`：几个一起改：保存前列出影响，逐个验证，通过的先换，逐个写明结果
+- `console/bot-menu.ts`：点开就能选的菜单：名称、智能体、账号、模型，列表和设置页共用（D-116）
+- `console/bot-change.ts`：菜单里选了一项之后：其余照旧，验证通过才换
+- `console/bot-add.ts`：添加一个机器人，等飞书那边点确认，再拉进选中的群并启用
+- `console/bot-page.ts`：一个机器人的设置，第一个和其余的同一页：常用的几项、群组、飞书应用，高级设置，删除
+- `console/spares.ts`：机器人的备用账号：增减、先后、先问还是自动换，马上换过去
+- `console/bot-run.ts`：一次要填几项的：切换运行模式、换服务商、登录新账号；验证通过才保存
+- `console/accounts.ts`：模型账号：列表和一个账号的页面：改名、登录、换 Key、删除（D-90）
+- `console/account-add.ts`：添加账号，验证通过才登记
+- `console/account-tools.ts`：直连的 Claude Code 机器人带不带登录账号自带的工具（D-119）
+- `console/groups.ts`：群组
+- `console/why.ts`：查原因：一个成员为什么用不了、改不了某个仓库，逐项检查并当场处理
+- `console/repos.ts`：仓库，敏感不敏感
+- `console/platform.ts`：一个代码平台：仓库、令牌、验证和停用
+- `console/task-page.ts`：成员任务页：启用内网地址，看谁登录了，让一台设备退出（D-96）
+- `console/ports.ts`：上面和下面两个入口填的端口有没有冲突
+- `console/computers.ts`：成员连接的电脑：启用内网入口，解除配对，收回资格（D-85）
+- `console/scope.ts`：没有单独授权时谁能写、哪些群能读，两种模式说法不同
+- `console/connections.ts`：外部工具：已接入的系统和工具，总被拒绝的请求
+- `console/catalog.ts`：类别、厂商、接入三层的目录，类别的名字和顺序只在这里定（D-79）
+- `console/in-use.ts`：已接入的系统，按类别排成一张表
+- `console/choose.ts`：添加工具：按类别列出能接入的厂商
+- `console/row-menu.ts`：列表行里直接启停、验证、移除，切换仓库级别；后果和各自页面上的是同一句（D-118）
+- `console/group-pick.ts`：添加工具时选给哪些群组用（D-118）
+- `console/connector-form.ts`：由声明生成的准备步骤和表单，各家共用
+- `console/projects.ts`：没有远程的本机项目：列表、下载、删除和恢复、搬到代码平台（D-87）
+- `console/access.ts`：经网关访问的业务系统：填表添加，一个系统的权限和配置，验证连接
+- `console/tools.ts`：一个服务端工具：给谁用，调用记录，验证连接，等着确认的一份
+- `console/tool-add.ts`：添加内置的服务端工具：填的内容写成声明，启用并验证
+- `console/settings.ts`：通用设置：对整个服务生效、又没有自己一页的
+- `console/keys.ts`：全部凭据的清单，以及在使用它的地方当场更换
+- `console/prompts.ts`：提示词：一个机器人实际收到的全部内容，和我们写的全部片段（D-84）
+- `console/prompt-view.ts`：提示词怎么分段显示，`npm run docs:prompts` 也用
+- `console/site-login.ts`：网站登录：安装浏览器组件，登录画面，检查和退出（D-93）
+- `console/tool-login.ts`：登录授权：说明、跳到对方的页面、跳回来核对账号，确认后才保存（D-97）
+- `console/system.ts`：运行状态：服务的状态、配置检查、日志
+- `console/fix.ts`：检查出来的每一项配什么按钮（D-117）
+- `console/version.ts`：版本更新：新版本有哪些改动，更新，回滚，结束试用（D-76）
+- `console/trial.ts`：版本页里可以试用的分支和 PR，装上试用（D-94）

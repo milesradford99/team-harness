@@ -1,0 +1,76 @@
+{
+  "name": "kubernetes",
+  "category": "cloud",
+  "hosts": ["k8s.corp:6443", "10.0.0.8:6443"],
+  "routes": [
+    { "path": "/version", "resource": "cluster", "query": ["timeout"] },
+    { "path": "/api", "resource": "cluster", "query": ["timeout"] },
+    { "path": "/apis", "resource": "cluster", "query": ["timeout"] },
+    { "path": "/api/v1", "resource": "cluster", "query": ["timeout"] },
+    { "path": "/apis/:group/:version", "resource": "cluster", "query": ["timeout"] },
+    {
+      "path": "/api/v1/namespaces/{ns}/pods/:pod/log",
+      "resource": "{ns}",
+      "query": ["container", "follow", "previous", "sinceSeconds", "sinceTime", "tailLines", "timestamps", "limitBytes"]
+    },
+    {
+      "path": "/api/v1/namespaces/{ns}/pods",
+      "resource": "{ns}",
+      "query": [
+        "limit",
+        "continue",
+        "labelSelector",
+        "fieldSelector",
+        "watch",
+        "resourceVersion",
+        "timeoutSeconds",
+        "allowWatchBookmarks"
+      ]
+    },
+    { "path": "/api/v1/namespaces/{ns}/pods/:pod", "resource": "{ns}" },
+    {
+      "path": "/api/v1/namespaces/{ns}/services",
+      "resource": "{ns}",
+      "query": ["limit", "continue", "labelSelector", "fieldSelector"]
+    },
+    { "path": "/api/v1/namespaces/{ns}/services/:name", "resource": "{ns}" },
+    {
+      "path": "/api/v1/namespaces/{ns}/replicationcontrollers",
+      "resource": "{ns}",
+      "query": ["limit", "continue", "labelSelector", "fieldSelector"]
+    },
+    {
+      "path": "/api/v1/namespaces/{ns}/events",
+      "resource": "{ns}",
+      "query": ["limit", "continue", "labelSelector", "fieldSelector"]
+    },
+    {
+      "path": "/apis/events.k8s.io/v1/namespaces/{ns}/events",
+      "resource": "{ns}",
+      "query": ["limit", "continue", "labelSelector", "fieldSelector"]
+    },
+    {
+      "path": "/apis/apps/v1/namespaces/{ns}/:kind",
+      "resource": "{ns}",
+      "query": [
+        "limit",
+        "continue",
+        "labelSelector",
+        "fieldSelector",
+        "watch",
+        "resourceVersion",
+        "timeoutSeconds",
+        "allowWatchBookmarks"
+      ]
+    },
+    { "path": "/apis/apps/v1/namespaces/{ns}/:kind/:name", "resource": "{ns}" },
+    {
+      "path": "/apis/autoscaling/:version/namespaces/{ns}/:kind",
+      "resource": "{ns}",
+      "query": ["limit", "continue", "labelSelector", "fieldSelector"]
+    }
+  ],
+  "keys": { "read": "kubernetes" },
+  "resources": ["cluster", "order", "payment"],
+  "sensitive": []
+}

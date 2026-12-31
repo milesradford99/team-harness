@@ -1,0 +1,103 @@
+# The virtual machine Team Harness runs in on a Mac or Windows computer (D-122), for Lima. Memory and processors are
+# given when it is created. Nothing here is opened to the network: relay.ts does that.
+minimumLimaVersion: "2.3.0"
+images:
+- location: https://cloud-images.ubuntu.com/minimal/releases/noble/release/ubuntu-24.04-minimal-cloudimg-arm64.img
+  arch: aarch64
+- location: https://cloud-images.ubuntu.com/minimal/releases/noble/release/ubuntu-24.04-minimal-cloudimg-amd64.img
+  arch: x86_64
+disk: 40GiB
+mounts: []
+containerd: { system: false, user: false }
+ssh: { loadDotSSHPubKeys: false, forwardAgent: false }
+portForwards:
+- { guestPort: 17788, hostIP: 127.0.0.1 } # admin console
+- { guestIP: 0.0.0.0, guestPortRange: [1, 65535], proto: any, ignore: true }
+- { guestIP: 127.0.0.1, guestPortRange: [1, 65535], proto: any, ignore: true }
+provision:
+- mode: system # runs on every boot, and again whenever resident.ts starts, so each step only does what is missing
+  script: |
+    #!/bin/bash
+    set -euo pipefail
+    export DEBIAN_FRONTEND=noninteractive packages="bubblewrap socat ripgrep uidmap git nftables curl"
+    dpkg --configure -a
+    dpkg -s $packages >/dev/null 2>&1 || { apt-get -q update && apt-get -qy install $packages; }
+    id team-harness 2>/dev/null || useradd --create-home --shell /bin/bash team-harness
+    loginctl enable-linger team-harness
+    # Lima sets the clock to that of the computer outside every 10 seconds and cannot be told not to. With a second one,
+    # the time jumps back and forth whenever the clock outside is wrong.
+    systemctl disable --now systemd-timesyncd
+    # Lima turns on mDNS, which asks the local network. Nobody answers in here, but systemd before 256 waits for it
+    # whenever DNS knows no name for an address, 10 seconds and more: https://github.com/systemd/systemd/commit/da920fe176
+    mdns=/etc/systemd/resolved.conf.d/60-team-harness.conf
+    [ -e $mdns ] || {
+      mkdir -p ${mdns%/*}
+      printf '[Resolve]\nMulticastDNS=no\n' > $mdns
+      systemctl restart systemd-resolved
+    }
+    echo kernel.apparmor_restrict_unprivileged_userns=0 > /etc/sysctl.d/60-team-harness.conf
+    sysctl -q -p /etc/sysctl.d/60-team-harness.conf
+    # Every command of the service's account starts as a login, which gives it the proxy from outside.
+    echo 'p=$PATH; set -a; . /etc/environment; set +a; PATH=$p; unset p' > /etc/profile.d/team-harness.sh
+    mkdir -p /etc/team-harness
+    # Without the file, the service would take the addresses of the virtual machine for those people can reach.
+    [ -e /etc/team-harness/outside.json ] || echo '{"addresses":[],"loopback":"192.168.5.2"}' > /etc/team-harness/outside.json
+    [ -e /etc/team-harness/fence.nft ] || : > /etc/team-harness/fence.nft
+    # What vm.ts calls with the addresses of the computer: one line of JSON for the service, those of IPv4 and of
+    # IPv6 the service must not reach, and the ports of the computer's own proxies. They are kept for the next boot, when the service may start first.
+    cat > /usr/local/sbin/team-harness-outside <<'TELL'
+    #!/bin/bash
+    set -euo pipefail
+    IFS= read -r json; IFS= read -r v4; IFS= read -r v6; IFS= read -r proxies
+    cd /etc/team-harness
+    {
+      echo 'flush set inet team_harness computer; flush set inet team_harness computer6; flush set inet team_harness proxies'
+      [ -z "$v4" ] || echo "add element inet team_harness computer { $v4 }"
+      [ -z "$v6" ] || echo "add element inet team_harness computer6 { $v6 }"
+      [ -z "$proxies" ] || echo "add element inet team_harness proxies { $proxies }"
+    } > fence.next
+    nft -f fence.next
+    mv fence.next fence.nft
+    printf '%s\n' "$json" > outside.next
+    chmod 644 outside.next
+    mv outside.next outside.json
+    TELL
+    chmod 755 /usr/local/sbin/team-harness-outside
+    # The service's account reaches the computer outside only for DNS, at the port of our own proxy (way.ts), and at that
+    # of the proxy that is set there, for the network line. QEMU leads all of fec0::/64 to the computer's ::1.
+    cat > /etc/nftables.conf <<NFT
+    flush ruleset
+    table inet team_harness {
+      set computer { type ipv4_addr; }
+      set computer6 { type ipv6_addr; }
+      set proxies { type inet_service; }
+      chain out {
+        type filter hook output priority 0;
+        meta skuid != "team-harness" accept
+        oifname "lo" accept
+        ip daddr { 192.168.5.2, 192.168.5.3 } th dport 53 accept
+        ip6 daddr fec0::3 th dport 53 accept
+        ip daddr 192.168.5.2 tcp dport 17786 accept
+        ip daddr 192.168.5.2 tcp dport @proxies accept
+        ip daddr { 192.168.5.0/24, 255.255.255.255 } reject
+        ip6 daddr { fec0::/10, ff02::/16 } reject
+        ip daddr @computer reject
+        ip6 daddr @computer6 reject
+      }
+    }
+    include "/etc/team-harness/fence.nft"
+    NFT
+    systemctl enable nftables; nft -f /etc/nftables.conf
+    # The service reads the proxy from this file when it starts, so it starts again when that has changed.
+    cd /etc/team-harness
+    { grep -iE '^(https?|no)_proxy=' /etc/environment || true; } | sort > proxy.next
+    if [ -e proxy.env ] && ! cmp -s proxy.next proxy.env; then again=yes; else again=; fi
+    mv proxy.next proxy.env
+    [ -z "$again" ] || runuser -u team-harness -- env XDG_RUNTIME_DIR=/run/user/$(id -u team-harness) systemctl --user try-restart team-harness || true
+    touch /var/lib/team-harness-ready
+probes: # without this, Lima says READY even when the script above failed
+- description: the system is prepared
+  script: |
+    #!/bin/bash
+    timeout 900 bash -c 'until sudo test -e /var/lib/team-harness-ready; do sleep 2; done'
+  hint: See /var/log/cloud-init-output.log in the VM

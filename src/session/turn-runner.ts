@@ -1,0 +1,109 @@
+// Gives a command to the agent as a turn: resume the session, prepare the words (turn-input.ts) and the things it needs
+// (turn-setup.ts), write the card (turn-progress.ts), and wrap up.
+import type { ThreadRef } from '../contracts/index.ts';
+import { tr } from '../lang/index.ts';
+import { SAYS } from './front-guide.ts';
+import type { TurnOutput } from './notes.ts';
+import type { Topic, Turn } from './store.ts';
+import { TurnInput, type TurnInputOptions } from './turn-input.ts';
+import { type Result, TurnProgress, type TurnProgressOptions } from './turn-progress.ts';
+import { type Role, TurnSetup, type TurnSetupOptions } from './turn-setup.ts';
+
+export interface TurnRunnerOptions extends TurnInputOptions, TurnSetupOptions, TurnProgressOptions {
+  /** For which main chat this turn, handed over by the front, is working. */
+  chatOf: (turn: Turn) => ThreadRef | undefined;
+  /** On which of the requester's computers this task runs (D-85). */
+  computerOf: (turn: Turn) => string | undefined;
+  /** The whole agent moves to that computer, instead of staying here and operating it (D-95). */
+  moved: (turn: Turn) => boolean;
+}
+
+export class TurnRunner {
+  readonly #o: TurnRunnerOptions;
+  readonly #input: TurnInput;
+  readonly #setup: TurnSetup;
+  readonly #progress: TurnProgress;
+
+  constructor(o: TurnRunnerOptions) {
+    this.#o = o;
+    this.#input = new TurnInput(o);
+    this.#setup = new TurnSetup(o);
+    this.#progress = new TurnProgress(o);
+  }
+
+  output = (turn: Turn): TurnOutput => this.#progress.output(turn);
+
+  /** With role it is a turn of the front. */
+  async run(turn: Turn, command: string, signal: AbortSignal, role?: Role): Promise<Result> {
+    const out = this.output(turn);
+    if (role) return this.#ask(turn, command, out, signal, role);
+    // The service handles commands like comparing notes itself, without asking the agent (returns undefined).
+    const notes = this.#o.moved(turn) ? undefined : this.#o.notes();
+    const forAgent = notes ? await notes.command(turn, command, out) : command;
+    return forAgent === undefined ? { how: 'ok' } : this.#ask(turn, forAgent, out, signal);
+  }
+
+  async #ask(turn: Turn, command: string, out: TurnOutput, signal: AbortSignal, role?: Role): Promise<Result> {
+    const { store, bots, attachments, side, computerOf, moved, chatOf, schedules } = this.#o;
+    const executor = bots.of(turn);
+    const topic = store.topic(turn.threadKey);
+    const resume = this.#resume(turn, topic, out);
+    const start = { turn, topic, resume, out, signal };
+    const extra = role ? undefined : side.extra(turn, signal);
+    const input = await (role ? this.#input.forFront(start, role) : this.#input.forTask(start, command, extra));
+    const opening = { turn, topic, prompt: input.text, out };
+    const given = role
+      ? await this.#setup.front(opening, role, executor)
+      : moved(turn)
+        ? this.#setup.away(turn, extra)
+        : await this.#setup.here(opening, extra);
+    const computer = computerOf(turn);
+    const model = schedules.model(turn);
+    const events = executor.runTurn({
+      sessionKey: turn.sessionKey,
+      turnId: turn.id,
+      commander: turn.commander,
+      prompt: input.text,
+      signal,
+      ...(resume && { resume }),
+      ...(computer && { computer }),
+      ...(model && { model }),
+      ...given,
+    });
+    const result = await this.#progress.follow(turn, events, out, role ?? (schedules.quiet(turn) ? SAYS : undefined));
+    // This turn has given the context to the agent, and the next one reads on from here. It does not move on if the
+    // service crashes midway or it fails before starting: better twice in the next turn than never.
+    if (!result.unread) store.setHistoryCursor(turn.threadKey, input.cursor);
+    // In a turn that failed or was stopped, files may be half written.
+    if (result.how === 'ok' && !signal.aborted) {
+      // For one handed over by the front, the finished files are also sent in the main chat, so nobody has to look in
+      // the thread.
+      for (const fact of await attachments.send(turn, signal, chatOf(turn))) out.fact(fact);
+    }
+    if (topic?.recycled) store.setRecycled(turn.threadKey, undefined);
+    return result;
+  }
+
+  /**
+   * The previous session that can be resumed. If it cannot, a new one starts and gets what was said in the thread from
+   * the beginning (INV-05).
+   */
+  #resume(turn: Turn, topic: Topic | undefined, out: TurnOutput): string | undefined {
+    const executor = this.#o.bots.of(turn);
+    const id = topic?.agentSessionId;
+    if (id && topic.agent !== executor.agent) {
+      out.fact(tr`The agent was changed, so the earlier conversation cannot be continued; this is a new session.`);
+      return undefined;
+    }
+    const state = id && executor.transcript(turn.sessionKey, id);
+    if (!id || state === 'ok') return id;
+    if (state === 'changed')
+      this.#o.log(tr`The history of session ${turn.sessionKey} was modified and is not used any more (${id})`);
+    out.fact(
+      state === 'changed'
+        ? tr`The record of the earlier conversation was modified. To be safe it is not used any more, and this is a new session.`
+        : tr`The record of the earlier conversation was not found; this is a new session.`,
+    );
+    return undefined;
+  }
+}

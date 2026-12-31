@@ -1,0 +1,111 @@
+<!doctype html>
+<!--
+  Source of the pictures in README.md and README.zh-CN.md that show a conversation: hero-*.gif and notes-*.png.
+  Drawn, not captured from Feishu. The wording is what the bot sends in `npm run demo:play -- --chat`.
+  Render them again with render.sh in this directory after changing this file.
+
+  Open with #scene,language,theme,step, such as scenes.html#hero,en,light,4. A fraction (4.5) shows step 5 fading in.
+-->
+<meta charset="utf-8">
+<style>
+  :root { --bg: #eef0f3; --panel: #fff; --line: #e3e5e8; --ink: #171717; --soft: #646a73; --subtle: #f4f5f7; --mine: #e1ebff;
+    --accent: #0b62c4; --ok: #18794e; --ok-pale: #e6f5ec; --warn: #8f5600; --warn-pale: #fff3d6; --go: #171717; --go-ink: #fff; }
+  .dark { --bg: #0d1117; --panel: #17191d; --line: #2c2f35; --ink: #ededed; --soft: #a1a7b0; --subtle: #22252a; --mine: #1d3357;
+    --accent: #6cb0ff; --ok: #4cc38a; --ok-pale: #14291f; --warn: #f0b454; --warn-pale: #30240f; --go: #ededed; --go-ink: #171717; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Noto Sans", "Noto Sans CJK SC", system-ui, sans-serif; }
+  .stage { width: 880px; height: 610px; padding: 18px; display: grid; grid-template-columns: 520px 1fr; gap: 16px; }
+  .notes .stage { width: 560px; height: 540px; grid-template-columns: 1fr; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .panel > header { height: 44px; padding: 0 16px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); font-weight: 700; }
+  .panel > header span { font-weight: 400; color: var(--soft); font-size: 13px; }
+  .msg { display: flex; gap: 10px; padding: 12px 16px 0; }
+  .face { flex: none; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px; }
+  .dark .msg svg { outline: 1px solid #3b3b3e; border-radius: 8px; }
+  .name { color: var(--soft); font-size: 12px; line-height: 16px; margin-bottom: 3px; }
+  .bubble { display: inline-block; background: var(--subtle); border-radius: 8px; padding: 7px 12px; }
+  .bubble.ask { background: var(--mine); }
+  .at { color: var(--accent); }
+  .card { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .card > b { display: block; padding: 7px 12px; background: var(--subtle); }
+  .card > b.warn { background: var(--warn-pale); color: var(--warn); }
+  .card > b.ok { background: var(--ok-pale); color: var(--ok); }
+  .card > div { padding: 9px 12px; }
+  .soft { color: var(--soft); font-size: 13px; }
+  code { font: 12.5px "Noto Sans Mono", "DejaVu Sans Mono", monospace; background: var(--subtle); border-radius: 4px; padding: 1px 4px; }
+  .link { color: var(--accent); }
+  dl { margin: 0; } dt { color: var(--soft); font-size: 12px; } dd { margin: 0 0 9px; }
+  .buttons { display: flex; gap: 8px; margin-top: 4px; }
+  .buttons i { font-style: normal; font-weight: 600; border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; white-space: nowrap; }
+  .buttons .go { background: var(--go); color: var(--go-ink); border-color: var(--go); }
+  .buttons .pressed { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .compare p { margin: 3px 0 0; }
+</style>
+<body>
+<script>
+  const [scene = 'hero', lang = 'en', theme = 'light', at = '99'] = location.hash.slice(1).split(',');
+  const step = Number(at);
+  const zh = lang === 'zh';
+  const t = (en, cn) => (zh ? cn : en);
+  document.body.className = `${scene} ${theme}`;
+
+  const LOGO = '<svg width="32" height="32" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#171717"/><path d="M8 6.5v11M16 6.5v11M8 12h1.6M14.4 12H16" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="2.4" fill="none" stroke="#fff" stroke-width="2"/></svg>';
+  const QA = [t('Kevin Chen', '陈可'), '#7a5af8'];
+  const PM = [t('Mia Zhou', '周明'), '#d9730d'];
+  const OWNER = [t('Nora Xu', '许诺'), '#0e7c86'];
+  const BOT = ['Team Harness'];
+  const AT = '<span class="at">@Team Harness</span>';
+
+  // Shown from step `from` until before step `to`; in between two steps it fades in.
+  const on = (from, html, to = 99) => {
+    if (step <= from - 1 || Math.ceil(step) >= to) return '';
+    return `<div style="opacity:${Math.min(1, step - from + 1)}">${html}</div>`;
+  };
+  const say = ([name, color], html) =>
+    `<div class="msg">${color ? `<div class="face" style="background:${color}">${name[0]}</div>` : LOGO}<div style="flex:1"><div class="name">${name}</div>${html}</div></div>`;
+  const bubble = (html, cls = '') => `<div class="bubble ${cls}">${html}</div>`;
+  const card = (title, cls, html) => `<div class="card"><b class="${cls}">${title}</b><div>${html}</div></div>`;
+
+  const working = t('Working on it', '正在处理');
+  const done = t('Done', '已完成');
+
+  const hero = () => {
+    const write = t(`${PM[0]} requests to write to order-service`, `${PM[0]} 申请写入 order-service`);
+    const request = (pressed) => card(write, 'warn', `<dl>
+      <dt>${t('From', '来自')}</dt><dd>${t('Group "Order team"', '群组「订单组」')}</dd>
+      <dt>${t('Task', '任务')}</dt><dd>${t('Fix it and open a PR', '修一下，提个 PR')}</dd>
+      <dt>${t('Operation', '操作')}</dt><dd>${t('Push code to order-service. Approval lets this task, and only this task, write to the repository. The permission is withdrawn when the task ends.', '向 order-service 推送代码。批准后，仅本次任务可写入该仓库，任务结束后权限自动收回。')}</dd></dl>
+      <div class="buttons"><i class="go ${pressed ? 'pressed' : ''}">${t('Approve once', '批准本次')}</i><i>${t('Reject', '拒绝')}</i></div>`);
+    const cause = t('The cause is in <code>src/orders.ts</code>, line 32: the end index of <code>slice</code> does not include <code>last</code>, so every page is one order short.', '原因在 <code>src/orders.ts</code> 第 32 行：<code>slice</code> 的结束下标不包含 <code>last</code>，每页少一条。');
+    const opened = `${t('Fixed on a branch, all tests pass.', '已在分支上修好，测试全部通过。')} <span class="link">${t('View PR #128', '查看 PR #128')}</span>
+      <div class="soft">${t('New review comments, failed checks and conflicts are handled automatically.', '有新的评审意见、检查未通过或出现冲突时自动处理。')}</div>`;
+    return `<div class="panel"><header>${t('Order team', '订单组')} <span>${t('Feishu group', '飞书群组')}</span></header>
+      ${on(1, say(QA, bubble(t('The order list loses an order between page 1 and page 2. It happens every time.', '订单列表翻页时会少一条，第 1 页和第 2 页之间漏了一个，每次都能复现。'))))}
+      ${on(2, say(PM, bubble(`${AT} ${t('What causes this?', '这是什么原因？')}`, 'ask')))}
+      ${on(3, say(BOT, card(working, '', t('Reading order-service', '正在查看 order-service'))), 4)}
+      ${on(4, say(BOT, card(done, 'ok', cause)))}
+      ${on(5, say(PM, bubble(`${AT} ${t('Fix it and open a PR', '修一下，提个 PR')}`, 'ask')))}
+      ${on(6, say(BOT, card(t(`Waiting for approval from ${OWNER[0]}`, `等待${zh ? '' : ' '}${OWNER[0]}审批`), 'warn', t(`${PM[0]} does not have write access to order-service.`, `${PM[0]}没有 order-service 的写入权限。`))), 8)}
+      ${on(8, say(BOT, card(t(`${OWNER[0]} approved; continuing`, `${OWNER[0]}已批准，正在继续`), '', t('Pushing the branch', '正在推送分支'))), 9)}
+      ${on(9, say(BOT, card(done, 'ok', opened)))}
+    </div>
+    <div class="panel"><header>${OWNER[0]} <span>${t('repository owner, private chat', '仓库负责人，私聊')}</span></header>
+      ${on(6, say(BOT, request(step > 6)), 8)}
+      ${on(8, say(BOT, card(write, 'ok', t('Approved for this time only.', '已批准，仅本次有效。'))))}
+    </div>`;
+  };
+
+  const DEV = [t('Will Wu', '吴越'), '#2f6fde'];
+  const notes = () => `<div class="panel"><header>${t('Order team', '订单组')} <span>${t('Feishu group', '飞书群组')}</span></header>
+    ${say(DEV, bubble(`${AT} ${t('No, this is not a bug. The finance report has its cutoff at 10 pm.', '不对，这不是 bug。财务日报每晚 22 点截单。')}`, 'ask'))}
+    ${say(BOT, card(t('Note recorded: Finance report cutoff', '已记录笔记：财务日报截单'), 'ok', `<span class="soft">${t(`Taught by ${DEV[0]}. Applies to: all groups.`, `由${DEV[0]}提供，适用于所有群组。`)}</span>`))}
+    ${say(PM, bubble(`${AT} ${t("An order from 11:40 pm is not in today's report. Is that a bug?", '昨晚 23:40 的订单，今天的日报里没有，是 bug 吗？')}`, 'ask'))}
+    ${say(BOT, card(done, 'ok', `${t("The report has its cutoff at 10 pm, and later orders count as the next day. Look at the next day's report first.", '日报每晚 22 点截单，之后的订单算第二天，请先看第二天的日报。')}<div class="soft" style="margin-top:6px">${t(`Notes used: "Finance report cutoff" (taught by ${DEV[0]})`, `参考笔记：「财务日报截单」（由${DEV[0]}提供）`)}</div>`))}
+  </div>`;
+
+  const stage = document.createElement('div');
+  stage.className = 'stage';
+  stage.innerHTML = scene === 'notes' ? notes() : hero();
+  document.body.append(stage);
+</script>

@@ -1,0 +1,57 @@
+# Types, lint, invariant tests and scenarios. Governance checks and PR descriptions are in pr.yml, the real GitHub in
+# github.yml.
+# Skipped when only documents and images change; the Markdown in test/fixtures is test input, so it counts. PRs run on
+# the oldest supported Node and main on the current LTS, so both are covered.
+# The same locally: npm run verify && npm test (needs Linux, bubblewrap, socat, ripgrep and Go, and not root).
+name: ci
+
+on:
+  push:
+    branches: [main]
+    paths: ['**', '!**/*.md', '!docs/assets/**', 'test/fixtures/**']
+  pull_request:
+    paths: ['**', '!**/*.md', '!docs/assets/**', 'test/fixtures/**']
+
+permissions:
+  contents: read
+
+# A new commit in a PR cancels the older run; on main every run finishes.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    env:
+      # The oldest supported version and the current LTS
+      NODE_MAJOR: ${{ github.event_name == 'pull_request' && '22' || '24' }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_MAJOR }}
+          cache: npm
+      # The demo repository payment-service is written in Go, and the acceptance script runs its tests
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+      - name: Sandbox dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap socat ripgrep uidmap
+          # Ubuntu 24.04 restricts unprivileged user namespaces with AppArmor by default, and bubblewrap cannot start
+          # (docs/modules/executor.md)
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          # The scenario for starting at boot needs a systemd user instance
+          sudo loginctl enable-linger "$USER"
+      - run: npm ci
+      # pr.yml checks this for PRs; here it is checked again after merging
+      - if: github.event_name == 'push'
+        run: npm run check
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - name: Install script
+        run: ./install.sh --prefix "$RUNNER_TEMP/th" --no-start && "$RUNNER_TEMP/th/bin/team-harness" --help

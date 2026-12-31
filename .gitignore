@@ -1,0 +1,5 @@
+node_modules/
+# Data of a running service (session directories, SQLite). It is outside the repository by default; when trying things
+# out here, it is not committed.
+.th-data/
+dist/

@@ -1,0 +1,13 @@
+{
+  "name": "ops",
+  "hosts": ["ops.corp", "10.0.0.9:443"],
+  "routes": [
+    { "path": "/services/{service}/logs", "resource": "{service}", "query": ["level", "limit"] },
+    { "path": "/services/{service}/flags", "resource": "{service}" },
+    { "path": "/services/{service}/flags/:name", "method": ["PUT"], "resource": "{service}" },
+    { "path": "/services/{service}/releases", "method": ["GET", "POST"], "resource": "{service}" }
+  ],
+  "keys": { "write": "ops" },
+  "resources": ["order-service"],
+  "sensitive": ["payment-service"]
+}

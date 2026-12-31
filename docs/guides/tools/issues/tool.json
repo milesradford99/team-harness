@@ -1,0 +1,10 @@
+{
+  "description": "Ticket system: search and comment on tickets",
+  "mcp": { "url": "https://mcp.corp/tickets" },
+  "keys": { "TOKEN": "tickets" },
+  "connect": { "MCP": "mcp.corp:443" },
+  "actions": {
+    "search_tickets": { "access": "read" },
+    "add_comment": { "access": "write" }
+  }
+}

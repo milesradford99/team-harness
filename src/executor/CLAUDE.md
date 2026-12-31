@@ -1,0 +1,100 @@
+@../../docs/modules/executor.md
+
+## 文件
+
+新加文件先在这里写一行它负责什么（治理检查核对）。一个文件只做一件事；文件超过 300 行、函数超过 80 行，CI 会拦下，先想清楚怎么拆。
+
+- `index.ts`：模块对外的唯一入口
+- `executor.ts`：执行器本身：准备会话目录、交给 agent 的驱动跑一轮、会话记录丢失时换新会话、停止和清理残留进程
+- `agent.ts`：一个 agent 接进来要提供什么，以及在哪跑：沙箱里还是直接跑（D-63）
+- `additions.ts`：一轮进行中发起人补充的话：收下、送给 agent、读到了报上去（D-70）
+- `turn-tools.ts`：只给这一轮用的工具：核对参数，三种智能体各自接进去（D-70）
+- `claude-code.ts`：Claude Code 的驱动：用 Agent SDK 跑，反问时停下来
+- `claude-failures.ts`：Claude Code 的一轮为什么没做成：话题里怎么说，什么时候不再等它重试
+- `claude-defaults.ts`：Claude Code 自带的内容里关掉了哪些工具和技能、改了哪些默认设置，每一处写明原因
+- `claude-input.ts`：往 Claude Code 里送话：这一轮的命令和进行中补充的，什么时候收尾（D-70）
+- `claude-messages.ts`：把 Agent SDK 的消息翻成进展
+- `antigravity.ts`：Antigravity 的驱动：走它的 ACP 模式，只用于直连（D-92）
+- `antigravity-listen.ts`：一轮里从 Antigravity 听到的：过程、最后一条回答、反问、用量
+- `antigravity-cli.ts`：和 agy 打交道的几件事：打开会话、看模型、问一句、认出没登录和出错
+- `antigravity-models.ts`：Antigravity 用哪个模型和思考强度，自检时真的问一句（D-80、D-104）
+- `antigravity-plan.ts`：在会话里问 Google 账号的额度，认出额度用完、哪一段、何时恢复（D-104）
+- `antigravity-tools.ts`：给 Antigravity 的工具：本机的 MCP 服务，以及只读时用的两个查找工具
+- `antigravity-guard.ts`：前台用 Antigravity 时，每次调用工具前运行的脚本，只放行读文件和团队的工具（INV-15）
+- `acp.ts`：ACP 协议的客户端：起进程、发请求、收通知和反过来的请求
+- `pi.ts`：Pi 的驱动：走它的 RPC 模式
+- `missing-guide.ts`：系统提示里给 Pi 和 Antigravity 补上的：怎么用记忆、进仓库先读规则文件
+- `pi-ask.ts`：Pi 没有自带的反问，补一个同样的（D-69）
+- `pi-extension.ts`：加载进 Pi 里的扩展：模型请求走网关、把被拒绝的原因补给它
+- `programs.ts`：各个 agent 的程序在哪、怎么装、支持哪个版本
+- `agent-check.ts`：自检：agent 能不能用，直连时真的让它答一句
+- `agent-models.ts`：直连模式里智能体能用哪些模型、现在用的是哪个，问它自己
+- `login.ts`：单独登录一个账号时通用的部分：账号的目录、等登录链接、交授权码（D-78、D-92）
+- `logins.ts`：哪种账号用哪家的登录
+- `claude-login.ts`：Claude 账号：登录、看账号、退出、直接运行（D-78）
+- `antigravity-login.ts`：Google 账号：登录、看账号、退出（D-92）
+- `plan.ts`：订阅套餐的额度，各家通用的部分：用完了怎么说（D-104）
+- `claude-plan.ts`：Claude 账号的额度：做任务时顺带听，刷新时问一次（D-104）
+- `claude-ask.ts`：起一个 Claude Code 会话问几句控制消息，不交任务、不花额度
+- `agent-plan.ts`：哪种智能体怎么问套餐用量，加一种就加一行（D-104）
+- `process-tree.ts`：杀掉一轮的全部进程，没有进程空间时顺着父子关系找；runner 退出前杀掉自己起的
+- `progress.ts`：把 agent 的进展翻成给人看的步骤和正在写的答案，出错时的那句人话
+- `checklist.ts`：看 agent 自己列的清单，不同模型的清单工具都认
+- `session-dir.ts`：会话目录的路径和内容，给 srt 的沙箱配置
+- `toolchains.ts`：这台机器上的开发工具：装在哪、沙箱里的 PATH、主目录里只读开放哪几块（D-68）
+- `tool-check.ts`：自检：在真沙箱里把这些工具各跑一次
+- `snapshots.ts`：团队共用的快照：什么时候重装、换上、沿用上一份、清理旧的，会话用的是哪一份（D-75）
+- `snapshot-build.ts`：构建一份快照的进程：下载基础系统，在隔离的命名空间里跑安装脚本
+- `snapshot-scripts.ts`：快照里由平台固定做的事：起点、团队脚本前后各跑什么
+- `snapshot-view.ts`：话题看到的系统：快照上叠自己的一层，只交给沙箱里的进程
+- `team-commands.ts`：直连模式里用团队环境的命令：放好转接，留着话题自己那一层（D-86）
+- `team-scripts.ts`：这些转接是怎么写的：进团队环境、转回本机、sudo
+- `environment-skill.ts`：平台自带的技能：怎么修改共用环境的安装脚本，附默认脚本
+- `local-skill.ts`：平台自带的技能：在沙箱里用浏览器、处理办公文档、起本地数据库
+- `tool-skill.ts`：平台自带的技能：怎么新增、修改服务端工具（D-79）
+- `recycle.ts`：回收很久没有动静的话题：清掉工作目录和装过的软件，留下对话记录和笔记
+- `background.ts`：后台任务放进 systemd 里跑：启动、查看、停止、日志、网址（D-102）
+- `pushed.ts`：合并请求的提交是不是从这个会话推上去的，看 git 的推送记录（D-110）
+- `unsaved.ts`：回收前看工作目录里有没有没提交、没推送的代码，不执行智能体写的 git 配置
+- `resume.ts`：接着上次的对话跑，对话已经不在了就换新会话重来，本机和成员电脑共用
+- `safe-fs.ts`：大脑在沙箱外读写会话目录的唯一入口：不跟随链接，收笔记也在这里
+- `note-reads.ts`：从工具调用里认出这一轮翻看了哪些笔记
+- `no-images.ts`：模型不支持图片时，把工具结果里的图片换成文字说明（D-74）
+- `address-guard.ts`：沙箱能连哪些主机、解析到哪些地址时不连（D-48）
+- `outbox.ts`：话题收发的文件：`in/` 和 `out/`，读要发的、记哪些已经处理过、过期清掉（D-74）
+- `place-repos.ts`：把仓库克隆进工作目录，以及告诉 agent 放了哪些；前台每轮换成最新的（D-69）
+- `furnish.ts`：新话题第一轮布置工作目录：仓库和 Harness 仓库里的团队资料
+- `context-window.ts`：上下文窗口：没有设置时最大 40 万，本来更小的不放大，各家怎么给（D-106）
+- `turn-env.ts`：agent 进程的环境变量：沙箱里只有占位符，git 作者是本轮命令人；直连模式照用机器上的，但不碰图形桌面（D-99），单独登录时去掉给另一份准备的
+- `rehearsal.ts`：抓提示词时直连模式的智能体怎么启动：模型地址换成本机的接收端，不带登录（D-84）
+- `direct-env.ts`：直连模式里智能体的环境变量：在本机原来的上面加，不拿走任何一样（D-86）
+- `transcript.ts`：转录以前的内容有没有被改过：每轮结束记下哈希，resume 前核对
+- `move-record.ts`：换账号时把一个会话的对话记录搬到另一个账号的目录里，搬之前、搬完都核对（D-105）
+- `past.ts`：主聊天换新会话时留下旧会话的对话记录，到期删除
+- `harness-submit.ts`：改动怎么交进 Harness 仓库：提 PR，或者推送到存在本机的那一份（D-87）
+- `record.ts`：读一个会话的对话记录给后台看，把工具的结果和子 agent 的记录接上
+- `record-types.ts`：记录里的一条是什么，各种 agent 通用
+- `claude-record.ts`：认 Claude Code 对话记录里的一行
+- `antigravity-record.ts`：认 Antigravity 对话记录里的一行
+- `pi-record.ts`：认 Pi 对话记录里的一行
+- `takeover.ts`：人工接管：把转录拷给接手的人，做完拷回来
+- `sdk-usage.ts`：agent 自己统计的每轮用量，记下来和模型中继的账本对账
+- `denials.ts`：把被网关拒绝的原因在工具调用结束时交给模型
+- `on-computer.ts`：把整个智能体搬到成员的电脑上跑一轮（D-85）：放什么过去、告诉智能体它在哪、模型请求怎么判
+- `computer-hands.ts`：直连模式里智能体留在本机，隔着连接操作成员的电脑：起那边的程序、收发请求、停止（D-95）
+- `computer-tools.ts`：操作成员电脑的几个工具和给智能体的说明（D-95）
+- `runner-link.ts`：大脑这一侧的 runner 通道：启动 runner、把出网请求交给网关、绑定归属
+- `ipc.ts`：大脑与 runner 之间的消息格式、沙箱配置检查、没写进配置的主机肯不肯连
+- `runner.ts`：runner 进程本身：持有 srt 代理，把 agent 放进沙箱（直连模式直接起），转发出网请求
+- `swapper.ts`：直连模式里解开发往接入过的系统的 HTTPS，换上团队的凭据（D-86）
+- `th-command.ts`：智能体手边的 `th` 命令：把参数交给服务端工具（D-79）
+- `tool-programs.ts`：下载官方命令行，核对校验和，按校验和存放（D-79）
+- `unzip.ts`：解开 zip 格式的命令行
+- `tool-process.ts`：起一个服务端工具的进程：放程序、给钥匙和地址、收输出、到时间停下（D-79）
+- `browser.ts`：网站登录用的浏览器：安装、移除、要标签页（D-93）
+- `browser-start.ts`：找到看管 Chrome 的进程，没有就启动一个
+- `browser-chrome.ts`：用哪个版本的 Chrome、怎么启动、怎么经管道和它说话
+- `browser-keeper.ts`：看管 Chrome 的进程：核对口令、给标签页的一次性地址、没人用就退出
+- `browser-tabs.ts`：看管进程里的标签页：转发一次调用的命令，管理员的登录画面
+- `browser-rules.ts`：一次调用在浏览器里能用哪些命令、去哪些网站、读哪些 Cookie（INV-21）
+- `tool-runner.ts`：工具进程的 runner：持有这次调用自己的 srt，只放行声明的地址
