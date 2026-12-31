@@ -23,6 +23,9 @@ export async function within<T>(vm: Vm, work: (dir: string) => Promise<T>): Prom
   }
 }
 
+/** The other side has closed the pipe without reading everything. */
+const UNREAD = new Set(['ERR_STREAM_PREMATURE_CLOSE', 'EPIPE', 'ECONNRESET']);
+
 export async function piped(vm: Vm, command: string[], from?: NodeJS.ReadableStream, to?: NodeJS.WritableStream) {
   const child = vm.spawn(vm.asService(command));
   if (!child.stdin || !child.stdout) throw new Error('no pipes');
@@ -39,7 +42,9 @@ export async function piped(vm: Vm, command: string[], from?: NodeJS.ReadableStr
   );
   if (await over) throw new Error(said.trim() || tr`The transfer did not finish.`);
   const failed = await moved;
-  if (failed) throw failed;
+  // tar stops reading at the end of the archive and leaves the padding after it. A command that succeeded has all it
+  // needs, and errors in reading the source have other codes.
+  if (failed && !(from && UNREAD.has((failed as NodeJS.ErrnoException).code ?? ''))) throw failed;
 }
 
 async function backup(vm: Vm, [to, ...rest]: string[], say: (text: string) => void): Promise<number> {

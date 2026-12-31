@@ -114,7 +114,7 @@ const names = [...part("EnvironmentVariables").matchAll(/<key>(.*?)<.key>/g)].ma
 const env = Object.fromEntries(strings(part("EnvironmentVariables")).map((v, i) => [names[i], v]));
 const [command, ...args] = strings(part("ProgramArguments"));
 const log = require("fs").openSync(strings(part("StandardOutPath"))[0], "a");
-Object.assign(env, { TH_OUTSIDE: process.env.TH_OUTSIDE, TH_HOST_SYSTEM: "darwin", TH_HOST_PROXY_PORT: process.env.TH_HOST_PROXY_PORT, PATH: process.env.PATH });
+Object.assign(env, { TH_OUTSIDE: process.env.TH_OUTSIDE, TH_HOST_SYSTEM: "darwin", TH_HOST_LOOK_MS: process.env.TH_HOST_LOOK_MS, TH_HOST_PROXY_PORT: process.env.TH_HOST_PROXY_PORT, PATH: process.env.PATH });
 require("child_process").spawn(command, args, { env, detached: true, stdio: ["ignore", log, log] }).unref();
 ' "$3"`,
     );
@@ -131,6 +131,7 @@ require("child_process").spawn(command, args, { env, detached: true, stdio: ["ig
       PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
       TH_OUTSIDE: join(dir, 'inside/outside.json'),
       TH_HOST_SYSTEM: 'darwin',
+      TH_HOST_LOOK_MS: '100',
       TH_HOST_PROXY_PORT: String(testPort()),
       TH_HOST_DAEMONS: join(dir, 'daemons'),
       TH_HOST_APPS: join(dir, 'apps'),
@@ -231,6 +232,9 @@ require("child_process").spawn(command, args, { env, detached: true, stdio: ["ig
     const { code, out } = await install();
     assert.deepEqual([code, /电脑重启后不会自动启动/.test(out)], [0, true], out);
     rmSync(join(dir, 'refused'));
+  });
+
+  it('with them the next time, it starts with the computer after all', async () => {
     assert.equal((await install()).code, 0);
     assert.ok(existsSync(daemon()));
   });

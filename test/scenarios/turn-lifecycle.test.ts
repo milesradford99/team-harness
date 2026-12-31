@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, before, describe, it } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { processesWith, until, untilGone } from '../support/brain.ts';
+import { isRunning, processesWith, until, untilGone } from '../support/brain.ts';
 import { Lab, rows, setupAccess } from '../support/lab.ts';
 
 const lab = new Lab();
@@ -166,7 +166,7 @@ describe('how a turn starts, resumes and is cleaned up', { timeout: 180_000 }, (
     const dataDir = freshDataDir();
     const a = startBrain(dataDir);
     a.send('SCRIPT:sleep-once 4242');
-    await until(() => processesWith('sleep 299.4242').length > 0, 60_000, 'sleep should be running in the sandbox');
+    await until(() => isRunning('sleep 299.4242'), 60_000, 'sleep should be running in the sandbox');
     a.kill('SIGKILL');
     await a.exited;
     await new Promise((r) => setTimeout(r, 3000));
@@ -204,7 +204,7 @@ describe('how a turn starts, resumes and is cleaned up', { timeout: 180_000 }, (
     const dataDir = freshDataDir();
     const a = startBrain(dataDir);
     a.send('SCRIPT:sleep-once 4343');
-    await until(() => processesWith('sleep 299.4343').length > 0, 60_000, 'sleep should be running in the sandbox');
+    await until(() => isRunning('sleep 299.4343'), 60_000, 'sleep should be running in the sandbox');
     a.kill('SIGTERM');
     await a.exited;
     assert.doesNotMatch(a.output, /✗/);

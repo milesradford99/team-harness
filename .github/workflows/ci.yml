@@ -1,7 +1,7 @@
-# Types, lint, invariant tests and scenarios. Governance checks and PR descriptions are in pr.yml, the real GitHub in
-# github.yml.
-# Skipped when only documents and images change; the Markdown in test/fixtures is test input, so it counts. PRs run on
-# the oldest supported Node and main on the current LTS, so both are covered.
+# Types, lint, invariant tests and scenarios. Governance checks and PR descriptions are in pr.yml.
+# A draft runs only the quick tier; everything runs once it is ready for review, and again on main.
+# Nothing is tested when only documents and images change; the Markdown in test/fixtures is test input, so it counts.
+# PRs run on the oldest supported Node and main on the current LTS, so both are covered.
 # The same locally: npm run verify && npm test (needs Linux, bubblewrap, socat, ripgrep and Go, and not root).
 name: ci
 
@@ -9,8 +9,9 @@ on:
   push:
     branches: [main]
     paths: ['**', '!**/*.md', '!docs/assets/**', 'test/fixtures/**']
+  # Without paths: merging needs this check, and one that never starts would block changes to documents for good.
   pull_request:
-    paths: ['**', '!**/*.md', '!docs/assets/**', 'test/fixtures/**']
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -22,24 +23,42 @@ concurrency:
 
 jobs:
   verify:
+    # Merging needs `verify`. A draft has another name, so that its quick run never counts as the full one.
+    name: ${{ github.event.pull_request.draft && 'quick' || 'verify' }}
     runs-on: ubuntu-24.04
     # A normal run takes about 25 minutes; one that hangs would otherwise go on for 6 hours.
     timeout-minutes: 45
     env:
       # The oldest supported version and the current LTS
       NODE_MAJOR: ${{ github.event_name == 'pull_request' && '22' || '24' }}
+      DRAFT: ${{ github.event.pull_request.draft == true }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          # A PR is checked out as merged into its base, which is the first parent
+          fetch-depth: 2
+      - name: Whether more than documents and images changed
+        run: |
+          code=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git diff --no-renames --name-only HEAD^1 HEAD -- . ':!*.md' ':!docs/assets' > "$RUNNER_TEMP/changed"
+            git diff --no-renames --name-only HEAD^1 HEAD -- test/fixtures >> "$RUNNER_TEMP/changed"
+            [ -s "$RUNNER_TEMP/changed" ] || code=false
+          fi
+          echo "CODE=$code" | tee -a "$GITHUB_ENV"
       - uses: actions/setup-node@v6
+        if: env.CODE == 'true'
         with:
           node-version: ${{ env.NODE_MAJOR }}
           cache: npm
       # The demo repository payment-service is written in Go, and the acceptance script runs its tests
       - uses: actions/setup-go@v6
+        if: env.CODE == 'true' && env.DRAFT == 'false'
         with:
           go-version: stable
           cache: false
       - name: Sandbox dependencies
+        if: env.CODE == 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq bubblewrap socat ripgrep uidmap
@@ -53,21 +72,31 @@ jobs:
           # Its AppArmor profile keeps the MySQL of this machine from using the directories of the tests
           sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mysqld
       - run: npm ci
+        if: env.CODE == 'true'
       # The tests run without internet access and need an agy that is already there (test/CLAUDE.md). The version and
       # checksum are in test/support/agents.ts, so a new one gets a new cache.
       - uses: actions/cache@v6
+        if: env.CODE == 'true'
         with:
           path: ~/.cache/team-harness-test
           key: agy-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('test/support/agents.ts') }}
       - run: npm run test:prepare
+        if: env.CODE == 'true'
       # Compiles the standard library, which would otherwise count towards the time limit of the acceptance script
       - run: go test -run '^$' ./...
+        if: env.CODE == 'true' && env.DRAFT == 'false'
         working-directory: test/fixtures/payment-service
       # pr.yml checks this for PRs; here it is checked again after merging
       - if: github.event_name == 'push'
         run: npm run check
       - run: npm run typecheck
+        if: env.CODE == 'true'
       - run: npm run lint
+        if: env.CODE == 'true'
+      - run: npm run test:quick
+        if: env.CODE == 'true' && env.DRAFT == 'true'
       - run: npm test
+        if: env.CODE == 'true' && env.DRAFT == 'false'
       - name: Install script
+        if: env.CODE == 'true' && env.DRAFT == 'false'
         run: ./install.sh --prefix "$RUNNER_TEMP/th" --no-start && "$RUNNER_TEMP/th/bin/team-harness" --help

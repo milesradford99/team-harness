@@ -153,6 +153,7 @@ said=$(base64 -d <<< "\${BASH_REMATCH[1]}" | iconv -f UTF-16LE); echo "admin $sa
       LOCALAPPDATA: join(dir, 'home/AppData/Local'),
       TH_OUTSIDE: join(dir, 'inside/outside.json'),
       TH_HOST_SYSTEM: 'win32',
+      TH_HOST_LOOK_MS: '100',
       TH_HOST_PROXY_PORT: String(testPort()),
     };
   });
