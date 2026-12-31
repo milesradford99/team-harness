@@ -1,6 +1,6 @@
 // GitHub App tokens issued per request (D-54, D-60): each covers only that repository and only read or write; no
 // permission, no token; the GraphQL token matches this turn's permissions exactly.
-// GitHub is mocked after the official docs; the real one is in test/real/github.real.ts.
+// GitHub is mocked after the official docs.
 import assert from 'node:assert/strict';
 import { createVerify, generateKeyPairSync } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
