@@ -1,0 +1,77 @@
+# What we promise to run on but do not test with every change: ARM machines, the newest supported Node.js, and data that
+# the first release has left behind. Every Monday on main, or by hand: Actions > weekly > Run workflow. It blocks nothing;
+# GitHub sends an email when it fails.
+name: weekly
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-${{ github.ref }}
+
+jobs:
+  tests:
+    name: ${{ matrix.on.name }}, ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        on:
+          - { name: ARM, os: ubuntu-24.04-arm, node: '24' }
+          - { name: Node 26, os: ubuntu-24.04, node: '26' }
+        part: [quick, scenarios=1/4, scenarios=2/4, scenarios=3/4, scenarios=4/4]
+    runs-on: ${{ matrix.on.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          node: ${{ matrix.on.node }}
+          go: 'true'
+      # ARM machines of GitHub have no Chrome. This is the one that users get, installed the way they do.
+      - name: Chrome
+        if: runner.arch == 'ARM64'
+        run: |
+          node --disable-warning=ExperimentalWarning --input-type=module -e '
+            const { createBrowser } = await import(`${process.cwd()}/src/executor/index.ts`);
+            const browser = createBrowser(process.env.RUNNER_TEMP);
+            await browser.install();
+            console.log(`CHROME=${browser.file}`);
+            process.exit();' | tee -a "$GITHUB_ENV"
+      - run: npm test -- --${{ matrix.part }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: logs-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/test-logs
+          retention-days: 7
+          if-no-files-found: ignore
+
+  upgrade:
+    name: upgrade from v0.1.0
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      # The first release: updates may skip versions, and this is the longest way
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          ref: v0.1.0
+          path: released
+      - run: mv released "$HOME/released"
+      - uses: ./.github/actions/setup
+        with:
+          node: '24'
+          go: 'true'
+      - run: npm ci
+        working-directory: /home/runner/released
+      - run: npm run test:upgrade -- "$HOME/released"

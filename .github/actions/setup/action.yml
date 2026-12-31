@@ -1,4 +1,4 @@
-# What the tests need on a machine of GitHub; used by ci.yml and repeat.yml after checking out.
+# What the tests need on a machine of GitHub; used by ci.yml, weekly.yml and repeat.yml after checking out.
 name: Set up the tests
 description: Node.js, the sandbox, the dependencies and the agent programs the tests use
 inputs:
@@ -32,8 +32,9 @@ runs:
         sudo loginctl enable-linger "$USER"
         # The tests keep their directories in memory when there is room (test/support/lab.ts); the default is 1.6 GB
         sudo mount -o remount,size=8G "/run/user/$(id -u)"
-        # Its AppArmor profile keeps the MySQL of this machine from using the directories of the tests
-        sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mysqld
+        # Its AppArmor profile keeps the MySQL of this machine from using the directories of the tests. ARM machines have
+        # no MySQL.
+        [ ! -e /etc/apparmor.d/usr.sbin.mysqld ] || sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mysqld
     - run: npm ci
       shell: bash
     # The tests run without internet access and need an agy that is already there (test/CLAUDE.md). The version and
