@@ -190,7 +190,9 @@ said=$(base64 -d <<< "\${BASH_REMATCH[1]}" | iconv -f UTF-16LE); echo "admin $sa
   it('starts by itself when the system says it has started it, but nothing runs', async () => {
     assert.match((await command(['vm', 'stop'])).out, /已停止/);
     writeFileSync(join(dir, 'stuck'), '');
+    env.TH_HOST_TRUST_MS = '500';
     assert.match((await command(['vm', 'start'])).out, /已连接/);
+    delete env.TH_HOST_TRUST_MS;
     rmSync(join(dir, 'stuck'));
   });
 
