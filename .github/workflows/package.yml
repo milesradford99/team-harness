@@ -35,7 +35,7 @@ jobs:
       - run: node --disable-warning=ExperimentalWarning scripts/package.ts mac out
       # Virtual machines cannot run here, so this ends where install.sh finds that out; the rest needs a real Mac.
       - name: Try it out as far as possible
-        run: bash scripts/package/mac/try.sh out/*-mac-apple.pkg
+        run: bash scripts/package/mac/try.sh out
       - uses: actions/upload-artifact@v7
         with:
           name: mac

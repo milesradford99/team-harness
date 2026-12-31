@@ -16,7 +16,7 @@ process.env.TEAM_HARNESS_LANGUAGE = 'en';
 const from = (file: string) => import(pathToFileURL(join(old, 'test/support', file)).href);
 const { BrainProcess, NODE_ARGS }: typeof import('./brain.ts') = await from('brain.ts');
 const { openDemo }: typeof import('./demo-stage.ts') = await from('demo-stage.ts');
-const { rows, TURN_END }: typeof import('./lab.ts') = await from('lab.ts');
+const { rows }: typeof import('./lab.ts') = await from('lab.ts');
 const { Script }: typeof import('./script.ts') = await from('script.ts');
 const lines: typeof import('./script-lines.ts') = await from('script-lines.ts');
 const { GROUPS, PEOPLE }: typeof import('./stage.ts') = await from('stage.ts');
@@ -55,30 +55,36 @@ try {
     [...NODE_ARGS, CLI, 'start', '--data-dir', dataDir, '--as', PEOPLE.pm],
     env,
   );
-  /** Says something in a thread of the orders group and returns everything up to the end of the turn. */
-  const say = async (thread: string, who: string, text: string) => {
+  /**
+   * Says something in a thread of the orders group and checks that the answer comes. It waits for that and not for the
+   * end of a turn: cards of earlier turns are updated at the same time.
+   */
+  const ask = async (what: string, thread: string, who: string, text: string, answer: string) => {
     for (const l of [`/group ${GROUPS.orders}`, `/thread ${thread}`, `/as ${who}`]) now.send(l);
     const at = now.output.length;
     now.send(text);
-    await now.waitFor(TURN_END, 180_000, at);
-    return now.output.slice(at);
+    const got = await now.waitFor(new RegExp(`^\\[${thread}\\] Bot: .*${answer}`), 60_000, at).catch((e: Error) => e);
+    check(what, typeof got === 'string', String(got));
   };
-  const hello = await say('bug-a', PEOPLE.dev, 'Hello again');
+  const known = `(?:${lines.NOTES.known.source})`;
   // The mock model counts the messages it gets, so a new conversation would be round 1.
-  const round = Number(/This is round (\d+) of our conversation/.exec(hello)?.[1]);
-  check('an old thread goes on with its conversation', round > 1, `${hello}\n${now.errors}`);
-  const answer = await say('finance-3', PEOPLE.pm, lines.NOTES.similar);
-  check('a note taught before is used', lines.NOTES.known.test(answer) && answer.includes(PEOPLE.dev), answer);
-  const refused = await say('bug-a', PEOPLE.pm, lines.ASK_PUSH_MORE);
-  check('who had no write access has none', /does not have write access/.test(refused), refused);
-  const fixed = await say('fix-again', PEOPLE.dev, lines.ASK_FIX);
-  check('who had write access still has it', /Opened a PR/.test(fixed), fixed);
+  const round = 'This is round (?:[2-9]|\\d\\d+) of our conversation';
+  await ask('an old thread goes on with its conversation', 'bug-a', PEOPLE.dev, 'Hello again', round);
+  await ask('a note taught before is used', 'finance-3', PEOPLE.pm, lines.NOTES.similar, known);
+  await ask(
+    'who had no write access has none',
+    'bug-a',
+    PEOPLE.pm,
+    lines.ASK_PUSH_MORE,
+    `${PEOPLE.pm} does not have write access`,
+  );
+  await ask('who had write access still has it', 'fix-again', PEOPLE.dev, lines.ASK_FIX, 'Opened a PR');
   now.kill();
   await now.exited;
   for (const [what, sql, was] of had) {
     const has = new Set(kept(sql));
     const lost = was.filter((r) => !has.has(r));
-    check(`all ${what} is still there (${was.length})`, was.length > 0 && !lost.length, lost.join('\n'));
+    check(`all ${what} is kept (${was.length})`, was.length > 0 && !lost.length, lost.join('\n'));
   }
   const usage = await new Promise<{ code: number | null; out: string }>((done) => {
     const p = spawn(process.execPath, [...NODE_ARGS, CLI, 'usage', '--data-dir', dataDir], {

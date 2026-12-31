@@ -1,5 +1,5 @@
-# What we promise to run on but do not test with every change: ARM machines, the newest supported Node.js, and data that
-# the first release has left behind. Every Monday on main, or by hand: Actions > weekly > Run workflow. It blocks nothing;
+# What we promise but do not test with every change: ARM machines, the newest supported Node.js, updating from the first
+# release without losing data, and installing on a Mac until the setup wizard opens. Every Monday on main, or by hand: Actions > weekly > Run workflow. It blocks nothing;
 # GitHub sends an email when it fails.
 name: weekly
 
@@ -38,6 +38,9 @@ jobs:
       - name: Chrome
         if: runner.arch == 'ARM64'
         run: |
+          set -o pipefail
+          sudo apt-get install -y -qq libnss3 libatk-bridge2.0-0t64 libcups2t64 libxkbcommon0 libxcomposite1 libxdamage1 \
+            libxfixes3 libxrandr2 libgbm1 libcairo2 libpango-1.0-0 libasound2t64
           node --disable-warning=ExperimentalWarning --input-type=module -e '
             const { createBrowser } = await import(`${process.cwd()}/src/executor/index.ts`);
             const browser = createBrowser(process.env.RUNNER_TEMP);
@@ -75,3 +78,20 @@ jobs:
       - run: npm ci
         working-directory: /home/runner/released
       - run: npm run test:upgrade -- "$HOME/released"
+
+  mac:
+    name: install on a Mac
+    # Those with an Apple chip cannot run virtual machines there.
+    runs-on: macos-15-intel
+    # Normally 15 minutes, most of it downloads
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node --disable-warning=ExperimentalWarning scripts/package.ts mac out
+      - run: bash scripts/package/mac/try.sh out

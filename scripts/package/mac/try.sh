@@ -1,17 +1,21 @@
 #!/bin/bash
-# Installs the package for Apple chips on a build machine (.github/workflows/package.yml) and looks at what it leaves.
-# Virtual machines cannot run there, so install.sh is expected to stop because of that.
+# Installs the package for this kind of Mac on a machine of GitHub, as a person would, and looks at what it leaves.
+# Those with an Apple chip (package.yml) cannot run virtual machines, so install.sh is expected to stop because of that.
+# Those with an Intel processor (weekly.yml) can, so there it goes on to the setup wizard and restarts the virtual machine.
+#   scripts/package/mac/try.sh <directory with both packages>
 set -euo pipefail
 root="${HOME}/.team-harness-vm"
 source="${root}/package/source"
 daemon=/Library/LaunchDaemons/com.team-harness.vm.plist
 fail() { echo "✗ $1" >&2; exit 1; }
 
-echo "Virtual machines: $(sysctl -n kern.hv_support 2>/dev/null || echo unknown)"
-if sudo installer -pkg "${1/-mac-apple/-mac-intel}" -target / 2>&1; then fail "the package for Intel can be installed here"; fi
-[ ! -e "${root}" ] || fail "the package for Intel has left something"
+virtual="$(sysctl -n kern.hv_support 2>/dev/null || echo unknown)"
+echo "Virtual machines: ${virtual}"
+if [ "$(uname -m)" = arm64 ]; then mine=apple other=intel; else mine=intel other=apple; fi
+if sudo installer -pkg "$1"/*-mac-"${other}.pkg" -target / 2>&1; then fail "the package for ${other} can be installed here"; fi
+[ ! -e "${root}" ] || fail "the package for ${other} has left something"
 
-sudo installer -pkg "$1" -target / -verboseR || { sudo tail -n 60 /var/log/install.log; exit 1; }
+sudo installer -pkg "$1"/*-mac-"${mine}.pkg" -target / -verboseR || { sudo tail -n 60 /var/log/install.log; exit 1; }
 [ ! -e "/Library/Application Support/Team Harness" ] || fail "the files are still in the shared place"
 [ "$(stat -f %Su "${root}/package/from")" = "$(id -un)" ] || fail "the files belong to someone else"
 [ -x "/Applications/Team Harness.app/Contents/MacOS/team-harness" ] || fail "the app is missing"
@@ -25,7 +29,31 @@ const { plist } = await import(process.argv[1]);
 process.stdout.write(plist());' "file://${source}/src/host/system.ts" | diff - "${daemon}" || fail "it starts something else"
 [ "$(stat -f %Su:%Sg:%Lp "${daemon}")" = root:wheel:644 ] || fail "others can change what starts with the computer"
 
-said="$(TERM=dumb "${root}/package/setup.command" 2>&1)" && fail "it should not have been installed"
-echo "${said}"
-grep -qE "cannot run virtual machines|无法运行虚拟机" <<<"${said}" || fail "it stopped for another reason"
-echo "✓ as expected"
+if [ "${virtual}" != 1 ]; then
+  said="$(TERM=dumb "${root}/package/setup.command" 2>&1)" && fail "it should not have been installed"
+  echo "${said}"
+  grep -qE "cannot run virtual machines|无法运行虚拟机" <<<"${said}" || fail "it stopped for another reason"
+  echo "✓ as expected"
+  exit 0
+fi
+
+# It ends with the setup wizard, which goes on until someone closes it.
+log="$(mktemp)"
+TERM=dumb "${root}/package/setup.command" >"${log}" 2>&1 &
+setup=$!
+for _ in {1..180}; do
+  sleep 10
+  if grep -qE "https?://127\.0\.0\.1:[0-9]+" "${log}" || ! kill -0 "${setup}" 2>/dev/null; then break; fi
+done
+# The address holds the password of this console.
+sed -E 's|(https?://127\.0\.0\.1:[0-9]+)[^ ]*|\1/…|' "${log}"
+grep -qE "https?://127\.0\.0\.1:[0-9]+" "${log}" || { tail -n 50 "${root}/host.log"; fail "the setup wizard did not open"; }
+[ ! -e "${root}/package" ] || fail "the files of the package are still there"
+kill "${setup}" 2>/dev/null || true
+command="${HOME}/.local/bin/team-harness"
+answers() { "${command}" vm | tee /dev/stderr | grep -qE "Service: answers|服务：有响应"; }
+answers || fail "the service does not answer"
+"${command}" vm stop
+"${command}" vm start
+answers || fail "the service does not answer after a restart"
+echo "✓ installed, and it came back after a restart"
