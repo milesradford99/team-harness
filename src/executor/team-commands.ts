@@ -28,6 +28,19 @@ import { loginEnv } from './snapshots.ts';
 import { outScript, rootScript, runScript, SYSTEM, sudoScript } from './team-scripts.ts';
 import { onPath } from './toolchains.ts';
 
+/**
+ * Text appended to the system prompt in direct mode. The agent cannot tell from the outside that a command runs in
+ * another system: the same file in /etc reads differently through python3 and through cat. No path of the session in
+ * it (D-121).
+ */
+export const TEAM_GUIDE = [
+  '# This machine',
+  '',
+  "You run directly on this machine. Commands that `which` finds in a directory ending in `team/bin`, usually python3, node and others the team installed, run in the team's shared environment instead, in a copy for this thread alone.",
+  'They see the same working directory, home directory and /tmp as you, but their /usr, /etc, /var and /opt are those of the shared environment. A system file can therefore read differently through python3 than through cat, and what they install there is not installed on this machine.',
+  "To inspect or change this machine's own system, use its own commands: `which -a <command>` lists every version, and the full path, such as /usr/bin/python3, runs the machine's.",
+].join('\n');
+
 /** Passed to the runner with init. */
 export interface TeamCommands {
   /** The stubs are in this directory. */

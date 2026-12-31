@@ -21,6 +21,7 @@ import { OUT_BESIDE, outboxGuide } from '../src/executor/outbox.ts';
 import { repoGuide } from '../src/executor/place-repos.ts';
 import { TALK } from '../src/executor/progress.ts';
 import { SNAPSHOT_GUIDE } from '../src/executor/snapshot-view.ts';
+import { TEAM_GUIDE } from '../src/executor/team-commands.ts';
 import { GUIDE } from '../src/memory/guide.ts';
 import { promptWithContext } from '../src/session/context.ts';
 import { computerGuide as frontComputer, frontGuide } from '../src/session/front-guide.ts';
@@ -195,8 +196,17 @@ const TASK: Piece[] = [
   {
     title: say('This machine', '这台机器'),
     from: 'src/executor/snapshot-view.ts',
-    when: say('If the shared environment is in use.', '用上了共用环境时。'),
+    when: say('In sandbox mode, if the shared environment is in use.', '沙箱模式用上了共用环境时。'),
     text: SNAPSHOT_GUIDE,
+  },
+  {
+    title: say('This machine (direct mode)', '这台机器（直连模式）'),
+    from: 'src/executor/team-commands.ts',
+    when: say(
+      'In direct mode, if the shared environment is in use; replaces the one above.',
+      '直连模式用上了共用环境时，换掉上面那一段。',
+    ),
+    text: TEAM_GUIDE,
   },
   {
     title: say('This computer', '这台电脑'),

@@ -29,6 +29,7 @@ import { readNotes, writeFile } from './safe-fs.ts';
 import { isOurProcess, prepare, type SessionPaths, sessionPaths } from './session-dir.ts';
 import { SNAPSHOT_GUIDE } from './snapshot-view.ts';
 import { pin, pinnedIn, type Snapshots, snapshotProblem } from './snapshots.ts';
+import { TEAM_GUIDE } from './team-commands.ts';
 import { placeCommands } from './th-command.ts';
 import { TOOL_SKILL_FILE, toolSkill } from './tool-skill.ts';
 import { checkTranscript, sealTranscript, transcriptsIn } from './transcript.ts';
@@ -112,7 +113,7 @@ function guideOf(
   req: TurnRequest,
   p: SessionPaths,
   cwd: string,
-  o: { snapshot: boolean; harness: string | undefined },
+  o: { system: string | undefined; harness: string | undefined },
 ): string {
   // Team rules are in the session's own directory. An agent working in another directory would not read them, so tell
   // it directly.
@@ -122,7 +123,7 @@ function guideOf(
   const places = [
     repoGuide(req.repos ?? [], look, cwd === p.ws ? '' : `${p.ws}/`),
     docsGuide(p.ws, cwd, o.harness ?? '', req.repos),
-    !look && o.snapshot && SNAPSHOT_GUIDE,
+    !look && o.system,
   ];
   // How the front talks is in its role description; leave out what it cannot do: sending files, writing memories,
   // changing the environment.
@@ -212,7 +213,9 @@ function onThisMachine(o: ExecutorOptions): Executor {
     const denials: string[] = [];
     const run = runOf(o.run, req);
     const launch = spawnRunner({ ...o, run, req, paths: p, cwd, denials, ...(snapshot ? { snapshot } : {}) });
-    const append = guideOf(req, p, cwd, { snapshot: !!snapshot && 'sandbox' in run, harness: o.harness?.url });
+    // In the sandbox the shared environment is the whole system; in direct mode only some commands run in it.
+    const system = snapshot && ('sandbox' in run ? SNAPSHOT_GUIDE : TEAM_GUIDE);
+    const append = guideOf(req, p, cwd, { system, harness: o.harness?.url });
     return agent.run({ run, req, paths: p, cwd, resume, launch, append, denials, additions });
   }
 
