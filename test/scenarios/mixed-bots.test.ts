@@ -142,7 +142,11 @@ describe('sandboxed and direct bots in use together', { timeout: 600_000 }, () =
     assert.match(card, /任务：推上去 SCRIPT:push box/);
     assert.equal(forge.ref('acme/order-service', 'refs/heads/fix-box'), '', 'nothing was pushed before the approval');
     await feishu.clickButton('ou_ops', adminCard()?.message_id as string, 'once');
-    await until(() => rows(dataDir, "SELECT 1 FROM tickets WHERE status = 'approved'").length > 0, 30_000, 'approval');
+    await until(
+      () => rows(dataDir, "SELECT 1 FROM tickets WHERE status IN ('approved', 'used')").length > 0,
+      30_000,
+      'approval',
+    );
     await until(() => cardsOf(asked, APP_ID).some((c) => c.startsWith('【green】')), 90_000, 'carried on to the end');
     assert.equal(cardsOf(asked, LOCAL.id).length, 0);
   });
