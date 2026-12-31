@@ -142,6 +142,13 @@ One person, or a small team with full trust, can choose [direct mode](docs/guide
 
 In sandbox mode, Team Harness guarantees two things: **credentials do not enter the sandbox, and nothing can be written without access.** The [rules behind this](docs/architecture/invariants.en.md) are each covered by tests.
 
+- **The whole agent process is in the sandbox**, without a network of its own, so it does not need to ask about each command.
+- **Every turn has its own proxy.** A channel between processes decides who a request belongs to, and nothing in the request can claim otherwise.
+- **Credentials are only added to the headers, outside the sandbox.** With a GitHub App, they are issued as needed and never cover more than the access of that turn.
+- **Requests with a credential only go to listed addresses.** Connecting a system automatically attacks its configuration with altered addresses to look for gaps.
+
+The threats, the path of a request, the main trade-offs and how it is tested are in [Sandbox and gateway: the security design](docs/architecture/security.en.md).
+
 It does not promise more than that. For example, a prompt injection could send out what the agent has read through a request that is allowed, and direct mode protects neither credentials nor access. The accepted risks are listed with the reasons in [security goals](docs/decisions/security.md) (in Chinese).
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md). Please do not open a public issue.
@@ -190,7 +197,7 @@ Yes. The [installation](docs/guides/install.en.md) sets up a Linux virtual machi
 | **Set up** | [Installation](docs/guides/install.en.md) · [Connect Feishu](docs/guides/feishu.en.md) · [Model accounts](docs/guides/accounts.en.md) · [Environments](docs/guides/platforms.en.md) · [Direct mode](docs/guides/direct.en.md) |
 | **Use** | [Task page](docs/guides/tasks.en.md) · [Scheduled tasks](docs/guides/schedules.en.md) · [Members' computers](docs/guides/computers.en.md) |
 | **Manage** | [Access](docs/guides/access.en.md) · [Tools and systems](docs/guides/tools.en.md) · [Shared environment](docs/guides/environment.en.md) · [Network line](docs/guides/line.en.md) |
-| **Understand** | [Architecture](docs/architecture/README.en.md) · [Invariants](docs/architecture/invariants.en.md) · [Design principles](docs/design.en.md) · [Verified findings](docs/evidence.en.md) · in Chinese: [modules](docs/modules/), [decisions](docs/decisions/README.md) |
+| **Understand** | [Architecture](docs/architecture/README.en.md) · [Security design](docs/architecture/security.en.md) · [Invariants](docs/architecture/invariants.en.md) · [Design principles](docs/design.en.md) · [Verified findings](docs/evidence.en.md) · in Chinese: [modules](docs/modules/), [decisions](docs/decisions/README.md) |
 
 ## Development
 
@@ -222,4 +229,4 @@ npm run th -- <command>     # run a team-harness command from source
 
 [MIT](LICENSE). The icons and dependencies keep their own licenses; the Claude Agent SDK is covered by [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance). See also [third-party licenses](THIRD_PARTY_LICENSES.md).
 
-<!-- English version of README.zh-CN.md at 2888f889cd46 -->
+<!-- English version of README.zh-CN.md at c5ec6e1b3c6e -->

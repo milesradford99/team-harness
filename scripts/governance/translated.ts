@@ -12,7 +12,9 @@ const STAMP = /\n<!-- English version of (\S+) at (\w+) -->\n$/;
 /** Chinese file → its English version. */
 export function versions(files: string[]): [zh: string, en: string][] {
   const guides = files.filter((f) => /^docs\/guides\/[^/]+\.md$/.test(f) && !f.endsWith('.en.md'));
-  const about = ['architecture/README', 'architecture/invariants', 'design', 'evidence'].map((f) => `docs/${f}.md`);
+  const about = ['architecture/README', 'architecture/invariants', 'architecture/security', 'design', 'evidence'].map(
+    (f) => `docs/${f}.md`,
+  );
   const zh = [...guides, ...about];
   return [['README.zh-CN.md', 'README.md'], ...zh.map((f): [string, string] => [f, f.replace(/\.md$/, '.en.md')])];
 }

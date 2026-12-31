@@ -1,9 +1,9 @@
 <!doctype html>
 <!--
-  Source of the diagrams in the README and docs/architecture/README.md, in both languages, light and dark.
+  Source of the diagrams in the README and docs/architecture/, in both languages, light and dark.
   Render them again with render.sh in this directory after changing this file, and check that the alt texts still match.
 
-  Open with #diagram,language,theme: how, architecture or modules; en or zh; light or dark.
+  Open with #diagram,language,theme: how, architecture, modules or security; en or zh; light or dark.
   Boxes are placed by hand: x, y, width, height. Icons: Lucide (ISC), see THIRD_PARTY_LICENSES.md.
 -->
 <meta charset="utf-8">
@@ -207,7 +207,46 @@
     return 676;
   };
 
-  const height = { how, architecture, modules }[name]();
+  const security = () => {
+    const L = 24, M = 349, R = 674, W = 262;
+    frame(L, 24, W, 262, t('Sandbox', '沙箱'), t('new for every turn', '每一轮新建'));
+    box(L + 14, 60, W - 28, 92, head('bot', 'teal', t('Agent', '智能体')) + text(t('The whole process runs in here, with no prompt per command', '整个进程都在里面，不逐条询问')));
+    html += `<div style="${place(L + 14, 158, W - 28, 120)}; position:absolute">${chip('key', 'green', t('Placeholders, no credentials', '只有占位符，没有凭据'))}${chip('plug', 'gray', t('No network of its own', '没有自己的网络出口'))}${chip('shield', 'gray', t('Other sessions are invisible', '看不到别的会话'))}</div>`;
+    frame(M, 24, W, 262, 'Runner', t('one per turn, outside', '每轮一个，在沙箱外'));
+    box(M + 14, 60, W - 28, 212, head('cpu', 'gray', t('Proxy of this turn', '这一轮自己的代理')) + text(
+      t('Opens HTTPS, so every request can be judged', '解开 HTTPS，逐个请求送去裁决'),
+      t('Refuses tunnels it cannot look into', '拒绝看不见内容的隧道'),
+      t('Refuses names that lead to internal addresses', '域名解析到内网地址的不连'),
+      t('Adds and removes headers as decided', '按裁决增删请求头')));
+    frame(R, 24, W, 132, t('Outside', '外部'));
+    row(R + 14, 56, W - 28, 'branch', t('Connected systems', '接入过的系统'), t('Only registered resources', '只限登记过的资源'));
+    row(R + 14, 104, W - 28, 'external', t('Public websites', '公开网站'), t('Read-only, no credential', '只读，不带凭据'));
+    frame(R, 172, W, 114, t('Services on this machine', '本机的内部服务'));
+    html += `<div class="text" style="${place(R + 14, 200, W - 28, 80)}; position:absolute; margin:0"><p>${t('Model relay, server-side tools, local projects', '模型中继、服务端工具、本机项目')}</p><p><b>${t('Accept only a one-time tag from the gateway', '只认网关附加的一次性标记')}</b></p></div>`;
+    box(L, 372, M + W - L, 138, `${head('key', 'blue', t('Gateway', '网关'), t('in the service', '在服务进程里'))}
+      ${text(t('Is the address well-formed? Which resource, read or write? Is it allowed in this turn?', '地址写法规整吗？哪个资源，读还是写？这一轮有权限吗？'))}
+      <div class="pair">${chip('ok', 'green', t('Allowed: adds the credential to the headers', '放行：只在请求头里附加凭据'))}${chip('warn', 'amber', t('Refused: gives the reason', '拒绝：说明原因'))}</div>`, 'key');
+    box(R, 372, W, 138, head('key', 'gray', t('Credentials', '凭据')) + text(
+      t('Only the service can read them', '只有服务能读取'),
+      t('GitHub App: issued for one repository, read or write', 'GitHub App：现签，只管一个仓库的读或写')));
+    box(L, 576, 285, 98, head('people', 'amber', t('Policy and approvals', '权限与审批')) + text(
+      t('<b>Read</b>: by group. <b>Write</b>: by requester. Asks for approval if write access is missing', '<b>读</b>看群组，<b>写</b>看发起人；缺写权限时申请审批')));
+    box(326, 576, 285, 98, head('book', 'gray', t('Audit', '审计')) + text(
+      t('Session, requester, resource, result, reason, name of the credential, approval', '会话、发起人、资源、结果、原因、凭据名称、审批单')));
+    box(R, 576, W, 98, head('clock', 'gray', t('End of the turn', '一轮结束')) + text(
+      t('One-time approvals are withdrawn and all processes are stopped', '收回“批准本次”，结束全部进程')));
+    wire([[L + W, 166], [M, 166]], { color: 'blue' });
+    label(L + W + 32, 142, t('every<br>request', '所有<br>请求'), 'bare');
+    wire([[M + W, 90], [R, 90]], { color: 'green' }); wire([[M + W, 229], [R, 229]], { color: 'green' });
+    wire([[M + 62, 286], [M + 62, 372]], { color: 'blue' }); label(M + 62, 326, t('request, with session<br>and requester', '请求，以及<br>会话和发起人'));
+    wire([[M + 202, 372], [M + 202, 286]], { color: 'green' }); label(M + 202, 326, t('decision<br>and headers', '裁决和<br>请求头'));
+    wire([[R, 441], [M + W, 441]]);
+    wire([[166, 510], [166, 576]], { color: 'blue' }); label(166, 542, t('allowed?', '有权限吗'));
+    wire([[468, 510], [468, 576]]); label(468, 542, t('every decision', '每次裁决'));
+    return 698;
+  };
+
+  const height = { how, architecture, modules, security }[name]();
   const markers = ['wire', 'blue', 'amber', 'green'].map((c) => `<marker id="${c}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--${c})"/></marker>`).join('');
   document.body.innerHTML = `<div id="stage" style="height:${height}px">${html}<svg id="wires" width="960" height="${height}"><defs>${markers}</defs>${wires}</svg></div>`;
   // Labels go above the lines.
