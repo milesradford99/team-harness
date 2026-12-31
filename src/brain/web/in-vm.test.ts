@@ -108,10 +108,13 @@ test('INV-20: the task page listens on 127.0.0.1 only', async () => {
       (r) => r.ok,
       () => false,
     );
-  for (let n = 0; n < 100 && !(await answers('127.0.0.1')); n++) await delay(100);
-  assert.ok(await answers('127.0.0.1'));
-  for (const a of ownAddresses()) assert.equal(await answers(a), false, a);
-  page.close();
+  try {
+    for (let n = 0; n < 100 && !(await answers('127.0.0.1')); n++) await delay(100);
+    assert.ok(await answers('127.0.0.1'));
+    for (const a of ownAddresses()) assert.equal(await answers(a), false, a);
+  } finally {
+    page.close();
+  }
 });
 
 test('a second admin console says that one is already open', async () => {

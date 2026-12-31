@@ -22,6 +22,7 @@ export function testPort(): number {
   const taken = busy();
   for (;;) {
     const port = FROM + (((process.pid % BLOCKS) * SIZE + used++ * 2) % (BLOCKS * SIZE));
-    if (!taken.has(port) && !taken.has(port + 1)) return port;
+    // fetch and browsers refuse to connect to 10080 (https://fetch.spec.whatwg.org/#port-blocking).
+    if (port !== 10080 && !taken.has(port) && !taken.has(port + 1)) return port;
   }
 }

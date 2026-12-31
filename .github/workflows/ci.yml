@@ -48,6 +48,10 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           # The scenario for starting at boot needs a systemd user instance
           sudo loginctl enable-linger "$USER"
+          # The tests keep their directories in memory when there is room (test/support/lab.ts); the default is 1.6 GB
+          sudo mount -o remount,size=8G "/run/user/$(id -u)"
+          # Its AppArmor profile keeps the MySQL of this machine from using the directories of the tests
+          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mysqld
       - run: npm ci
       # The tests run without internet access and need an agy that is already there (test/CLAUDE.md). The version and
       # checksum are in test/support/agents.ts, so a new one gets a new cache.
