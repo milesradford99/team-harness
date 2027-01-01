@@ -177,6 +177,7 @@ export interface LastContext {
 
 /** An entry in the record of an earlier conversation, for the agent to look things up (D-130). */
 export interface PastEntry {
+  /** NaN if the record does not say. */
   at: number;
   /** received: what it was sent; said: what it answered; tool: a call with its result; summary: of a long conversation. */
   kind: 'received' | 'said' | 'tool' | 'summary';

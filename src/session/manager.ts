@@ -139,7 +139,7 @@ export class SessionManager {
       ...{ stop: (id, by) => this.#buttons.stop(id, by).ok, followed: waits.followed },
       arrived: (key, id) => running.arrived(key, id),
     });
-    const lookup = new FrontLookup({ tasks, channel, replies, ...does });
+    const lookup = new FrontLookup({ tasks, channel, replies, attachments, sensitive: does.sensitive });
     const front = this.#openFront({ store, channel, replies, tasks, runner, computers, lookup, log }, scope);
     const retries = new Retries({
       ...{ store, replies, bots, busy, kick, follow, remind, afterMs: o.retryAfterMs, everyMs: o.lookEveryMs },
