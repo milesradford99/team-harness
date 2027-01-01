@@ -193,7 +193,7 @@ class FeishuChannel implements ChannelAdapter {
     }
   }
 
-  announcement = (space: string) => this.#announcements.read(space);
+  supplement = (space: string) => this.#announcements.read(space);
 
   async invite(space: string, { people, bots }: { people: string[]; bots: (string | undefined)[] }) {
     try {

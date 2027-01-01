@@ -23,7 +23,6 @@ import { TALK } from '../src/executor/progress.ts';
 import { SNAPSHOT_GUIDE } from '../src/executor/snapshot-view.ts';
 import { TEAM_GUIDE } from '../src/executor/team-commands.ts';
 import { GUIDE } from '../src/memory/guide.ts';
-import { announce } from '../src/session/announcement.ts';
 import { promptWithContext } from '../src/session/context.ts';
 import { computerGuide as frontComputer, frontGuide } from '../src/session/front-guide.ts';
 import { messagePrompt, noticePrompt, withBrief } from '../src/session/front-prompt.ts';
@@ -31,6 +30,7 @@ import { PRIVATE_NOTES } from '../src/session/notes.ts';
 import { PROJECTS_GUIDE } from '../src/session/projects.ts';
 import { answerPrompt } from '../src/session/questions.ts';
 import { runBrief } from '../src/session/schedule-guide.ts';
+import { supplement } from '../src/session/supplement.ts';
 import { taskGuide } from '../src/session/task-guide.ts';
 import { guideText } from '../src/tools/catalog.ts';
 import { systemText } from '../src/tools/index.ts';
@@ -261,7 +261,21 @@ const MISSING: Piece[] = [
   },
 ];
 
+const LAST: Piece[] = [
+  {
+    title: say("The group's instructions", '群的补充说明'),
+    from: 'src/session/supplement.ts',
+    when: say(
+      'Groups that have them, in the main chat, threads and tasks. In Feishu they are the group announcement.',
+      '有补充说明的群，主聊天、话题和任务都有。飞书群组的补充说明就是群公告。',
+    ),
+    text: supplement('‹instructions›', undefined).system,
+  },
+];
+
 // ---- What goes with each turn ----
+
+const HAD = { prompt: '', known: 'earlier' };
 
 const who = { channel: 'x', id: 'x', name: '‹requester›' };
 const said = (text: string, id = '1'): HistoryMessage => ({
@@ -368,15 +382,13 @@ const TURNS: Piece[] = [
     ),
   },
   {
-    title: say('The group announcement', '群公告'),
-    from: 'src/session/announcement.ts',
+    title: say("The group's instructions changed", '群的补充说明有变化'),
+    from: 'src/session/supplement.ts',
     when: say(
-      'Groups with an announcement, in the main chat, threads and tasks; placed before everything else in the first round of a session. Later only when it changes, with the second opening, or is removed, with the third.',
-      '有群公告的群，主聊天、话题和任务都有，放在会话第一轮的最前面。之后只在公告修改时（第二种开头）或清空时（第三种）再出现。',
+      'Once before the next message of a session that has an earlier version: when they change, and when they are removed.',
+      '会话里是旧内容时，放在下一条消息前面，只说一次：修改时，以及清空时。',
     ),
-    text: [announce('‹announcement›', undefined), announce('‹announcement›', 'earlier'), announce('', 'earlier')]
-      .map((a) => a.text.trim())
-      .join('\n\n'),
+    text: [supplement('‹instructions›', HAD), supplement('', HAD)].map((s) => s.news.trim()).join('\n\n'),
   },
   {
     title: say('A question was answered', '回答了提问'),
@@ -471,6 +483,13 @@ export const catalog = (): Section[] => [
     note: say(
       'Claude Code has both of these built in, and they do not. Follows the parts above; the main chat has it too.',
       'Claude Code 自带这两样，它们没有。接在上面的内容后面，主聊天也有。',
+    ),
+  },
+  {
+    ...{ name: say('At the very end', '最后面'), kind: 'system', list: LAST },
+    note: say(
+      'Every agent has it after everything above. It stays the same while the prompt cache lasts.',
+      '所有智能体都放在以上内容之后，提示词缓存有效期间保持不变。',
     ),
   },
   {

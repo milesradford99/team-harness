@@ -110,7 +110,7 @@ export class RunThreads implements ChannelAdapter {
   start: ChannelAdapter['start'] = (h) => this.#o.channel.start(h);
   stop = () => this.#o.channel.stop();
   space: ChannelAdapter['space'] = (space, bot) => this.#o.channel.space(space, bot);
-  announcement: ChannelAdapter['announcement'] = (space, bot) => this.#o.channel.announcement(space, bot);
+  supplement: ChannelAdapter['supplement'] = (space, bot) => this.#o.channel.supplement(space, bot);
   earlier: ChannelAdapter['earlier'] = (main, before) => this.#o.channel.earlier(main, before);
   download: ChannelAdapter['download'] = (a, to, o) => this.#o.channel.download(a, to, o);
 

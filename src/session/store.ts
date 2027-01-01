@@ -67,9 +67,9 @@ export class SessionStore {
           sessionKey: String(r.session_key),
           agentSessionId: r.claude_session_id ?? undefined,
           agent: r.agent ?? 'claude-code',
-          ...{ historyCursor: r.history_cursor ?? undefined, announcement: r.announcement ?? undefined },
+          supplement: r.supplement_json ? (JSON.parse(r.supplement_json) as Topic['supplement']) : undefined,
           repos: r.repos_json ? (JSON.parse(r.repos_json) as SessionRepo[]) : undefined,
-          ...{ recycled: !!r.recycled_at, basis: r.basis ?? undefined },
+          ...{ recycled: !!r.recycled_at, basis: r.basis ?? undefined, historyCursor: r.history_cursor ?? undefined },
           since: Date.parse(String(r.renewed_at ?? r.created_at)),
         }
       : undefined;
@@ -91,16 +91,16 @@ export class SessionStore {
     this.#db
       .prepare(
         `UPDATE topics SET session_key = ?, claude_session_id = NULL, agent = NULL, history_cursor = NULL, repos_json = NULL,
-           recycled_at = NULL, files = NULL, announcement = NULL, basis = ?, renewed_at = ? WHERE thread_key = ?`,
+           recycled_at = NULL, files = NULL, supplement_json = NULL, basis = ?, renewed_at = ? WHERE thread_key = ?`,
       )
       .run(sessionKeyOf(`${threadKey}${at}`), basis, at, threadKey);
     return old?.sessionKey;
   }
 
-  /** What the agent was given: how far the history was read (undefined leaves it), and which announcement it has. */
-  setGiven(threadKey: string, cursor: string | undefined, announcement: string | undefined) {
-    const sql = `UPDATE topics SET history_cursor = COALESCE(?, history_cursor), announcement = ? WHERE thread_key = ?`;
-    this.#db.prepare(sql).run(cursor ?? null, announcement ?? null, threadKey);
+  /** What the agent was given: how far the history was read (undefined leaves it), and the group's instructions. */
+  setGiven(threadKey: string, cursor: string | undefined, supplement: Topic['supplement']) {
+    const sql = `UPDATE topics SET history_cursor = COALESCE(?, history_cursor), supplement_json = ? WHERE thread_key = ?`;
+    this.#db.prepare(sql).run(cursor ?? null, JSON.stringify({ ...supplement, at: Date.now() }), threadKey);
   }
 
   setRepos(threadKey: string, repos: SessionRepo[]) {

@@ -27,10 +27,12 @@ interface Sent {
   }[];
 }
 
-/** The part we write; the content of the notes index is not ours. */
+/** The part we write; the content of the notes index and the instructions of a group are not ours. */
 function ours(system: Sent['system'] = ''): string {
   const all = typeof system === 'string' ? system : system.map((b) => b.text ?? '').join('\n');
-  return all.slice(...oursIn(all)).split('\n## Current index\n')[0] as string;
+  const [most = '', last = ''] = all.slice(...oursIn(all)).split(/(?=^# Instructions of this group$)/m);
+  const [before] = most.split('\n## Current index\n');
+  return `${before}\n${last.replace(/(?<=^<group_instructions>\n)[\s\S]*(?=\n<\/group_instructions>)/m, '')}`;
 }
 
 /**

@@ -15,8 +15,8 @@ after(removeDirs);
 describe('both channels at once', { concurrency: true }, () => {
   for (const [name, make] of drivers) {
     describe(`INV-10, channel contract: the ${name} adapter`, { timeout: 60_000, concurrency: true }, () => {
-      it('an ordinary message starts no turn; an @ brings the ordinary messages since the last turn with their authors; the reply goes to the same thread; a group announcement comes along once and again when it changes (D-128)', async () => {
-        const { d, executor, sessions } = await setup(make);
+      it('an ordinary message starts no turn; an @ brings the ordinary messages since the last turn with their authors; the reply goes to the same thread; the instructions of the group end the system prompt, and a change is told once (D-128)', async () => {
+        const { d, db, executor, sessions } = await setup(make);
         try {
           await d.say('bug-a', 'qa-amy', '订单列表翻到第二页少了一条', false);
           await d.say('bug-a', 'pm-bob', '这是什么原因？', true);
@@ -43,19 +43,34 @@ describe('both channels at once', { concurrency: true }, () => {
             await d.say(place, 'pm-bob', '在吗', true);
             await until('the turn ends', () => !!executor.turns[n]?.end);
             await sessions.idle();
-            return executor.turns[n]?.prompt ?? '';
+            const { prompt = '', supplement = '' } = executor.turns[n] ?? {};
+            return { prompt, supplement };
           };
-          d.announce('周五不发版');
-          assert.match(await ask('bug-a'), /<announcement>\n周五不发版\n<\/announcement>\n\n在吗$/);
-          assert.equal(await ask('bug-a'), '在吗', 'unchanged: nothing is added');
-          assert.match(await ask('chat'), /<announcement>\n周五不发版/, 'the front has its own session');
-          assert.doesNotMatch(await ask('chat'), /<announcement>/);
-          d.announce('周四也不发版');
-          assert.match(await ask('bug-a'), /has changed[\s\S]*周四也不发版/);
-          assert.doesNotMatch(await ask('dm:pm-bob'), /周四也不发版/, 'private chats have none');
-          d.announce('');
-          assert.match(await ask('bug-a'), /was removed/);
-          assert.equal(await ask('bug-a'), '在吗');
+          const has = /<group_instructions>\n周五不发版\n<\/group_instructions>$/;
+          d.supplement('周五不发版');
+          const late = await ask('bug-a');
+          assert.match(late.prompt, /have changed[\s\S]*周五不发版[\s\S]*在吗$/);
+          assert.equal(late.supplement, '', 'the system prompt of a session stays as it was');
+          for (const place of ['bug-b', 'chat']) {
+            const fresh = await ask(place);
+            assert.match(fresh.supplement, has, `a new session has it in the system prompt (${place})`);
+            assert.doesNotMatch(fresh.prompt, /周五不发版/);
+          }
+          assert.equal((await ask('bug-a')).prompt, '在吗', 'unchanged: nothing is added');
+          d.supplement('周四也不发版');
+          const edited = await ask('bug-b');
+          assert.match(edited.prompt, /have changed[\s\S]*周四也不发版/);
+          assert.match(edited.supplement, has, 'the cache stays valid');
+          const again = await ask('bug-b');
+          assert.deepEqual([again.prompt, again.supplement], ['在吗', edited.supplement]);
+          assert.equal((await ask('dm:pm-bob')).supplement, '', 'private chats have none');
+          db.exec("UPDATE topics SET supplement_json = json_set(supplement_json, '$.at', 0)");
+          const cold = await ask('bug-b');
+          assert.match(cold.supplement, /周四也不发版/, 'the cache is gone, so the prompt is renewed');
+          assert.equal(cold.prompt, '在吗');
+          d.supplement('');
+          assert.match((await ask('bug-b')).prompt, /were removed/);
+          assert.equal((await ask('bug-b')).prompt, '在吗');
         } finally {
           d.close();
         }

@@ -235,8 +235,8 @@ export interface Driver {
   say(thread: string, user: string, text: string, mention: boolean): Promise<void>;
   /** Speaks in the main chat place while quoting a card: the latest one containing card. */
   quote(place: string, user: string, card: string, text: string): Promise<void>;
-  /** Sets the announcement of the group; empty removes it. One line, since the terminal reads line by line. */
-  announce(text: string): void;
+  /** Sets the instructions of the group, in Feishu its announcement; empty removes them. One line, since the terminal reads line by line. */
+  supplement(text: string): void;
   /** The platform delivers the last message again (only for channels that do so). */
   redeliverLast?(): void;
   /**
@@ -279,9 +279,9 @@ function terminalDriver(): Driver {
       go(thread, user);
       line(mention ? text : `/say ${text}`);
     },
-    announce(text) {
+    supplement(text) {
       line('/chat');
-      line(`/announce ${text}`);
+      line(`/supplement ${text}`);
     },
     async quote(place, user, card, text) {
       const lines = out.split('\n');
@@ -379,7 +379,7 @@ export async function feishuDriver(
       if (!threadId && !main) threads.set(thread, message.thread_id as string);
       last = message;
     },
-    announce: (text) => mock.announcements.set(chat, text ? [{ text: run(text) }] : []),
+    supplement: (text) => mock.announcements.set(chat, text ? [{ text: run(text) }] : []),
     async quote(place, user, card, text) {
       const shown = placeOf(place).findLast((m) => m.msg_type === 'interactive' && mock.cardOf(m).includes(card));
       assert.ok(shown, `a card containing "${card}" in ${place}`);
@@ -503,7 +503,7 @@ export async function setup(
       toolIndex: { guide: () => undefined, commands: () => ({}) },
       version,
       taskPage: o.taskPage,
-      lookEveryMs: 50,
+      ...{ lookEveryMs: 50, supplementMs: 0 },
       frontLimitMs: o.frontLimitMs,
       ...{ retryAfterMs: o.retryAfterMs, runNoticeMs: o.runNoticeMs },
       ...(o.remindAfterMs === undefined ? {} : { remindAfterMs: o.remindAfterMs }),

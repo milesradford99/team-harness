@@ -1,5 +1,5 @@
-// The announcement of a group (D-128). Every turn asks for its version; the content is only fetched again when the
-// version has changed, so an edit counts from the next turn on and an unchanged one costs a single request.
+// The announcement of a group, which Feishu groups use for their instructions (D-128). Only its version is asked for;
+// the content is fetched again when that has changed. How often to ask is up to the session layer.
 import { setTimeout as delay } from 'node:timers/promises';
 import { tr } from '../lang/index.ts';
 import { type DocxBlock, docText, docxText, peopleIn } from './feishu-announcement-text.ts';
@@ -7,7 +7,7 @@ import { FeishuApiError, type FeishuHttp, NO_PERMISSION } from './feishu-http.ts
 
 /**
  * How long a turn waits for it at most, usually alongside the message history. Fetching goes on after that, for the
- * next turn.
+ * next time.
  */
 const WAIT_MS = 5000;
 
@@ -21,7 +21,7 @@ export interface AnnouncementDeps {
 export class FeishuAnnouncements {
   readonly #d: AnnouncementDeps;
   readonly #kept = new Map<string, { version: string; text: string }>();
-  /** What was already logged for each group: a missing permission would otherwise be logged every turn. */
+  /** What was already logged for each group: a missing permission would otherwise be logged every time. */
   readonly #warned = new Map<string, string>();
 
   constructor(d: AnnouncementDeps) {

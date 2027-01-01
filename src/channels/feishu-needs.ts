@@ -49,7 +49,8 @@ export const FEISHU_NEEDS: FeishuNeed[] = [
   {
     scope: 'im:chat.announcement:read',
     what: tr`Read the group announcement`,
-    without: tr`The agent does not know what is in the group announcement`,
+    without: tr`The agent does not follow what is in the group announcement`,
+    must: true,
   },
   {
     scope: 'im:message.group_msg',

@@ -58,7 +58,7 @@
 | `im:message:send_as_bot`（必需） | 回复话题、私聊发送审批 | 机器人无法发送消息 |
 | `im:chat:readonly`（必需） | 读取群组名称，识别外部群组 | 机器人不会在任何群组中响应 |
 | `im:chat.members:read` | 读取群组成员姓名 | 部分成员只显示为“用户” |
-| `im:chat.announcement:read` | 读取群公告 | 智能体不了解群公告中的约定 |
+| `im:chat.announcement:read`（必需） | 读取群公告，作为本群的补充提示词 | 智能体不会按群公告中的约定工作 |
 | `im:message.group_msg` | 读取 @ 机器人之前的讨论 | 智能体缺少上下文 |
 | `im:message:readonly` | 读取话题的历史消息 | 同上 |
 | `im:message:update` | 更新已发送的卡片 | 结果以新卡片发送 |

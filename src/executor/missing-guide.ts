@@ -34,8 +34,19 @@ type is user, feedback, project or reference. The index MEMORY.md is updated aut
 export const REPO_RULES =
   'Before working in any repository on the list, read the AGENTS.md in its root, or CLAUDE.md if there is none. It has the rules of that repository.';
 
+/** All of our part of the system prompt; the group's own instructions always come last (D-128). */
+export const withSupplement = (text: string, { supplement }: TurnJob['req']) =>
+  [text, supplement].filter(Boolean).join('\n\n');
+
 /** The text for them: the common instructions followed by what is missing. */
 export const missingGuide = ({ req, paths: p, append }: TurnJob) =>
-  [append, req.repos?.length ? REPO_RULES : '', req.memory ? memoryGuide(p.notes, req.memory.index, req.readTools) : '']
-    .filter(Boolean)
-    .join('\n\n');
+  withSupplement(
+    [
+      append,
+      req.repos?.length ? REPO_RULES : '',
+      req.memory ? memoryGuide(p.notes, req.memory.index, req.readTools) : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
+    req,
+  );

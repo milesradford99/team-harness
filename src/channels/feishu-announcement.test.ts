@@ -33,22 +33,22 @@ it('reads both formats, all pages and the names in them; each group has its own;
   const { mock, adapter, fetched, close } = await office();
   const { announcements } = mock;
   try {
-    assert.equal(await adapter.announcement('oc_one'), '', 'nothing was ever written');
+    assert.equal(await adapter.supplement('oc_one'), '', 'nothing was ever written');
     announcements.pageSize = 2;
     const person = { mention_user: { user_id: 'ou_qa' } };
     announcements.set('oc_one', [{ heading2: run('发布') }, { bullet: run('找 ', person) }, { bullet: run('再发版') }]);
     const paragraph = { elements: [{ type: 'textRun', textRun: { text: '二组的约定' } }] };
     announcements.set('oc_two', JSON.stringify({ body: { blocks: [{ type: 'paragraph', paragraph }] } }));
     const before = fetched();
-    assert.equal(await adapter.announcement('oc_one'), '## 发布\n\n- 找 @qa-amy\n- 再发版');
+    assert.equal(await adapter.supplement('oc_one'), '## 发布\n\n- 找 @qa-amy\n- 再发版');
     assert.equal(fetched() - before, 2);
-    assert.equal(await adapter.announcement('oc_two'), '二组的约定');
-    assert.equal(await adapter.announcement('oc_one'), '## 发布\n\n- 找 @qa-amy\n- 再发版');
+    assert.equal(await adapter.supplement('oc_two'), '二组的约定');
+    assert.equal(await adapter.supplement('oc_one'), '## 发布\n\n- 找 @qa-amy\n- 再发版');
     assert.equal(fetched() - before, 2, 'unchanged, so the content is not fetched again');
     announcements.set('oc_one', [{ text: run('改了') }]);
-    assert.equal(await adapter.announcement('oc_one'), '改了');
+    assert.equal(await adapter.supplement('oc_one'), '改了');
     announcements.set('oc_one', []);
-    assert.equal(await adapter.announcement('oc_one'), '', 'cleared');
+    assert.equal(await adapter.supplement('oc_one'), '', 'cleared');
   } finally {
     await close();
   }
@@ -60,17 +60,17 @@ it('the bot that answers reads; without the permission or on an error it is unkn
   try {
     mock.announcements.set('oc_one', [{ text: run('周五不发版') }]);
     mock.announcements.denied.add(HELPER.id);
-    assert.equal(await adapter.announcement('oc_one'), '周五不发版');
-    assert.equal(await adapter.announcement('oc_one', HELPER.id), undefined);
-    assert.equal(await adapter.announcement('oc_one', HELPER.id), undefined);
+    assert.equal(await adapter.supplement('oc_one'), '周五不发版');
+    assert.equal(await adapter.supplement('oc_one', HELPER.id), undefined);
+    assert.equal(await adapter.supplement('oc_one', HELPER.id), undefined);
     assert.equal(said().length, 1);
     assert.match(said()[0] ?? '', /缺少权限 im:chat\.announcement:read/);
     mock.announcements.denied.clear();
-    assert.equal(await adapter.announcement('oc_one', HELPER.id), '周五不发版');
+    assert.equal(await adapter.supplement('oc_one', HELPER.id), '周五不发版');
     mock.fail('GET /announcement', 'status500', 'status500');
-    assert.equal(await adapter.announcement('oc_one'), undefined);
+    assert.equal(await adapter.supplement('oc_one'), undefined);
     assert.doesNotMatch(said()[1] ?? '缺少权限', /缺少权限/, 'another error is logged as what it is');
-    assert.equal(await adapter.announcement('oc_one'), '周五不发版');
+    assert.equal(await adapter.supplement('oc_one'), '周五不发版');
   } finally {
     await close();
   }

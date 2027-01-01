@@ -2,7 +2,6 @@
 // along; the front and tasks each put it together differently.
 import type { ChannelAdapter, HistoryMessage } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
-import { announce, readAnnouncement } from './announcement.ts';
 import type { Attachments } from './attachments.ts';
 import { briefFor, inOrder, promptWithContext, type Shown, shownMessages } from './context.ts';
 import { filesIn, withBrief } from './front-prompt.ts';
@@ -13,6 +12,7 @@ import { RECYCLED, restartNote } from './restart.ts';
 import { againNote } from './retries.ts';
 import type { ScheduleRuns } from './schedule-runs.ts';
 import type { SessionStore, Topic, Turn } from './store.ts';
+import { type Given, Supplements, supplement } from './supplement.ts';
 import type { Extra } from './task-side.ts';
 import { unattended } from './turn-kinds.ts';
 import type { Role } from './turn-setup.ts';
@@ -23,7 +23,11 @@ export interface TurnInputOptions {
   attachments: Attachments;
   replies: Replies;
   schedules: ScheduleRuns;
+  /** How long the instructions of a group count before they are read again. */
+  supplementMs?: number | undefined;
 }
+
+const NOTHING: Given = { prompt: '', known: '' };
 
 /** The situation of this turn, needed for all of them. */
 export interface Start {
@@ -39,25 +43,29 @@ export interface Start {
 export interface Input {
   text: string;
   cursor: string | undefined;
+  /** The end of the system prompt: the group's instructions (D-128). */
+  system: string;
   /**
-   * The group announcement if the session does not have it yet, placed before text. Kept apart because text is stored
-   * as the question of notes, which may be compared in other groups (D-128).
+   * That they changed, placed before text. Kept apart because text is stored as the question of notes, which may be
+   * compared in other groups.
    */
-  announcement: string;
-  /** What the session knows of the announcement once it has read this. */
-  announced: string | undefined;
+  news: string;
+  /** What the session has of them once it has read this. */
+  given: Given;
 }
 
 export class TurnInput {
   readonly #o: TurnInputOptions;
+  readonly #supplements: Supplements;
 
   constructor(o: TurnInputOptions) {
     this.#o = o;
+    this.#supplements = new Supplements(o.channel, o.supplementMs);
   }
 
   async forFront(s: Start, role: Role): Promise<Input> {
     // A new session of the front always needs to know what was discussed before.
-    const [{ page, shown }, news] = await Promise.all([this.#history(s, !s.resume), this.#announcement(s)]);
+    const [{ page, shown }, news] = await Promise.all([this.#history(s, !s.resume), this.#supplement(s)]);
     this.#o.attachments.open(s.turn);
     const { lines } = await this.#bring(s, shown, role.also);
     const text = this.#recycled(s) + role.prompt(inOrder(shown, lines, !s.resume));
@@ -67,10 +75,7 @@ export class TurnInput {
   async forTask(s: Start, command: string, extra: Extra | undefined): Promise<Input> {
     const { turn, topic, resume } = s;
     const last = topic?.agentSessionId;
-    const [{ page, shown, how }, news] = await Promise.all([
-      this.#history(s, !resume && !!last),
-      this.#announcement(s),
-    ]);
+    const [{ page, shown, how }, news] = await Promise.all([this.#history(s, !resume && !!last), this.#supplement(s)]);
     const brief = shortBrief(briefFor(this.#o.store, turn, resume), !!extra?.looksBack);
     const expired = this.#o.attachments.open(turn);
     const { lines } = await this.#bring(s, shown, filesIn(brief));
@@ -83,11 +88,11 @@ export class TurnInput {
     return { text: before + withBrief(brief, lines, asked, extra?.before()), cursor: page.cursor, ...news };
   }
 
-  /** A new session was given nothing yet, whatever the one before it knew. */
-  async #announcement({ turn, topic, resume }: Start) {
-    const now = await readAnnouncement(this.#o.channel, turn.thread);
-    const { text, hash } = announce(now, resume ? topic?.announcement : undefined);
-    return { announcement: text, announced: hash };
+  /** A new session was given nothing yet; one whose first turn broke off may have missed it, so it is told. */
+  async #supplement({ turn, topic, resume }: Start) {
+    const now = await this.#supplements.of(turn.thread);
+    const before = resume ? (topic?.supplement ?? NOTHING) : undefined;
+    return supplement(now, before);
   }
 
   async #history({ turn, topic, resume }: Start, again: boolean) {

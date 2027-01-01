@@ -131,7 +131,7 @@ export class SessionManager {
     });
     const shared = { store, channel, bots, replies, access, repos, attachments, log };
     const extras = { waits, scheduling: scheduling.tools, side, chatOf, toolIndex, projects };
-    const its = { schedules: runs, computerOf: computers.of, moved: computers.moved };
+    const its = { schedules: runs, computerOf: computers.of, moved: computers.moved, supplementMs: o.supplementMs };
     const runner = new TurnRunner({ ...shared, ...extras, ...its, notes: () => this.#notes, running });
     const tasks = new Tasks({
       ...{ tasks: book, view, store, channel, replies, attachments, bots, names, busy, kick, follow, log },

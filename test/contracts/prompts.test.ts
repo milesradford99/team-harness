@@ -12,7 +12,7 @@ import { after, before, describe, it } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { LIMITS } from '../../scripts/governance/prompt-limits.ts';
 import { catalog } from '../../scripts/prompts.ts';
-import { type Captured, type Scene, split, startWeb, total } from '../../src/brain/index.ts';
+import { type Captured, oursIn, type Scene, split, startWeb, total } from '../../src/brain/index.ts';
 import { backgroundProblem } from '../../src/executor/index.ts';
 import { seed } from '../support/demo-seed.ts';
 import { undocumented } from '../support/prompt-doc.ts';
@@ -72,8 +72,13 @@ describe('captured prompts', () => {
   for (const agent of ['claude-code', 'pi'] as const) {
     it(`${agent}: every scene can be captured, everything in it is registered and within the limit, no real model is reached and no session is left behind`, async () => {
       const got = await stage.capture(agent);
-      for (const scene of ['front', 'task', 'topic'] as const)
+      for (const scene of ['front', 'task', 'topic'] as const) {
         assert.deepEqual(undocumented(textOf(got, scene)), [], `not registered in scripts/prompts.ts (${scene})`);
+        // D-128: nothing of ours, the memory of Pi included, comes after the instructions of the group.
+        const { system = '' } = askOf(got, scene);
+        const all = typeof system === 'string' ? system : system.map((b) => b.text ?? '').join('\n');
+        assert.match(all.slice(...oursIn(all)), /<\/group_instructions>\s*$/, scene);
+      }
       const how =
         '提示词超过上限：先删掉用不上的；每一轮都需要的，调高 scripts/governance/prompt-limits.ts，并在 PR 的“需要你看”里写“提示词上限”和理由';
       assert.deepEqual(tooLarge(agent, got), [], how);

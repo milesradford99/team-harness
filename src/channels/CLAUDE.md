@@ -5,7 +5,7 @@
 新加文件先在这里写一行它负责什么（治理检查核对）。一个文件只做一件事；文件超过 300 行、函数超过 80 行，CI 会拦下，先想清楚怎么拆。
 
 - `index.ts`：模块对外的唯一入口
-- `terminal.ts`：终端适配器，调试和自动化测试用；一行输入就是一条命令，`/say` 发普通消息，`/group`、`/thread`、`/as` 换群、话题、发言人，`/chat`、`/private` 去主聊天和私聊，`/quote` 引用卡片，`/click` 点卡片，`/announce` 设群公告
+- `terminal.ts`：终端适配器，调试和自动化测试用；一行输入就是一条命令，`/say` 发普通消息，`/group`、`/thread`、`/as` 换群、话题、发言人，`/chat`、`/private` 去主聊天和私聊，`/quote` 引用卡片，`/click` 点卡片，`/supplement` 设群的补充提示词
 - `feishu.ts`：飞书适配器：长连接收消息和卡片回调，查群里有没有公司外的人
 - `feishu-socket.ts`：飞书长连接：连上、断了重连、现在连着没有
 - `feishu-bots.ts`：几个飞书应用合成一个渠道：按线程所属的机器人分给各自的适配器（D-88）
@@ -23,7 +23,7 @@
 - `feishu-card-format.ts`：把通用的卡片画成飞书卡片 JSON 2.0，长回答切段
 - `feishu-card-text.ts`：把收到的和历史里的卡片 JSON 读成文字，认不出的不外传（D-88）
 - `feishu-names.ts`：群成员的名字，带缓存
-- `feishu-announcement.ts`：读群公告：每轮问版本，变了才取内容（D-128）
+- `feishu-announcement.ts`：读群公告，作为群的补充提示词：先问版本，变了才取内容（D-128）
 - `feishu-announcement-text.ts`：把新旧两种格式的群公告转成 Markdown
 - `feishu-proxy.ts`：只能经 HTTP 代理出网时，让飞书长连接也走代理
 - `feishu-history.ts`：飞书话题和主聊天的历史：从新往旧翻到游标为止（D-51）；取被引用的那一条

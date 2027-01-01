@@ -1,6 +1,7 @@
 // What the session layer records: a thread, a turn, and the context that came with a command. How it is stored is in
 // store.ts.
 import type { Attachment, HistoryMessage, Identity, SessionRepo, ThreadRef } from '../contracts/index.ts';
+import type { Given } from './supplement.ts';
 
 /**
  * held: the group is not enabled yet; goes back to pending once an admin enables it. stopped: someone clicked Stop.
@@ -52,8 +53,8 @@ export interface Topic {
   agent: string;
   /** How far the thread's history was read (an opaque cursor from the channel, D-51). */
   historyCursor: string | undefined;
-  /** A hash of the group announcement the session was given last; undefined if it was given none (D-128). */
-  announcement: string | undefined;
+  /** The group's instructions this session has; undefined until a turn has given them (D-128). */
+  supplement: Given | undefined;
   /** The repositories placed into the working directory when the thread started; undefined if none were placed yet. */
   repos: SessionRepo[] | undefined;
   /**

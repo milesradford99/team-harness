@@ -65,6 +65,11 @@ export interface TurnRequest {
   readTools?: boolean;
   /** Appended to the system prompt: the role the agent plays here. The same for every turn of a session. */
   guide?: string;
+  /**
+   * The group's own instructions, placed at the very end of the system prompt (D-128). The session layer keeps it the
+   * same while the prompt cache lasts.
+   */
+  supplement?: string;
   /** Extra tools for the agent in this turn. */
   tools?: TurnTool[];
   /** Which commands named like official command-line tools exist in the sandbox: command → server-side tool (D-79). */
