@@ -15,7 +15,7 @@
 - **插话**（`additions.ts`，[D-70](../decisions/sessions.md)）：Claude Code 用流式输入（`claude-input.ts`），Pi 用 RPC 的 `steer`，它们会报读到了哪一句；Antigravity 再发一个 `session/prompt`，接着开口就算读到；它不会停下正在写的回答，那一段先作为一条回复发出去。给出结果、又没有后台任务（一直开着的监视不算）和没读的话就收尾；答完了还在等后台任务的，把等哪几件报给会话层（`background` 事件，只有 Claude Code 有），之后的由会话层另开一轮。
 - **会话层给的工具**：Claude Code 走 SDK 进程内的 MCP，Pi 由扩展登记，都走已有的 stdio；Antigravity 连服务临时开的本机 MCP 服务，要口令（`antigravity-tools.ts`）。
 - **账号自带的工具**（D-119）：直连的 Claude Code 默认带上登录账号在 claude.ai 里连接的 Notion 等连接器和同步的插件。机器人写了 `direct.accountTools: false` 就不带（`accountToolsOf`）；本机自己配的 MCP 照常加载。前台只加载服务给的工具，沙箱里用 API Key，都没有这些。开着时，能用机器人的人都能读写账号主人在这些服务里的内容，没有审批，也不进服务的调用记录。旧版本不认识这一项，关过的回滚之前要先打开。
-- **反问**：`AskUserQuestion` 变成卡片上的选项，提问前写的回答一起给出（`progress.ts`，[D-132](../decisions/sessions.md)），这一轮到此为止，回答后 resume 接着做；Antigravity 的同样处理；Pi 没有，补一个 `ask_user`（`pi-ask.ts`）。计划模式要人当场点同意，关掉。
+- **反问**：`AskUserQuestion` 变成卡片上的选项和输入框，标签、说明、多选、预览都保留，提问前写的回答一起给出（`progress.ts`，[D-132](../decisions/sessions.md)），这一轮到此为止，回答后 resume 接着做；Antigravity 的同样处理；Pi 没有，补一个 `ask_user`（`pi-ask.ts`）。计划模式要人当场点同意，关掉。
 - **前台的查找**：Claude Code 和 Pi 自带。Antigravity 要靠执行命令，前台没有，另给两个只读的（`antigravity-tools.ts`，INV-15）。
 - **Antigravity 的 hook**：每轮在会话目录写 `.agents/hooks.json`，调用工具前先运行。前台只放行读文件和团队的工具，本机配的 MCP 一律拦下（`antigravity-guard.ts`，INV-15）；任务里拦下会话内定时，否则这一轮要等到点才结束。
 - **套餐额度**（`agent-plan.ts`，[D-104](../decisions/bots.md)）：各家换算成同一种 `PlanWindow`：哪一段、哪些模型、已用几成、何时恢复。Claude Code 每次请求都会报（`claude-plan.ts`）；Antigravity 每轮结束后在同一个会话里问一次 `/usage`，不花额度、不进记录（`antigravity-plan.ts`）。Pi 没有。服务按账号记最近一次（`src/brain/plan.ts`），会话层写在卡片底部。用完时 `ended` 的 `spent` 写何时恢复、只管哪些模型；Claude Code 只有服务明确拒绝的才算，普通限流不算。再接一家，写一份换算，登记进 `agentPlan`。

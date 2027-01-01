@@ -4,9 +4,10 @@
 import type { Card, CardButton, CardPanel, CardTone, ThreadRef } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import { buttonRow, type FeishuButton, opens, withPrimary } from './feishu-buttons.ts';
-import { formOf } from './feishu-form.ts';
+import { boxOf, formOf } from './feishu-form.ts';
 import { safeMarkdown } from './feishu-markdown.ts';
 import { isPlain } from './feishu-places.ts';
+import { literal, plain, small, strong, text } from './feishu-text.ts';
 
 export { safeMarkdown } from './feishu-markdown.ts';
 
@@ -26,17 +27,16 @@ const TEMPLATE: Record<CardTone, string> = {
   info: 'grey',
 };
 
+const QUIET = { style: 'quiet' } as const;
 const ARROW = { tag: 'standard_icon', token: 'down-small-ccm_outlined' };
 /** The most characters in one collapsible panel. */
 const MAX_PANEL = 2000;
 const clip = (s: string) => (s.length > MAX_PANEL ? `${s.slice(0, MAX_PANEL)}…` : s);
-
-const plain = (content: string) => ({ tag: 'plain_text', content });
-const text = (content: string) => ({ tag: 'div', text: plain(content) });
-const small = (content: string) => ({
-  tag: 'div',
-  text: { ...plain(content), text_size: 'notation', text_color: 'grey' },
-});
+/**
+ * Up to 16 options can each come with a drawing, which together with a long answer would exceed the 30 KB of a card,
+ * and then nothing could be sent at all. They share this much, and one that is longer ends in "…".
+ */
+const MAX_DRAWINGS_BYTES = 6 * 1024;
 
 /**
  * Splits an answer that is too long at a paragraph: the first part goes on the card, the rest follows as ordinary
@@ -57,6 +57,16 @@ export function splitText(md: string, max = MAX_ANSWER_BYTES): string[] {
     rest = rest.slice(cut).replace(/^\n+/, '');
   }
   return [...parts, rest];
+}
+
+/** Lines that would end the code block early are left out; they only mark code inside the drawing. */
+function drawing({ lines }: CardPanel, max: number) {
+  const all = lines
+    .join('\n')
+    .split('\n')
+    .filter((l) => !/^\s*(`{3,}|~{3,})/.test(l));
+  const [head = '', ...more] = splitText(all.join('\n'), max);
+  return { tag: 'markdown', content: `\`\`\`\n${head}${more.length ? '\n…' : ''}\n\`\`\`` };
 }
 
 export interface CardPlace {
@@ -97,12 +107,6 @@ const inFeishu = (url: string, appLink: string) =>
   `${appLink}/client/web_url/open?mode=appCenter&url=${encodeURIComponent(url)}`;
 
 /**
- * When text from the service goes into Markdown, characters that would turn into formatting, links or mentions are
- * encoded (the table in Feishu's "Rich text component" documentation).
- */
-const literal = (s: string) => s.replace(/[\\[\]()*_~`<>#:]/g, (c) => (c === '~' ? '&sim;' : `&#${c.charCodeAt(0)};`));
-
-/**
  * Cards that show their steps expanded: a running one is updated as a whole all the time, which would close a panel; a
  * stopped one keeps the way it looked.
  */
@@ -130,19 +134,40 @@ function opening(card: Card, place: CardPlace): object[] {
  * finished task with an answer needs no more.
  */
 const outcome = (card: Card) =>
-  !card.chat || card.task || flat(card) || (card.tone === 'done' && card.answer) ? [] : [text(card.title)];
+  !card.chat || card.task || flat(card) || (card.tone === 'done' && card.answer) ? [] : [strong(card.title)];
+
+/** The buttons below the card: its link, its own, and the way to the thread it is about. */
+function mainButtons(card: Card, o: CardPlace, button: (b: CardButton) => FeishuButton): FeishuButton[] {
+  const { link, about } = card;
+  // While a question is open, answering it is the next step and not the link.
+  const aside = card.form || card.box ? QUIET : {};
+  const url = link?.inside ? inFeishu(link.url, o.appLink) : (link?.url ?? '');
+  // When the card is about a task, the task name is the way in.
+  const way = card.task ? undefined : about;
+  const open = way?.thread ? tr`Open thread` : tr`Open chat`;
+  return withPrimary([
+    ...(link ? [{ label: link.label, does: opens(url), ...aside }] : []),
+    ...card.buttons.map(button),
+    ...(way ? [{ label: open, does: opens(threadLink(way, o)), ...QUIET }] : []),
+  ]);
+}
+
+/** What the service notes, as one block at the end. */
+function ending({ asides = [], note }: Card): object[] {
+  const lines = [...asides, ...(note ? [note] : [])];
+  return lines.length ? [small(lines.join('\n'))] : [];
+}
 
 export function renderCard(card: Card, o: CardPlace) {
   const working = card.tone === 'working';
   // The callback value carries the card id and the thread, so clicks are still recognized after the service restarts.
   const thread = o.thread === undefined ? {} : { th_thread: o.thread };
-  const callback = (b: CardButton) => ({
-    type: 'callback',
-    value: { th_card: card.id, th_button: b.value, ...thread },
-  });
+  const calls = (button: string) => ({ type: 'callback', value: { th_card: card.id, th_button: button, ...thread } });
+  const callback = (b: CardButton) => calls(b.value);
   const button = (b: CardButton): FeishuButton => ({ ...b, does: callback(b) });
   const body = (p: CardPanel) => clip(p.lines.join('\n'));
   const spread = flat(card);
+  const share = MAX_DRAWINGS_BYTES / Math.max(1, card.panels.filter((p) => p.code).length);
   const panel = (p: CardPanel): object[] =>
     spread
       ? [small(body(p))]
@@ -151,36 +176,25 @@ export function renderCard(card: Card, o: CardPlace) {
             tag: 'collapsible_panel',
             expanded: false,
             header: { title: plain(p.title), icon: ARROW, icon_position: 'right', icon_expanded_angle: -180 },
-            elements: [...(p.lines.length ? [text(body(p))] : []), ...buttonRow((p.buttons ?? []).map(button), 'tiny')],
+            elements: [
+              ...(p.lines.length ? [p.code ? drawing(p, share) : small(body(p))] : []),
+              ...buttonRow((p.buttons ?? []).map(button)),
+            ],
           },
         ];
   const answer =
     !!card.answer && (o.plainAnswer ? text(card.answer) : { tag: 'markdown', content: safeMarkdown(card.answer) });
-  const url = (l: NonNullable<Card['link']>) => (l.inside ? inFeishu(l.url, o.appLink) : l.url);
-  const main: FeishuButton[] = [
-    ...(card.link ? [{ label: card.link.label, does: opens(url(card.link)) }] : []),
-    ...card.buttons.map(button),
-    // When the card is about a task, the task name is the way in.
-    ...(card.about && !card.task
-      ? [
-          {
-            label: card.about.thread ? tr`Open thread` : tr`Open chat`,
-            does: opens(threadLink(card.about, o)),
-            style: 'quiet' as const,
-          },
-        ]
-      : []),
-  ];
   const elements = [
     ...opening(card, o),
     ...(spread ? card.panels.flatMap(panel) : []),
     ...(answer ? [{ ...answer, element_id: ANSWER_ID }] : []),
     ...outcome(card),
     ...(card.form ? [formOf(card, card.form, callback(card.form.submit))] : []),
-    ...card.lines.map(text),
-    ...buttonRow(withPrimary(main)),
+    ...(card.lines.length ? [text(card.lines.join('\n'))] : []),
+    ...buttonRow(mainButtons(card, o, button)),
+    ...(card.box ? [boxOf(card.box, calls(card.box.submit).value)] : []),
     ...(spread ? [] : card.panels.flatMap(panel)),
-    ...(card.note ? [small(card.note)] : []),
+    ...ending(card),
   ];
   return {
     schema: '2.0',

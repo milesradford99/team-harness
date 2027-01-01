@@ -23,6 +23,7 @@ import type { Readable, Writable } from 'node:stream';
 import type {
   Card,
   CardButton,
+  CardClick,
   CardForm,
   CardTarget,
   CardTone,
@@ -78,17 +79,17 @@ const formLines = (card: Card, { fields, submit }: CardForm): string[] => [
     `${f.label}${f.many ? tr` (choose any number)` : ''}`,
     ...f.options.map((o) => `  ${f.name}=${o.value} ${o.label}${o.description ? ` · ${o.description}` : ''}`),
   ]),
-  `${hint(card, submit)} ${fields.map((f) => `${f.name}=…`).join(' ')}`,
+  `${hint(card, submit)} ${fields.map((f) => `${f.name}=… ${f.name}="…"`).join(' ')}`,
 ];
 
-/** `q0=1 q1=0,2` as what was chosen in each field. */
-const pickedIn = (words: string) =>
-  Object.fromEntries(
-    words.split(/\s+/).map((w) => {
-      const [name = '', values = ''] = w.split('=');
-      return [name, values.split(',')];
-    }),
-  );
+/** `q0=1 q1=0,2 q1="and this"` as what was chosen and typed in each field. */
+function filledIn(words: string): Pick<CardClick, 'picked' | 'typed'> {
+  const all = [...words.matchAll(/(\w+)=(?:"([^"]*)"|(\S*))/g)];
+  return {
+    picked: Object.fromEntries(all.flatMap(([, name, , v]) => (v === undefined ? [] : [[name, v.split(',')]]))),
+    typed: Object.fromEntries(all.flatMap(([, name, v]) => (v === undefined ? [] : [[name, v]]))),
+  };
+}
 
 /** The content of a card except the title, one item per entry. */
 const contentOf = (card: Card): string[] => [
@@ -101,6 +102,8 @@ const contentOf = (card: Card): string[] => [
   ]),
   ...(card.form ? formLines(card, card.form) : []),
   ...card.buttons.map((b) => hint(card, b)),
+  ...(card.box ? [tr`${card.box.hint}: /click ${card.id} ${card.box.submit} ${card.box.name}="…"`] : []),
+  ...(card.asides ?? []),
   ...(card.note ? [card.note] : []),
 ];
 
@@ -153,8 +156,7 @@ class Terminal implements TerminalChannel {
     const click = /^\/click\s+(\S+)\s+(\S+)(?:\s+(.+))?$/.exec(line);
     if (click) {
       const [, card = '', button = '', chosen] = click;
-      const picked = chosen ? { picked: pickedIn(chosen) } : {};
-      const fb = handlers.click({ id, thread, card, button, ...picked, by });
+      const fb = handlers.click({ id, thread, card, button, ...(chosen ? filledIn(chosen) : {}), by });
       this.#print(label(thread), tr`Notice (to ${by.name}): ${fb.text}`);
       if (fb.ok && fb.card) this.#printCard(label(thread), fb.card);
       return;
@@ -231,7 +233,7 @@ class Terminal implements TerminalChannel {
       ...(card.about ? [tr`Open thread: /thread ${card.about.thread}, quote: /quote ${card.id} <text>`] : []),
       ...(card.topics ?? []).map((t) => tr`Open the thread of "${t.name}": /thread ${t.thread.thread}`),
     ];
-    const doing = [...card.lines, ...card.buttons.map((b) => hint(card, b))];
+    const doing = [...card.lines, ...(card.asides ?? []), ...card.buttons.map((b) => hint(card, b))];
     const content = card.tone === 'working' || card.frozen ? doing : contentOf(card);
     const all = [...(at ? [at] : []), ...content, ...entry, status];
     const before = this.#shown.get(ref) ?? new Set();

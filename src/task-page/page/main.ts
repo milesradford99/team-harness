@@ -4,9 +4,10 @@ import { tr } from '../../lang/index.ts';
 import type { Ask, Detail, List } from '../protocol.ts';
 import { call, enroll, SignedOut, signedIn, signOut } from './api.ts';
 import { loadRooms, search } from './find.ts';
+import { write } from './form.ts';
 import { keys } from './keys.ts';
 import { $, draw, goBack, grow, hooks, redraw, say, undone } from './screen.ts';
-import { canLeave, close, find, isMine, isSchedule, items, mine, pick, pickedOf, rows, S } from './state.ts';
+import { canLeave, close, filledOf, find, isMine, isSchedule, items, mine, pick, rows, S } from './state.ts';
 import { swipes } from './swipe.ts';
 import { zoneNow } from './text.ts';
 
@@ -111,7 +112,7 @@ async function after(i: InboxItem) {
 
 async function press(i: InboxItem, button: string) {
   if (button === 'seen') S.ticked.add(i.id);
-  const ok = await send({ do: 'press', id: i.id, button, basis: i.basis, ...pickedOf(i) });
+  const ok = await send({ do: 'press', id: i.id, button, basis: i.basis, ...filledOf(i) });
   S.ticked.delete(i.id);
   if (!ok) {
     await fresh();
@@ -238,6 +239,7 @@ document.addEventListener('input', (e) => {
   if (at.id === 'q') {
     return search(at.value);
   }
+  if (at.dataset.own) return write(at as HTMLTextAreaElement, at.dataset.own);
   const form = at.closest('form');
   S.drafts.set(form?.dataset.say ?? 'new', at.value);
   if (at instanceof HTMLTextAreaElement) grow(at);

@@ -375,7 +375,7 @@ export class MockFeishu {
   }
 
   /** Someone clicked a button on a card. */
-  click(o: { user: string; messageId: string; value: unknown; form?: object }) {
+  click(o: { user: string; messageId: string; value: unknown; form?: object; typed?: string }) {
     const card = this.messages.find((m) => m.message_id === o.messageId);
     // The callback goes only to the app that sent the card.
     const app = this.#apps.find((a) => a.id === card?.sender.id) ?? (this.#apps[0] as App);
@@ -385,7 +385,10 @@ export class MockFeishu {
       event: {
         operator: { open_id: openIdIn(app.at, o.user), union_id: unionId(o.user) },
         token: 'c-update-token',
-        action: { tag: 'button', value: o.value, ...(o.form ? { form_value: o.form } : {}) },
+        action:
+          o.typed === undefined
+            ? { tag: 'button', value: o.value, ...(o.form ? { form_value: o.form } : {}) }
+            : { tag: 'input', value: o.value, input_value: o.typed },
         context: { open_message_id: o.messageId, open_chat_id: card?.chat_id },
       },
     };

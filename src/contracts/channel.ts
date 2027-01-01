@@ -70,18 +70,30 @@ export type CardButton = {
   /** confirm: asks for confirmation after the click (Feishu buttons have a dialog built in). */
 } & ({ style?: 'primary' | 'quiet'; confirm?: string } | { style: 'danger'; confirm: string });
 
-/** One question of a form. options are in the order to show; many: any number can be chosen, otherwise one. */
+/**
+ * One question of a form. options are in the order to show, and there may be none; many: any number can be chosen,
+ * otherwise one.
+ * hint: what the text box below the options says; words typed there answer alone or add to what is chosen.
+ */
 export interface CardField {
   name: string;
   label: string;
   options: { label: string; value: string; description?: string }[];
   many?: true;
+  hint: string;
 }
 
-/** Questions answered together: nothing happens until submit is clicked, and every field needs a choice (D-132). */
+/** Questions answered together: nothing happens until submit is clicked, and every field needs an answer (D-132). */
 export interface CardForm {
   fields: CardField[];
   submit: CardButton;
+}
+
+/** A text box that sends by itself. The click has submit as its button and the words under name. */
+export interface CardBox {
+  name: string;
+  hint: string;
+  submit: string;
 }
 
 /** A collapsible panel, closed by default with only its title showing. On running cards nothing is collapsed. */
@@ -89,6 +101,8 @@ export interface CardPanel {
   title: string;
   /** Plain text, one item per line. */
   lines: string[];
+  /** The lines are a drawing or code: shown with a fixed width. */
+  code?: true;
   buttons?: CardButton[];
 }
 
@@ -135,6 +149,7 @@ export interface Card {
   panels: CardPanel[];
   buttons: CardButton[];
   form?: CardForm;
+  box?: CardBox;
   /**
    * A card that stopped here halfway and is no longer updated (D-70): drawn like a running one, its content kept for
    * reading, nothing clickable.
@@ -145,7 +160,12 @@ export interface Card {
    * do so open it normally.
    */
   link?: { label: string; url: string; inside?: true };
-  /** Small text at the end. */
+  /**
+   * What the service notes about how it went, one per line: nobody has to read it to go on, so it is small text at the
+   * end (D-133). What has to be read belongs in lines.
+   */
+  asides?: string[];
+  /** Small text at the very end. */
   note?: string;
   /**
    * The content keeps changing (the card of a request), so the channel may stream updates. Cards without this change
@@ -215,6 +235,8 @@ export interface CardClick {
   button: string;
   /** For the submit button of a form: what was chosen in each field, by name. Not checked by the adapter. */
   picked?: Record<string, string[]>;
+  /** What was typed for each field or in the box, by name. */
+  typed?: Record<string, string>;
   by: Identity;
 }
 

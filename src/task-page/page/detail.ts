@@ -1,13 +1,14 @@
 // A task: what was asked, the answer and notes, and below them what can be done.
-import type { CardForm, CardPanel, InboxItem } from '../../contracts/index.ts';
+import type { CardPanel, InboxItem } from '../../contracts/index.ts';
 import { tr } from '../../lang/index.ts';
 import type { Detail } from '../protocol.ts';
 import { now } from './api.ts';
+import { formPart } from './form.ts';
 import { type Icon, icon } from './icons.ts';
 import { onKey } from './keys.ts';
 import { buttonsOf, colorOf, lineOf, rest, signOf } from './list.ts';
 import { pillOf, runsPart } from './schedule.ts';
-import { canPin, find, isMine, isSchedule, pickedOf, S } from './state.ts';
+import { canPin, find, isMine, isSchedule, S } from './state.ts';
 import { ago, esc, placeOf } from './text.ts';
 
 const word = ({ name, text, own }: Detail['words'][number]) =>
@@ -24,8 +25,12 @@ function facts(lines: string[]): string {
   return rows.length ? `<div class="kv">${rows.join('')}</div>` : '';
 }
 
-const panel = ({ title, lines }: CardPanel) =>
-  `<details><summary>${esc(title)}${icon('next')}</summary><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></details>`;
+const panel = ({ title, lines, code }: CardPanel) => {
+  const body = code
+    ? `<pre>${esc(lines.join('\n'))}</pre>`
+    : `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`;
+  return `<details><summary>${esc(title)}${icon('next')}</summary>${body}</details>`;
+};
 
 /** While it is in progress, the steps are listed right away without opening anything. */
 const PROCESS = tr`Progress`;
@@ -61,25 +66,6 @@ function picks(i: InboxItem, lines: string[]): { html: string; rest: string[] } 
     html: rows.length ? `<div class="picks">${rows.join('')}</div>` : '',
     rest: lines.filter((l) => !said.has(l)),
   };
-}
-
-/** Several questions, or one where more than one can be chosen: choose first, then submit them all. */
-function formPart(i: InboxItem, { fields, submit }: CardForm): string {
-  const { picked = {} } = pickedOf(i);
-  const title = lineOf(i);
-  const all = fields.map((f) => {
-    const rows = f.options.map(({ label, value, description }) => {
-      const on = !!picked[f.name]?.includes(value);
-      const more = description ? `<small>${esc(description)}</small>` : '';
-      const data = `data-choose="${esc(value)}" data-field="${esc(f.name)}" data-id="${i.id}" ${f.many ? 'data-many' : ''}`;
-      return `<button class="pick" role="${f.many ? 'checkbox' : 'radio'}" aria-checked="${on}" ${data}><span class="grow"><b>${esc(label)}</b>${more}</span><i>${on ? icon('check') : ''}</i></button>`;
-    });
-    const name = f.label === title ? '' : `<p>${esc(f.label)}</p>`;
-    const many = f.many ? `<small class="soft">${tr`More than one can be chosen`}</small>` : '';
-    return `<div class="ask" role="${f.many ? 'group' : 'radiogroup'}" aria-label="${esc(f.label)}">${name}${many}<div class="picks">${rows.join('')}</div></div>`;
-  });
-  const ready = fields.every((f) => picked[f.name]?.length);
-  return `${all.join('')}<button class="b go" data-press="${esc(submit.value)}" data-id="${i.id}" ${ready ? '' : 'disabled'}>${esc(submit.label)}</button>`;
 }
 
 /** If the first sentence of an answer is short, it is the conclusion and shown larger. */

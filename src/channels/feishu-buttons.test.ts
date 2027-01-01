@@ -1,4 +1,4 @@
-// D-131: what a button is for decides its look, size and place in the row, on every Feishu card.
+// D-131: what a button is for decides its look and place in the row, and all have one size, on every Feishu card.
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import type { Card, CardButton } from '../contracts/index.ts';
@@ -22,27 +22,33 @@ function drawn(card: Partial<Card>): string[] {
   return found;
 }
 
-it('the next step comes first and housekeeping last and smaller', () => {
+it('the next step comes first and housekeeping last, all in one size', () => {
   assert.deepEqual(drawn({ buttons: [seen, stop, undo, retry] }), [
     'Retry primary small',
     'Stop default small',
     'Undo danger small',
-    'Got it default tiny',
+    'Got it default small',
   ]);
 });
 
 it('a link is the next step only when no button is', () => {
-  assert.deepEqual(drawn({ link: PR, buttons: [seen] }), ['View PR primary small', 'Got it default tiny']);
+  assert.deepEqual(drawn({ link: PR, buttons: [seen] }), ['View PR primary small', 'Got it default small']);
   assert.deepEqual(drawn({ link: PR, buttons: [retry] }), ['Retry primary small', 'View PR default small']);
 });
 
 it('going to the thread is housekeeping, also when it is the only button', () => {
   const about = { channel: 'feishu', space: 's', thread: 'x' };
-  assert.deepEqual(drawn({ about, buttons: [stop] }), ['Stop default small', '查看话题 default tiny']);
-  assert.deepEqual(drawn({ about }), ['查看话题 default tiny']);
+  assert.deepEqual(drawn({ about, buttons: [stop] }), ['Stop default small', '查看话题 default small']);
+  assert.deepEqual(drawn({ about }), ['查看话题 default small']);
 });
 
-it('buttons inside a panel are small, whatever they are for', () => {
+it('while a question is open, a link is not the next step', () => {
+  const box = { name: 'q0', hint: 'Other', submit: 'submit' };
+  const a: CardButton = { label: 'A', value: 'pick:0:0' };
+  assert.deepEqual(drawn({ link: PR, buttons: [a], box }), ['A default small', 'View PR default small']);
+});
+
+it('buttons inside a panel look the same', () => {
   const panels = [{ title: 'P', lines: [], buttons: [stop, undo] }];
-  assert.deepEqual(drawn({ panels }), ['Stop default tiny', 'Undo danger tiny']);
+  assert.deepEqual(drawn({ panels }), ['Stop default small', 'Undo danger small']);
 });

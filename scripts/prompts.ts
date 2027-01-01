@@ -397,7 +397,11 @@ const TURNS: Piece[] = [
       'The command of the next round, once the requester has chosen on the card.',
       '发起人在卡片上选完，作为下一轮的命令。',
     ),
-    text: answerPrompt({ questions: [{ question: '‹question›', options: [] }] }, ['‹option›']),
+    text: answerPrompt({ questions: [1, 2, 3].map((n) => ({ question: `‹question ${n}›`, options: [] })) }, [
+      { chosen: ['‹option›'], words: '' },
+      { chosen: ['‹option›'], words: '‹words›' },
+      { chosen: [], words: '‹words›' },
+    ]),
   },
   {
     title: say('The gateway refused a request', '请求被网关拒绝'),

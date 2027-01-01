@@ -2,7 +2,7 @@
 // counting. A task's questions are asked in the main chat as well, and answering in either place settles both.
 import type { Card, CardClick, CardFeedback, Identity } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
-import { answerPrompt, answersOf, choicesOf, choosable, isHowTo } from './questions.ts';
+import { answerLine, answerPrompt, answersOf, choicesOf } from './questions.ts';
 import type { Replies } from './replies.ts';
 import type { ReplyView } from './reply-view.ts';
 import { sameOne } from './running.ts';
@@ -40,16 +40,15 @@ export class Choices {
   dress = (id: number, v: ReplyView, card: Card): Card => {
     const about = v.offers && v.phase === 'ended' ? this.#about(id) : undefined;
     const asking = about && this.#o.replies.view(about).asking;
-    if (!asking || !choosable(asking)) return card;
-    const { lines, buttons, form } = choicesOf(asking);
-    const question = form ? [] : asking.questions.map((q) => q.question);
-    // In a private chat nobody needs to be mentioned.
-    const shown = this.#o.store.turn(id)?.thread.private ? lines.filter((l) => !isHowTo(l)) : lines;
+    if (!asking) return card;
+    const { lines, buttons, panels, ...rest } = choicesOf(asking);
+    const question = rest.form ? [] : asking.questions.map((q) => q.question);
     return {
       ...card,
-      lines: [...card.lines, ...question, ...shown],
+      lines: [...card.lines, ...question, ...lines],
       buttons: [...card.buttons, ...buttons],
-      ...(form ? { form } : {}),
+      panels: [...panels, ...card.panels],
+      ...rest,
     };
   };
 
@@ -68,12 +67,13 @@ export class Choices {
     if (!answers) return no(tr`Answer every question before submitting`);
     if (store.follow(first, `${ANSWER}${last.id}`, answerPrompt(asking, answers)) === undefined)
       return no(tr`This question has been answered`);
-    const chose = tr`${by.name} chose: ${answers.join(tr` / `)}.`;
+    const lines = answers.map(answerLine);
+    const chose = tr`${by.name} answered: ${lines.join(tr` / `)}.`;
     this.#withdraw(replyId, chose);
     replies.proceed(replyId, tr`Answer received; continuing`);
     replies.update(replyId, (v) => void v.facts.push(chose));
     kick(first.threadKey);
-    return { ok: true, text: answers.length > 1 ? tr`Submitted` : tr`Chose ${answers[0]}` };
+    return { ok: true, text: answers.length > 1 || answers[0]?.words ? tr`Submitted` : tr`Chose ${lines[0]}` };
   }
 
   /**
