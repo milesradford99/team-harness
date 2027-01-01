@@ -13,7 +13,7 @@
 // Needs Linux, git, openssl and the official program (test/support/agents.ts), and cannot run as root.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -129,6 +129,13 @@ describe('Antigravity in direct mode', { timeout: 600_000 }, () => {
     b = start(dataDir);
     assert.match(await turn(b, '还记得吗'), /这是我们的第 2 轮对话/);
     await stop(b);
+    const context = join(
+      dataDir,
+      's',
+      String(rows(dataDir, 'SELECT session_key AS k FROM topics')[0]?.k),
+      'context.json',
+    );
+    assert.ok(JSON.parse(readFileSync(context, 'utf8')).tokens > 0, 'how long the conversation is (D-130)');
     assert.match(th(dataDir, ['usage']), /terminal:alice：3 次请求/, "usage comes from the agent's own count");
     const web = await WebClient.start(process.execPath, [...NODE_ARGS, CLI, '--data-dir', dataDir], env);
     try {

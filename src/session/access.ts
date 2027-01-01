@@ -20,7 +20,7 @@ import { WAIT_DAYS, WAIT_MS } from './expiry.ts';
 import { groupOf, withOrigin } from './origin.ts';
 import type { PrivateCards } from './private-cards.ts';
 import type { Replies } from './replies.ts';
-import { end, waitFor, withButtons } from './reply-view.ts';
+import { choosing, end, waitFor, withButtons } from './reply-view.ts';
 import type { ScheduleRuns } from './schedule-runs.ts';
 import type { SessionStore, Turn } from './store.ts';
 import { REDO, RETRY, unattended } from './turn-kinds.ts';
@@ -271,6 +271,7 @@ export class TopicAccess {
   opened(key: string) {
     const { store, replies, kick } = this.#o;
     for (const turn of store.withStatus('held')) {
+      if (choosing(replies.view(turn.replyId))) continue;
       // Only if they were waiting for their own authorization: those waiting for a group to be enabled in sandbox mode
       // still wait, even if the requester became an admin.
       const person = replies.view(turn.replyId).waits.some((w) => w.id === `use:${key}`);

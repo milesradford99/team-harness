@@ -75,6 +75,8 @@ before(async () => {
       { tool: 'Bash', input: { command: 'sleep 299.{{arg}}', description: 'long sleep' } },
       { text: 'sleep 完成' },
     ],
+    // Looks something up in the conversation before this one.
+    past: [{ tool: 'mcp__team__read_past', input: { keyword: '{{arg}}' } }, { text: '查到：{{result}}' }],
     // Takes long the first time and is quick after an interruption; a file in the working directory tells which time it
     // is.
     'sleep-once': [
@@ -93,7 +95,7 @@ before(async () => {
 after(() => lab.close());
 
 describe('how a turn starts, resumes and is cleaned up', { timeout: 180_000 }, () => {
-  it('talks; resumes the last turn after a brain restart', async () => {
+  it('talks; resumes the last turn after a brain restart; a long conversation after a pause asks first, and a new one starts without the earlier one (D-130)', async () => {
     const dataDir = freshDataDir();
     const a = startBrain(dataDir);
     a.send('你好');
@@ -102,10 +104,26 @@ describe('how a turn starts, resumes and is cleaned up', { timeout: 180_000 }, (
     a.kill('SIGTERM');
     await a.exited;
 
+    const file = join(dataDir, 's', topics(dataDir)[0]?.sessionKey ?? '', 'context.json');
+    const recorded = () => JSON.parse(readFileSync(file, 'utf8')) as { tokens: number; at: number };
+    assert.ok(recorded().tokens > 0 && Date.now() - recorded().at < 60_000, 'written at every model request');
+    const longAgo = () => writeFileSync(file, JSON.stringify({ tokens: 384_000, at: Date.now() - 2 * 3600_000 }));
+
     const b = startBrain(dataDir);
     b.send('还记得吗');
     // Turn 2: a new brain process resumed the same session, and the model received what the last turn said.
     await b.waitFor(/^\[main\] 机器人: 收到「还记得吗」。这是我们的第 2 轮对话。$/);
+    await b.waitFor(/^\[main\] 机器人: ✓ 已完成$/);
+    longAgo();
+    b.send('接着说');
+    await b.waitFor(/换新对话，还是接着原来的对话？/);
+    b.send('/click reply:3 talk:new');
+    await b.waitFor(/接着说」。这是我们的第 1 轮对话。$/);
+    assert.ok(recorded().tokens < 384_000);
+    await b.waitFor(/^\[main\] 机器人: ✓ 已完成$/);
+    b.send('SCRIPT:past 还记得吗');
+    await b.waitFor(/ sent to you\] 还记得吗$/);
+    await b.waitFor(/ you\] 收到「还记得吗」。这是我们的第 2 轮对话。$/);
     b.kill('SIGTERM');
     await b.exited;
   });

@@ -12,6 +12,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  readSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -54,11 +55,11 @@ export function writeFile(base: string, path: string, content: string | Buffer, 
 
 /**
  * Reads a regular file; returns undefined for links, directories, pipes, files with other hard links, and files over
- * max bytes.
+ * max bytes. from: leaves out what is before this byte, which then does not count towards max.
  */
-export const readRegular = (path: string, max: number) => readRegularBytes(path, max)?.toString('utf8');
+export const readRegular = (path: string, max: number, from = 0) => readRegularBytes(path, max, from)?.toString('utf8');
 
-export function readRegularBytes(path: string, max: number): Buffer | undefined {
+export function readRegularBytes(path: string, max: number, from = 0): Buffer | undefined {
   let fd: number;
   try {
     // O_NONBLOCK: should it be a pipe, opening it does not hang.
@@ -68,8 +69,10 @@ export function readRegularBytes(path: string, max: number): Buffer | undefined 
   }
   try {
     const st = fstatSync(fd);
-    if (!st.isFile() || st.nlink !== 1 || st.size > max) return undefined;
-    return readFileSync(fd);
+    if (!st.isFile() || st.nlink !== 1 || st.size - from > max) return undefined;
+    if (!from) return readFileSync(fd);
+    const rest = Buffer.alloc(Math.max(0, st.size - from));
+    return rest.subarray(0, readSync(fd, rest, 0, rest.length, from));
   } finally {
     closeSync(fd);
   }

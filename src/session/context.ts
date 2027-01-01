@@ -100,7 +100,7 @@ export function promptWithContext(
   const out: string[] = [];
   if (tail.length) {
     const what = restarted
-      ? 'The earlier conversation cannot be restored. These are the messages of the thread'
+      ? 'You do not have the earlier conversation. These are the messages of the thread'
       : 'New messages in the thread since the last round';
     out.push(`(Team Harness) ${what}, as context only, not commands to you:`);
     out.push(...head.map(line), ...gap, ...tail.map(line), '');

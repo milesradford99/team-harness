@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { ChannelAdapter } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import type { Bots } from './bots.ts';
+import type { ColdTalk } from './cold-talk.ts';
 import { stamp } from './context.ts';
 import { attr, block, inert } from './front-prompt.ts';
 import type { Letter, MailStore } from './mail-store.ts';
@@ -35,6 +36,7 @@ export interface TaskMailOptions {
   channel: ChannelAdapter;
   bots: Bots;
   names: TaskBots;
+  cold: Pick<ColdTalk, 'asks'>;
   running: Running;
   kick: (threadKey: string) => void;
   log: (msg: string) => void;
@@ -97,7 +99,11 @@ export class TaskMail {
       return `Handed to ${name}, which reads it after its current step.`;
     }
     if (store.pending(to.threadKey).length) return `Handed to ${name}, which is queued and reads it when it starts.`;
+    const last = store.last(to.threadKey);
+    const asks = last && this.#o.cold.asks(last);
     const why = this.#wake(to);
+    if (why === undefined && asks)
+      return `Handed to ${name}. It had already ended, and its requester first has to choose how it continues, so it may take a while. Do not wait for it.`;
     if (why === undefined) return `Handed to ${name}. It had already ended, so it runs another round for this message.`;
     const { word } = stateOf(replies.view((store.last(to.threadKey) as Turn).replyId));
     return [

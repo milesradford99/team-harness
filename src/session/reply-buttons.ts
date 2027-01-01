@@ -5,6 +5,7 @@ import { tr } from '../lang/index.ts';
 import type { TopicAccess } from './access.ts';
 import { type Acks, SEEN } from './acks.ts';
 import type { Choices } from './choices.ts';
+import { type ColdTalk, talkOf } from './cold-talk.ts';
 import { isAnswer } from './questions.ts';
 import type { Replies } from './replies.ts';
 import { askedOf, end } from './reply-view.ts';
@@ -23,6 +24,8 @@ export interface ReplyButtonsOptions {
   abort: (replyId: number, by: Identity) => boolean;
   /** Cancel waiting, stop and resume following pull requests, stop background services. */
   waits: Pick<Waits, 'cancel' | 'unfollow' | 'refollow' | 'jobs'>;
+  /** Choosing whether to continue a long conversation (D-130). */
+  cold: Pick<ColdTalk, 'press'>;
   kick: (threadKey: string) => void;
   follow: (p: Promise<unknown>) => void;
 }
@@ -55,6 +58,8 @@ export class ReplyButtons {
     if (button === SEEN) return this.#o.acks.press(replyId, by);
     if (button === 'retry') return this.#retry(replyId, by);
     if (isAnswer(button)) return this.#o.choices.press(replyId, click);
+    const talk = talkOf(button);
+    if (talk) return this.#o.cold.press(replyId, talk, by);
     const asked = askedOf(button);
     if (asked) {
       // The outcome is written on this request's card, which is not replaced as a whole.
@@ -82,7 +87,8 @@ export class ReplyButtons {
     const { store, replies, abort, waits } = this.#o;
     const last = store.latest(replyId);
     // If something was approved while it was running, the turn to redo it is already queued and is canceled as well.
-    const queued = last?.status === 'pending';
+    // One that waits for a person before it starts is canceled the same way.
+    const queued = last?.status === 'pending' || last?.status === 'held';
     // The task is stopped, so what it waits for is not needed either. Followed pull requests stay until someone speaks
     // again (#held in wait-clock.ts).
     waits.cancel(replyId, by);
@@ -94,7 +100,10 @@ export class ReplyButtons {
     // Nothing is running; what there is to stop is following.
     if (!queued)
       return waits.unfollow(replyId, by, 'stopped') ? yes(tr`No longer following`) : no(tr`The task has ended`);
-    replies.update(replyId, (v) => end(v, { how: 'stopped', by: by.name }, 0));
+    replies.update(replyId, (v) => {
+      if (v.phase === 'held') v.waits = [];
+      end(v, { how: 'stopped', by: by.name }, 0);
+    });
     return yes(tr`Canceled`);
   }
 
@@ -109,6 +118,13 @@ export class ReplyButtons {
     const { paused, lapsed } = replies.view(replyId);
     if (!paused && !lapsed && !['failed', 'interrupted', 'stopped'].includes(last.status))
       return no(tr`The task is running`);
+    // It lapsed before it started (cold-talk.ts): nothing was done, so the same turn runs.
+    if (lapsed && last.status === 'rejected') {
+      store.setStatus(last.id, 'pending');
+      replies.proceed(replyId, tr`Continuing`);
+      kick(first.threadKey);
+      return yes(tr`Continuing`);
+    }
     const why = paused
       ? 'The limit of automatic rounds was reached, and the requester confirmed to continue'
       : lapsed

@@ -328,13 +328,16 @@ for (const [name, make] of drivers) {
       ['已合并', 'merged', Date.now() + 60_000, 'done'],
       ['早就有了，只是提到', 'open', 1, 'result'],
     ] as const)
-      it(`the PR in the result, ${what}: goes to ${kind}`, () =>
+      it(`the PR in the result, ${what}: goes to ${kind}, and is gone after 7 days only if that is settled`, () =>
         scene(
           () => `改好了：${PR}`,
-          async ({ ask, kinds, grants }) => {
+          async ({ ask, kinds, grants, db }) => {
             grants.register('forge', ['acme/order-service'], []);
             await ask('pm-bob', '修翻页', 1);
             assert.equal(await kinds('pm-bob'), kind);
+            db.exec("UPDATE turns SET created_at = '2020-01-01', started_at = '2020-01-01', ended_at = '2020-01-01'");
+            const later = kind === 'done' ? '' : kind;
+            assert.deepEqual([await kinds('pm-bob'), await kinds('pm-bob')], [later, later]);
           },
           { ...OPEN, state, checks: 'passed', createdAt },
         ));

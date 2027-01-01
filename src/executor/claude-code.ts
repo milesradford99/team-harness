@@ -10,9 +10,10 @@ import type { Agent, Ended, OnComputer, TurnJob } from './agent.ts';
 import { accountToolsOf, FEWER_SKILLS, NO_REPORTING, OFF, READ_BOTH, withoutSearch } from './claude-defaults.ts';
 import { type Failure, failureOf, thrown, unlessLockedOut } from './claude-failures.ts';
 import { ClaudeInput, ECHO } from './claude-input.ts';
-import { readMessage } from './claude-messages.ts';
+import { readMessage, sentIn } from './claude-messages.ts';
 import { ClaudePlan } from './claude-plan.ts';
 import { readClaudeLine } from './claude-record.ts';
+import { noteContext } from './context-size.ts';
 import { ownClaudeWindow } from './context-window.ts';
 import { reportDenials } from './denials.ts';
 import { directEnv, directProxy } from './direct-env.ts';
@@ -222,6 +223,7 @@ async function* run(job: TurnJob): AsyncGenerator<TurnEvent, Ended> {
     for await (const m of unlessLockedOut(refusedSaid(job), query({ prompt: input.messages(), options }))) {
       yield* input.watch(m);
       yield* readMessage(progress, m);
+      noteContext(p, sentIn(m));
       yield* plan.read(m);
       if (pictures.hidden && !pictures.told) {
         pictures.told = true;

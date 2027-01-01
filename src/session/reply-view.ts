@@ -27,8 +27,8 @@ export type Ending =
   | { how: 'stopped'; by: string };
 
 /**
- * queued: behind an earlier request in the same thread; working: a turn is running; held: the group is not enabled yet,
- * waiting for an admin;
+ * queued: behind an earlier request in the same thread; working: a turn is running; held: cannot start before a person
+ * enables the group, confirms the computer or chooses the conversation;
  * refused: not allowed here; ended: the last turn has ended, though it may still wait for approval.
  */
 export interface ReplyView {
@@ -73,9 +73,8 @@ export interface ReplyView {
   broke?: string;
   /** The title when the limit of continuing by itself is reached and the requester has to click "Continue". */
   paused?: string;
-  /** The agent asked something and waits for the requester's answer. */
+  /** The agent asked something and waits for an answer; offers: a message in the main chat passes that on (choices.ts). */
   asking?: Asking | undefined;
-  /** In the main chat: passes on a task's questions, with their options below (choices.ts). */
   offers?: true | undefined;
   /** The title when approval was not given. */
   denied?: string;
@@ -115,6 +114,11 @@ export const newView = (): ReplyView => ({
   ending: { how: 'ok' },
   workedMs: 0,
 });
+
+/** The id of the wait for the requester to choose the conversation (D-130). */
+export const COLD = 'cold';
+/** Not started, and waits for that choice. */
+export const choosing = (v: Pick<ReplyView, 'waits'>) => v.waits.some((w) => w.id === COLD);
 
 export const waitFor = (n: TicketNotice): Wait => ({ id: n.card.id, title: n.title, lines: n.lines });
 
@@ -239,7 +243,6 @@ function doing({ now, waits, unread, background }: ReplyView): Head {
   return { tone: 'waiting', title, lines: [...lines, what], buttons: [{ label: tr`Stop waiting`, value: 'stop' }] };
 }
 
-/** titled: has both a title bar and an answer. */
 function headOf(v: ReplyView, done: string, titled: boolean): Head {
   switch (v.phase) {
     case 'queued':

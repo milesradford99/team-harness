@@ -4,7 +4,7 @@ import type { Card, Question } from '../contracts/index.ts';
 import { plural, tr } from '../lang/index.ts';
 import type { TaskLine } from './front-prompt.ts';
 import { choosable } from './questions.ts';
-import { type ReplyView, render } from './reply-view.ts';
+import { choosing, type ReplyView, render } from './reply-view.ts';
 
 /** How many days finished tasks stay in the list. */
 export const LISTED_MS = 3 * 24 * 3600_000;
@@ -12,7 +12,7 @@ export const LISTED_MS = 3 * 24 * 3600_000;
  * After how long a stopped one counts as cold: Claude's subscription keeps the prompt cache for 1 hour, and continuing
  * after that has to write the whole conversation again (D-121).
  */
-const COLD_MS = 3600_000;
+export const COLD_MS = 3600_000;
 /**
  * How many steps the list shows and how many characters of the conclusion; one in a notice is to be passed on to
  * people, so it has more.
@@ -29,6 +29,7 @@ export function stateOf(v: ReplyView): State {
   if (v.phase === 'working') return { word: tr`In progress`, tone: 'working' };
   // Waiting for the group to be enabled, or for them to confirm the use of their own computer (D-85).
   const own = v.waits.some((w) => w.id.startsWith('use:computer:'));
+  if (choosing(v)) return { word: tr`Waiting for an answer`, tone: 'waiting' };
   if (v.phase === 'held')
     return { word: own ? tr`Waiting for confirmation` : tr`Waiting to be enabled`, tone: 'waiting' };
   if (v.phase === 'refused') return { word: tr`Not run`, tone: 'info' };
@@ -38,7 +39,7 @@ export function stateOf(v: ReplyView): State {
   if (v.waits.length) return { word: tr`Waiting for an approval`, tone: 'waiting' };
   if (v.paused) return { word: tr`Waiting for confirmation`, tone: 'waiting' };
   if (v.watching?.length) return { word: tr`Waiting`, tone: 'waiting' };
-  if (v.lapsed) return { word: tr`Approval lapsed`, tone: 'info' };
+  if (v.lapsed) return { word: tr`Lapsed`, tone: 'info' };
   return v.denied ? { word: tr`Not approved`, tone: 'info' } : { word: tr`Done`, tone: 'done' };
 }
 

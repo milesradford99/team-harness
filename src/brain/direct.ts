@@ -80,6 +80,12 @@ export function sessionRunOf(
   return direct && directRun(dataDir, { ...direct, ...(account ? { account } : {}) });
 }
 
+/** The directories of all accounts of this bot: an earlier conversation stays in the one it was in (D-105, D-130). */
+export function homesOf(dataDir: string, s: Settings | undefined, bot: string | undefined): string[] {
+  const { account, spares = [] } = directOf(s, bot) ?? {};
+  return [...(account ? [account] : []), ...spares].map((id) => accountHome(dataDir, id));
+}
+
 /** The working directory is gone. */
 function directProblem({ direct }: DirectSettings): Check | undefined {
   if (!direct.dir || statSync(direct.dir, { throwIfNoEntry: false })?.isDirectory()) return undefined;

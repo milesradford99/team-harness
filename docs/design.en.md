@@ -184,7 +184,7 @@ Every piece of text that goes into the context has a limit that a check verifies
 
 Context without a budget only grows, and every request pays for it. Content that changes goes into the message of the turn and not into the system prompt, so that tasks of the same group can share the cache. A group's own additions are at the end of the system prompt and stay the same while the cache lasts; a message tells of changes. The limit on the length of a conversation is a compromise between cost and forgetting, and can be adjusted per bot.
 
-**Decisions**: D-84, D-106, D-111, D-121, D-128
+**Decisions**: D-84, D-106, D-111, D-121, D-128, D-130
 **Guaranteed by**: `scripts/governance/prompt-limits.ts`, `test/contracts/prompts.test.ts`, `src/executor/context-window.test.ts`
 
 ## 5. Agents and models
@@ -376,4 +376,4 @@ What has been published cannot be taken back, so it has to be stopped before it 
 - **When adding a decision**, add its number to the "Decisions" of the principle it belongs to. If none fits, it may only be a detail inside a module, or a new principle may be needed.
 - **When adding a principle**, write "Guaranteed by" first. If no check can be written, explain why and mark it "review"; there should be as few of these as possible.
 
-<!-- English version of docs/design.md at 29e783e9eeb8 -->
+<!-- English version of docs/design.md at d1da240ac82d -->

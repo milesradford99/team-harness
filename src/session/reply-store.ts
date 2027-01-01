@@ -10,6 +10,13 @@ import { newView, type ReplyView } from './reply-view.ts';
 const lastPart = (x: string) => `replace(${x}, rtrim(${x}, replace(${x}, ':', '')), '')`;
 const IS_MESSAGE = `${lastPart('ref')} = ${lastPart('?1')} AND (ref = ?1 OR substr(ref, -length(?1) - 1) = ':' || ?1)`;
 
+const count = (list: string) => `COALESCE(json_array_length(view_json, '$.${list}'), 0)`;
+/** Running, or waiting for someone or something. */
+const BUSY = `view_json ->> '$.phase' != 'ended' OR ${count('waits')} + ${count('watching')} > 0`;
+/** What kindOf (inbox-kinds.ts) counts as done without asking about the pull request. */
+const SETTLED = `view_json ->> '$.phase' = 'refused' OR view_json ->> '$.phase' = 'ended' AND
+  (view_json ->> '$.ending.how' = 'stopped' OR view_json ->> '$.seen' AND NOT (${BUSY}))`;
+
 /** A card: its current state and which message in the channel it is on; without a ref it was never sent. */
 export interface Kept {
   view: ReplyView;
@@ -30,7 +37,8 @@ export class ReplyStore {
     CREATE TABLE IF NOT EXISTS past_replies (ref TEXT PRIMARY KEY, id INTEGER NOT NULL, said TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS replies_by_message ON replies (${lastPart('ref')});
     CREATE INDEX IF NOT EXISTS past_replies_by_message ON past_replies (${lastPart('ref')});
-    CREATE INDEX IF NOT EXISTS past_replies_by_id ON past_replies (id)`);
+    CREATE INDEX IF NOT EXISTS past_replies_by_id ON past_replies (id);
+    CREATE INDEX IF NOT EXISTS replies_unsettled ON replies ((${BUSY})) WHERE (${SETTLED}) IS NOT TRUE`);
   }
 
   load(id: number): Kept {
@@ -62,6 +70,17 @@ export class ReplyStore {
       .prepare(sql)
       .all(threadKey)
       .map((r) => Number(r.id));
+  }
+
+  /** Those that are not settled, and whether they are running or waiting. Read from the index alone. */
+  unsettled(): Map<number, boolean> {
+    const sql = `SELECT id, (${BUSY}) AS busy FROM replies WHERE (${SETTLED}) IS NOT TRUE`;
+    return new Map(
+      this.#db
+        .prepare(sql)
+        .all()
+        .map((r) => [Number(r.id), !!r.busy]),
+    );
   }
 
   /** Those waiting for someone. */

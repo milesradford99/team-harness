@@ -4,7 +4,7 @@
 import { tr } from '../../../lang/index.ts';
 import { botsOf, botTitle } from '../bots.ts';
 import { type Part, type Screen, settingsOf, type View } from '../context.ts';
-import { activity, historyOf, isGroup, resourcesOf, turnsOf } from '../data.ts';
+import { activity, countOf, historyOf, isGroup, resourcesOf, turnsOf, useOf } from '../data.ts';
 import { enter, type GroupLine, groupsOf, type Lost, openButton, openedIn, type Presence } from '../groups-list.ts';
 import { type Html, html, stamp, table, trHtml } from '../html.ts';
 import { alert, button, careful, field, form, later, more, press, select } from '../ui.ts';
@@ -29,13 +29,13 @@ function state({ external, bots }: GroupLine, many: boolean): Html {
 
 /** What Feishu says, plus those on record that the bot is no longer in. */
 export const groupList: Part = async (w) => {
-  const turns = turnsOf(w);
-  const used = activity(turns, (t) => t.group);
+  const use = useOf(w);
+  const used = activity(use, (u) => u.group);
   const lost: Lost[] = [];
   const live = await groupsOf(w, lost).catch((e: Error) => e);
   const bad = live instanceof Error || lost.length > 0;
   const now: Known[] = live instanceof Error ? [] : live.map((g) => ({ key: `feishu:${g.id}`, name: g.name, line: g }));
-  const names = new Names(w, turns);
+  const names = new Names(w, use);
   const opened = historyOf(w)
     .current()
     .filter((e) => e.relation === 'reader')
@@ -113,9 +113,8 @@ function useRow(group: string, b: Presence, many: boolean): Html {
 
 export const groupPage: View = (w, { rest = '' }): Screen | undefined => {
   if (!isGroup(rest)) return undefined;
-  const turns = turnsOf(w);
-  const names = new Names(w, turns);
-  const mine = turns.filter((t) => t.group === rest);
+  const names = new Names(w);
+  const total = countOf(w, { group: rest });
   const opened = openedIn(w);
   const all = botsOf(w);
   // In direct mode groups need not be enabled.
@@ -149,6 +148,6 @@ ${card(
     )
   }`,
 )}
-${card(tr`Recent tasks`, turnTable(w, mine.slice(0, 20), names, 'group'), mine.length > 20 && html`<a href="sessions?group=${encodeURIComponent(rest)}">${trHtml`View all ${mine.length}`}</a>`)}`,
+${card(tr`Recent tasks`, turnTable(w, turnsOf(w, { group: rest, limit: 20 }), names, 'group'), total > 20 && html`<a href="sessions?group=${encodeURIComponent(rest)}">${trHtml`View all ${total}`}</a>`)}`,
   };
 };

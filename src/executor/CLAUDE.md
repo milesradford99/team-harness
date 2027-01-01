@@ -73,13 +73,15 @@
 - `move-record.ts`：换账号时把一个会话的对话记录搬到另一个账号的目录里，搬之前、搬完都核对（D-105）
 - `past.ts`：主聊天换新会话时留下旧会话的对话记录，到期删除
 - `harness-submit.ts`：改动怎么交进 Harness 仓库：提 PR，或者推送到存在本机的那一份（D-87）
-- `record.ts`：读一个会话的对话记录给后台看，把工具的结果和子 agent 的记录接上
+- `record.ts`：读一个会话的对话记录给后台看：找到有哪几份，按时间接起来
+- `record-entries.ts`：把一份对话记录变成一条条内容：工具的结果接上调用，读子 agent 的记录；也给智能体查以前的对话用（D-130）
 - `record-types.ts`：记录里的一条是什么，各种 agent 通用
 - `claude-record.ts`：认 Claude Code 对话记录里的一行
 - `antigravity-record.ts`：认 Antigravity 对话记录里的一行
 - `pi-record.ts`：认 Pi 对话记录里的一行
 - `takeover.ts`：人工接管：把转录拷给接手的人，做完拷回来
 - `sdk-usage.ts`：agent 自己统计的每轮用量，记下来和模型中继的账本对账
+- `context-size.ts`：对话有多长、最后一次用是什么时候：每次模型请求时记下（D-130）
 - `denials.ts`：把被网关拒绝的原因在工具调用结束时交给模型
 - `on-computer.ts`：把整个智能体搬到成员的电脑上跑一轮（D-85）：放什么过去、告诉智能体它在哪、模型请求怎么判
 - `computer-hands.ts`：直连模式里智能体留在本机，隔着连接操作成员的电脑：起那边的程序、收发请求、停止（D-95）

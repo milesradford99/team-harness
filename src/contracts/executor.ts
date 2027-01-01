@@ -167,6 +167,23 @@ export interface PlanLimit {
   models?: string;
 }
 
+/** The conversation as of the agent's last model request (D-130). */
+export interface LastContext {
+  /** How long it was, in tokens: everything that request sent, cached or not. */
+  tokens: number;
+  /** When the model answered it (ms). */
+  at: number;
+}
+
+/** An entry in the record of an earlier conversation, for the agent to look things up (D-130). */
+export interface PastEntry {
+  /** NaN if the record does not say. */
+  at: number;
+  /** received: what it was sent; said: what it answered; tool: a call with its result; summary: of a long conversation. */
+  kind: 'received' | 'said' | 'tool' | 'summary';
+  text: string;
+}
+
 export type TurnEvent =
   /**
    * The agent gave the id of this session. Recorded at the very start, so that the next turn can resume even if this
@@ -280,6 +297,16 @@ export interface Executor {
    * Unless it is ok, do not pass resume: start a new session and give it the thread's history from the start.
    */
   transcript(sessionKey: string, sessionId: string): 'ok' | 'missing' | 'changed';
+  /**
+   * How long this session's conversation is and when it was last used, to tell what continuing it costs (D-130).
+   * Missing if not known.
+   */
+  lastContext(sessionKey: string): LastContext | undefined;
+  /**
+   * What is in the record of an earlier conversation of this session, oldest first (D-130). The agent could have
+   * changed it, so it is only for reference (INV-05). Empty if it is gone, or kept on a member's computer.
+   */
+  past(sessionKey: string, sessionId: string): PastEntry[];
   /**
    * Runs a turn: starts a process, runs until the agent has finished speaking, then ends the whole process group
    * (D-30).

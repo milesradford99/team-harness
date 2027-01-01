@@ -3,12 +3,21 @@
 import { AGENT_NAMES, type AgentKind } from '../../../config/index.ts';
 import { tr } from '../../../lang/index.ts';
 import { isPrivate } from '../../../policy/index.ts';
-import { type PastTask, type PastTurn, pastTasks, pastTurns, scheduleTitle, whyNot } from '../../../session/index.ts';
+import {
+  type PastTask,
+  type PastTurn,
+  type PastTurnQuery,
+  pastSessions,
+  pastTasks,
+  pastTurns,
+  scheduleTitle,
+  whyNot,
+} from '../../../session/index.ts';
 import { botsOf, botTitle } from '../bots.ts';
 import type { Part as Fragment, Screen, View, Web } from '../context.ts';
-import { FIRST, filterTurns, keyOf, requestCounts, scheduleOf, turnsOf, usageOf } from '../data.ts';
+import { DAY, FIRST, hasTurns, keyOf, requestCounts, scheduleOf, turnsOf, usageOf, useOf } from '../data.ts';
 import { type Html, html, type Part, stamp, table, trHtml, when } from '../html.ts';
-import { recordOf, type Section, type Session, sectionsOf, sessionsOf } from '../sessions.ts';
+import { recordOf, runningOf, type Section, type Session, sectionsOf, sessionsOf } from '../sessions.ts';
 import { alert, copy } from '../ui.ts';
 import {
   block,
@@ -71,8 +80,8 @@ function row(
 }
 
 export const sessionsPage: View = (w, { q }): Screen => {
-  const all = turnsOf(w);
-  const names = new Names(w, all);
+  const use = useOf(w);
+  const names = new Names(w, use);
   const get = (k: string) => q.get(k)?.trim() ?? '';
   const f = {
     text: get('text'),
@@ -82,9 +91,17 @@ export const sessionsPage: View = (w, { q }): Screen => {
     bot: get('bot'),
     days: Number(get('days')) || 0,
   };
-  const whole = new Map(sessionsOf(all).map((s) => [s.key, s]));
-  const found = sessionsOf(filterTurns(all, f));
-  const { list, at } = pageOf(found, q);
+  const wanted: PastTurnQuery = {
+    ...{ text: f.text, group: f.group, person: f.person },
+    status: f.status ? [f.status] : undefined,
+    bot: f.bot === FIRST ? '' : f.bot || undefined,
+    since: f.days ? Date.now() - f.days * DAY : undefined,
+  };
+  const found = hasTurns(w) ? pastSessions(w.state.db, wanted) : [];
+  const { list: sessionKeys, at } = pageOf(found, q);
+  // The turns are only loaded for the sessions on this page.
+  const list = sessionsOf(turnsOf(w, { ...wanted, sessionKeys }));
+  const whole = new Map(sessionsOf(turnsOf(w, { sessionKeys })).map((s) => [s.key, s]));
   const counts = requestCounts(
     w,
     list.flatMap((s) => s.turns),
@@ -97,7 +114,7 @@ export const sessionsPage: View = (w, { q }): Screen => {
   const choices = (keys: string[]) =>
     [...new Set(keys)].map((k): [string, string] => [k, names.of(k)]).sort((a, b) => a[1].localeCompare(b[1], 'zh'));
   // Not needed with only one bot; deleted ones can still be filtered.
-  const bots = [...new Set([...botsOf(w).map((b) => b.id), ...all.map((t) => t.bot)])].map((id): [string, string] => [
+  const bots = [...new Set([...botsOf(w).map((b) => b.id), ...use.map((u) => u.bot)])].map((id): [string, string] => [
     id ?? FIRST,
     botTitle(w, id),
   ]);
@@ -109,8 +126,8 @@ export const sessionsPage: View = (w, { q }): Screen => {
     body: html`${filters(
       'sessions',
       search('text', f.text, tr`Search the content of tasks`),
-      pickOne('person', tr`All members`, choices(all.map((t) => keyOf(t.commander))), f.person),
-      pickOne('group', tr`All groups`, choices(all.map((t) => t.group)), f.group),
+      pickOne('person', tr`All members`, choices(use.map((u) => u.person)), f.person),
+      pickOne('group', tr`All groups`, choices(use.map((u) => u.group)), f.group),
       many && pickOne('bot', tr`All bots`, bots, f.bot),
       pickOne('status', tr`All states`, STATUSES, f.status),
       pickOne('days', tr`Any time`, DAYS, get('days')),
@@ -119,8 +136,8 @@ export const sessionsPage: View = (w, { q }): Screen => {
 };
 
 const talk = (w: Web, turns: PastTurn[], all: boolean): Talk => ({
-  ...{ w, turns, all, names: new Names(w, turns), tasks: pastTasks(w.state.db) },
-  usage: new Map(usageOf(w).map((u) => [u.turnId, u])),
+  ...{ w, turns, all, names: new Names(w), tasks: pastTasks(w.state.db) },
+  usage: new Map(usageOf(w, { sessionKey: turns[0]?.sessionKey }).map((u) => [u.turnId, u])),
 });
 
 /** A running turn is fetched every now and then; the whole page reloads once it has ended. */
@@ -129,7 +146,7 @@ export const livePart: Fragment = (w, { q }) => {
   const [t] = pastTurns(w.state.db, { id });
   if (t?.status !== 'running') return { go: t ? `sessions/${t.sessionKey}?turn=${id}` : 'sessions' };
   const turns = pastTurns(w.state.db, { sessionKey: t.sessionKey, limit: -1 }).reverse();
-  const all = sectionsOf(turns, recordOf(w, { key: t.sessionKey, turns }, false).entries);
+  const all = sectionsOf(turns, runningOf(w, { key: t.sessionKey, turns }));
   return live(talk(w, turns, false), all.find((s) => s.turn?.id === id) ?? { turn: t, entries: [] });
 };
 
@@ -182,7 +199,7 @@ export const sessionPage: View = (w, { rest = '', q }): Screen | undefined => {
   const turns = pastTurns(w.state.db, { sessionKey: rest, limit: -1 }).reverse();
   if (!turns.length) return undefined;
   const session: Session = { key: rest, turns };
-  const record = recordOf(w, session, true);
+  const record = recordOf(w, session);
   const all = sectionsOf(turns, record.entries);
   const open = q.get('open') === 'all';
   const k = talk(w, turns, open);

@@ -114,14 +114,14 @@ function limit(j: PastJob): Part {
  * Which thread it was started in: tasks from the front have a name; for others the first message of the thread is the
  * title, as in the task records.
  */
-function origins(w: Web) {
-  const turns = turnsOf(w);
+function origins(w: Web, jobs: PastJob[]) {
+  const turns = turnsOf(w, { ids: jobs.map((j) => j.turnId) });
   const byId = new Map(turns.map((t) => [t.id, t]));
-  // Newest first, and later ones overwrite earlier ones, so what remains is the first turn.
-  const first = new Map(turns.map((t) => [t.threadKey, t]));
+  const firsts = turnsOf(w, { sessionKeys: turns.map((t) => t.sessionKey), first: true });
+  const first = new Map(firsts.map((t) => [t.threadKey, t]));
   const tasks = new Map(pastTasks(w.state.db).map((t) => [t.threadKey, t.title]));
   return {
-    names: new Names(w, turns),
+    names: new Names(w),
     turnOf: (j: PastJob) => byId.get(j.turnId),
     titleOf: (t: PastTurn) => tasks.get(t.threadKey) ?? firstLine((first.get(t.threadKey) ?? t).prompt),
   };
@@ -144,8 +144,8 @@ function row(j: PastJob, seen: Seen | undefined, { names, turnOf, titleOf }: Ori
 }
 
 export const backgroundPage: View = async (w, { q }): Promise<Screen> => {
-  const from = origins(w);
   const all = jobsOf(w);
+  const from = origins(w, all);
   const get = (k: string) => q.get(k)?.trim() ?? '';
   const f = { text: get('text').toLowerCase(), kind: get('kind'), person: get('person'), state: get('state') };
   const personOf = (j: PastJob) => {
@@ -215,7 +215,7 @@ export const backgroundLog: Fragment = (w, { q }) => {
 export const jobPage: View = async (w, { rest = '' }): Promise<Screen | undefined> => {
   const j = jobOf(w, rest);
   if (!j) return undefined;
-  const { names, turnOf, titleOf } = origins(w);
+  const { names, turnOf, titleOf } = origins(w, [j]);
   const t = turnOf(j);
   const seen = await look(w, j);
   // Those that were not stopped last time.

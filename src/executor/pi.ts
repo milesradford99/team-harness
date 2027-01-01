@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import type { Question, TurnEvent, TurnTool } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import type { Agent, Ended, TurnJob } from './agent.ts';
+import { noteContext } from './context-size.ts';
 import { piWindow } from './context-window.ts';
 import { takeDenials } from './denials.ts';
 import { directEnv } from './direct-env.ts';
@@ -144,10 +145,11 @@ const textOf = (m: Message) =>
 
 /** What Pi says during a turn: progress, the final answer and usage. */
 class Listener {
-  readonly #progress = new Progress();
+  readonly progress = new Progress();
   readonly #notes: string[];
   readonly #denials: string[];
   readonly #tools: TurnTool[];
+  readonly #paths: TurnJob['paths'];
   readonly #answer: (id: string, value: string) => void;
   readonly notesRead = new Set<string>();
   #unseen = false;
@@ -159,9 +161,10 @@ class Listener {
   /** The agent asked a question, so the turn ends here. */
   asked: Question[] | undefined;
 
-  constructor({ req, denials }: TurnJob, answer: (id: string, value: string) => void) {
+  constructor({ req, denials, paths }: TurnJob, answer: (id: string, value: string) => void) {
     this.#notes = (req.workspace?.notes ?? []).map((f) => f.path);
     this.#denials = denials;
+    this.#paths = paths;
     this.#tools = req.tools ?? [];
     this.#answer = answer;
   }
@@ -169,7 +172,7 @@ class Listener {
   read(e: PiEvent): TurnEvent[] {
     switch (e.type) {
       case 'message_start':
-        return e.message.role === 'assistant' ? this.#progress.message() : [];
+        return e.message.role === 'assistant' ? this.progress.message() : [];
       case 'message_update':
         return this.#update(e.assistantMessageEvent);
       case 'message_end':
@@ -179,7 +182,7 @@ class Listener {
         const given = this.#tools.some((t) => t.name === e.toolName);
         const name = given ? claudeName(e.toolName) : (TOOLS[e.toolName] ?? e.toolName);
         noteReads(name, e.args, this.#notes, this.notesRead);
-        return this.#progress.calls([{ id: e.toolCallId, name, input: e.args }]);
+        return this.progress.calls([{ id: e.toolCallId, name, input: e.args }]);
       }
       case 'tool_execution_end':
         if (this.#unseen || !e.result?.details?.imageUnsupportedByModel) return [];
@@ -217,26 +220,23 @@ class Listener {
   }
 
   #update(u: { type: string; delta?: string }): TurnEvent[] {
-    if (u.type === 'text_start') this.#progress.block();
-    return u.type === 'text_delta' ? this.#progress.text(u.delta ?? '') : [];
+    if (u.type === 'text_start') this.progress.block();
+    return u.type === 'text_delta' ? this.progress.text(u.delta ?? '') : [];
   }
 
   #count(m: Message) {
     this.last = m;
     const { usage: u } = m;
     if (!u) return;
+    const sent = { input: u.input, cacheRead: u.cacheRead, cacheCreation: u.cacheWrite };
+    noteContext(this.#paths, sent);
     this.spent.push({
       model: [m.provider, m.model].filter(Boolean).join('/'),
-      input: u.input,
+      ...sent,
       output: u.output,
-      cacheRead: u.cacheRead,
-      cacheCreation: u.cacheWrite,
-      searches: 0,
-      costUsd: u.cost?.total ?? 0,
+      ...{ searches: 0, costUsd: u.cost?.total ?? 0 },
     });
   }
-
-  questions = (asked: Question[]): TurnEvent[] => this.#progress.asked(asked, this.notesRead);
 
   failure(): { error: string; said: string } | undefined {
     const { last, refused } = this;
@@ -284,7 +284,7 @@ async function* run(job: TurnJob): AsyncGenerator<TurnEvent, Ended> {
   recordSpent(p.sdkUsage, req.turnId, heard.spent);
   if (req.signal?.aborted) return { type: 'ended', sessionId, outcome: 'stopped' };
   if (heard.asked) {
-    yield* heard.questions(heard.asked);
+    yield* heard.progress.asked(heard.asked, heard.notesRead);
     return { type: 'ended', sessionId, outcome: 'ok' };
   }
   const failed = heard.failure();

@@ -2,6 +2,7 @@
 // the session layer and encrypts the answer. Access is not decided here:
 // the session layer uses the same entry as for clicks and messages in the chat, and this only says who it is and what
 // was clicked.
+import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { ChannelAdapter, Identity, Inbox, InboxDetail, TaskPageDesk, ThreadRef } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
@@ -124,13 +125,18 @@ class TaskPageService implements TaskPage {
 
   #clock = () => ({ now: this.#now(), zone: this.#o.zone?.() });
 
-  async #reply(from: Device, fromLink: boolean, { op, at, ask }: Request): Promise<Reply> {
+  async #reply(from: Device, fromLink: boolean, { op, at, ask, have }: Request): Promise<Reply> {
     this.#once(`${from.id}:${op}`, at);
     if (typeof op !== 'string' || typeof ask !== 'object') throw new Refused('no', FAILED);
     if (fromLink !== (ask.do === 'enroll')) throw new Refused('no', FAILED);
     const value =
       ask.do === 'enroll' ? await this.#enroll(from, ask) : await this.#do(from, ask, `task-page:${from.id}:${op}`);
-    return { ...this.#clock(), ok: true, value };
+    // The page asks these two every few seconds, and mostly nothing has changed.
+    if (ask.do !== 'list' && ask.do !== 'open') return { ...this.#clock(), ok: true, value };
+    const tag = createHash('sha256')
+      .update(JSON.stringify(value) ?? '')
+      .digest('hex');
+    return { ...this.#clock(), ok: true, tag, ...(tag === have ? {} : { value }) };
   }
 
   #once(op: string, at: number) {

@@ -14,11 +14,14 @@ const formatOf = (timeZone: string | undefined) =>
   });
 let zone: string | undefined;
 let format = formatOf(undefined);
+/** How far the clock there is ahead of UTC in a minute. Asking the browser takes long, and every row asks several times. */
+const ahead = new Map<number, number>();
 export const zoneNow = () => zone;
 /** Times are written in this zone from now on (D-129); without one, or if this browser does not know it, in its own. */
 export function useZone(name: string | undefined) {
   if (name === zone) return;
   zone = name;
+  ahead.clear();
   try {
     format = formatOf(name);
   } catch {
@@ -28,12 +31,18 @@ export function useZone(name: string | undefined) {
 
 /** What calendar and clock show there at that moment, to be read from the UTC fields. */
 function wallOf(at: number): Date {
+  const minute = Math.floor(at / MINUTE);
+  const known = ahead.get(minute) ?? aheadAt(minute * MINUTE);
+  ahead.set(minute, known);
+  return new Date(at + known);
+}
+function aheadAt(at: number): number {
   const p = Object.fromEntries(format.formatToParts(at).map((x) => [x.type, Number(x.value)])) as Record<
     string,
     number
   >;
   const { year = 0, month = 1, day, hour, minute, second } = p;
-  return new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  return Date.UTC(year, month - 1, day, hour, minute, second) - at;
 }
 
 /** When it is this hour there, that many days after the day of at. */
@@ -55,10 +64,9 @@ export const daysFrom = (at: number, now: number) => {
   return a - b;
 };
 
+const DATE = new Intl.DateTimeFormat(language, { timeZone: 'UTC', month: 'short', day: 'numeric' });
 const DAYS: Record<number, string> = { [-1]: tr`Yesterday`, 0: tr`Today`, 1: tr`Tomorrow` };
-const dayOf = (at: number, now: number) =>
-  DAYS[daysFrom(at, now)] ??
-  wallOf(at).toLocaleDateString(language, { timeZone: 'UTC', month: 'short', day: 'numeric' });
+const dayOf = (at: number, now: number) => DAYS[daysFrom(at, now)] ?? DATE.format(wallOf(at));
 
 export function ago(at: number, now: number): string {
   const past = now - at;
