@@ -98,8 +98,8 @@ export class InboxStore {
   }
 
   /**
-   * Requests whose pull request was merged or closed, and the turn that was about. The platform does not have to be
-   * asked about them again each time the service starts.
+   * Requests that were settled when last looked at without anyone clicking, mostly because the pull request was merged,
+   * and the turn that was about. The platform is not asked about them again each time the service starts.
    */
   settled(): Map<number, number> {
     const rows = this.#db.prepare('SELECT reply_id, basis FROM inbox_settled').all();

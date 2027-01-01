@@ -41,8 +41,10 @@ export type Refusal = 'clock' | 'repeat' | 'no';
 export type Reply = {
   now: number;
   zone?: string | undefined;
-} & /** tag: what identifies this value. Without a value it is still the one the page has. */
-({ ok: true; tag?: string; value?: unknown } | { ok: false; why: Refusal; text: string });
+} /** tag: what identifies this value. Without a value it is still the one the page has. */ & (
+  | { ok: true; tag?: string; value?: unknown }
+  | { ok: false; why: Refusal; text: string }
+);
 
 export interface List {
   name: string;
