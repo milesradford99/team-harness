@@ -38,7 +38,7 @@ export function stateOf(v: ReplyView): State {
   if (v.waits.length) return { word: tr`Waiting for an approval`, tone: 'waiting' };
   if (v.paused) return { word: tr`Waiting for confirmation`, tone: 'waiting' };
   if (v.watching?.length) return { word: tr`Waiting`, tone: 'waiting' };
-  if (v.lapsed) return { word: tr`Approval lapsed`, tone: 'info' };
+  if (v.lapsed) return { word: tr`Lapsed`, tone: 'info' };
   return v.denied ? { word: tr`Not approved`, tone: 'info' } : { word: tr`Done`, tone: 'done' };
 }
 

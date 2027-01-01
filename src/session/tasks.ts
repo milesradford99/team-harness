@@ -154,7 +154,7 @@ export class Tasks {
       const { name } = store.turn(last.replyId)?.commander ?? last.commander;
       return `Passed on to #${task.id}. It is working on a request from ${name}, so this message is queued as a separate round.`;
     }
-    const asks = this.#o.cold.asks(last);
+    const asks = this.#o.cold.asks({ ...last, commander: said.commander });
     kick(task.threadKey);
     if (asks)
       return `Passed on to #${task.id}, but it has not started. Its earlier conversation is long and was idle for a while, so a card in its thread asks ${said.commander.name} to choose between a new conversation and the earlier one. Tell them to choose there, since only they can. You will be notified when it is done.`;

@@ -49,7 +49,7 @@ describe('both channels at once', { concurrency: true }, () => {
       const ended = (t: Pick<Scene, 'executor'>, n: number) =>
         until(`turn ${n} ends`, () => !!t.executor.turns[n - 1]?.end);
 
-      it('INV-03: only the requester can choose. A new conversation has no earlier session but the messages of the thread; the earlier one is resumed, and one choice counts for everything waiting, until the next long pause', () =>
+      it('INV-03: only the requester can choose. A new conversation has no earlier session but the messages of the thread; the earlier one is resumed. Nobody chooses for others, whose question goes away once the conversation is in use again', () =>
         scene(async (t) => {
           const { d, executor, sessions, idle, say, held } = t;
           await say('修翻页');
@@ -83,17 +83,32 @@ describe('both channels at once', { concurrency: true }, () => {
           await until('asks', () => held() === 1);
           await say('标题用英文', 'qa-amy');
           await until('asks for both', () => held() === 2 && cards() >= before + 2);
+          // The model has not answered in amy's turn, so pm-bob still has to choose for himself.
           await d.click('a', 'qa-amy', 'talk:keep');
+          await ended(t, 3);
+          await sessions.idle();
+          assert.equal(executor.turns[2]?.commander.name, 'qa-amy');
+          assert.deepEqual([executor.turns.length, held()], [3, 1]);
+          await say('再补一句', 'qa-amy');
           await ended(t, 4);
           await sessions.idle();
+          assert.equal(held(), 1, 'her own choice still counts for her');
+          // Once it has answered, loading it again costs little, and his turn starts without a click.
+          executor.act = async () => idle(0, 0);
+          await say('好了', 'qa-amy');
+          await ended(t, 6);
+          await sessions.idle();
+          executor.act = undefined;
+          assert.equal(executor.turns[5]?.commander.name, 'pm-bob');
+          assert.match(said(d, 'a'), /这段对话已重新用起来，无需再选/);
           for (const r of executor.turns.slice(2)) assert.equal(r.resume, `s-${r.sessionKey}`);
           idle(0, 2);
           await say('看看进度');
           await until('asks again', () => said(d, 'a').includes('这个任务已停了 2 小时'));
-          assert.equal(executor.turns.length, 4);
+          assert.equal(executor.turns.length, 6);
           Object.assign(executor, { transcript: () => 'missing' });
           await say('算了', 'qa-amy');
-          await until('one that cannot be continued anyway starts without asking', () => executor.turns.length === 5);
+          await until('one that cannot be continued anyway starts without asking', () => executor.turns.length > 6);
         }));
 
       it('passed on by the front and sent by another task: both hear that the requester has to choose first; the front can cancel all of it', () =>
@@ -160,6 +175,17 @@ describe('both channels at once', { concurrency: true }, () => {
           db.prepare('UPDATE replies SET view_json = ?').run(JSON.stringify(view));
           await until('lapses', () => said(d, 'a').includes('7 天内没有选择，任务未执行'));
           assert.equal(executor.turns.length, 1);
+          // The channel still talks to the process before the restart.
+          const { commander: by, turnId } = executor.turns[0] as TurnRequest;
+          const click = (button: string) =>
+            again.handlers.click({ id: button, card: `reply:${turnId}`, button, by } as never);
+          assert.ok(click('retry').ok);
+          await until('asks again', () => t.held() === 1);
+          idle(0, 0);
+          assert.ok(click('talk:keep').ok);
+          await ended(t, 2);
+          assert.doesNotMatch(executor.turns[1]?.prompt ?? '', /The last run stopped/, 'nothing was started before');
+          await again.idle();
           again.stop();
         }));
     });

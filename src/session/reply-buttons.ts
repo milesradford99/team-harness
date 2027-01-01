@@ -115,9 +115,16 @@ export class ReplyButtons {
     const { paused, lapsed } = replies.view(replyId);
     if (!paused && !lapsed && !['failed', 'interrupted', 'stopped'].includes(last.status))
       return no(tr`The task is running`);
+    // It lapsed before it started (cold-talk.ts): nothing was done, so the same turn runs.
+    if (lapsed && last.status === 'rejected') {
+      store.setStatus(last.id, 'pending');
+      replies.proceed(replyId, tr`Continuing`);
+      kick(first.threadKey);
+      return yes(tr`Continuing`);
+    }
     const why = paused
       ? 'The limit of automatic rounds was reached, and the requester confirmed to continue'
-      : lapsed && last.status !== 'interrupted'
+      : lapsed
         ? 'Nobody handled the access request and it lapsed, so the requester asked to request it again'
         : 'The last run stopped before the task was finished';
     const prompt = `${why}. Finish the task and answer the question in full. The original command:\n${first.prompt}`;

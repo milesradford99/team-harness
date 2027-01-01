@@ -25,10 +25,11 @@ const HOUR_MS = 3600_000;
 
 /** new: start over in the same thread; keep: go on with the earlier conversation. */
 export type Talk = 'new' | 'keep';
-/** What was chosen, and for the conversation as of which model request. */
+/** What was chosen, by whom, and for the conversation as of which model request. */
 export interface Chosen {
   talk: Talk;
   at: number;
+  by: Identity;
 }
 
 const BUTTON = 'talk:';
@@ -55,11 +56,11 @@ function pause(ms: number): string {
   return hours === 1 ? tr`an hour` : tr`${hours} hours`;
 }
 
-/** What the card asks. halfway: recommend the earlier conversation instead of a new one. */
+/** What the card asks. halfway is only mentioned: whether the earlier conversation is still needed is for people to say. */
 export function question({ tokens, at }: LastContext, halfway: boolean, now = Date.now()): Wait {
-  const choices = [
-    { label: tr`Start a new conversation`, value: `${BUTTON}new`, recommended: !halfway },
-    { label: tr`Continue the earlier one`, value: `${BUTTON}keep`, recommended: halfway },
+  const buttons = [
+    { label: tr`Start a new conversation`, value: `${BUTTON}new` },
+    { label: tr`Continue the earlier one`, value: `${BUTTON}keep` },
   ];
   return {
     id: COLD,
@@ -70,10 +71,7 @@ export function question({ tokens, at }: LastContext, halfway: boolean, now = Da
       ...(halfway ? [tr`The last run stopped halfway, so some progress may only be in the earlier conversation.`] : []),
     ],
     at: now,
-    here: {
-      buttons: choices.map(({ recommended, ...b }) => (recommended ? { ...b, style: 'primary' } : b)),
-      panels: [],
-    },
+    here: { buttons, panels: [] },
   };
 }
 
@@ -86,6 +84,7 @@ export interface ColdTalkOptions {
   replies: Replies;
   bots: Bots;
   channel: ChannelAdapter;
+  busy: (threadKey: string) => boolean;
   kick: (threadKey: string) => void;
   follow: (p: Promise<unknown>) => void;
   remind: (replyId: number) => Promise<void>;
@@ -100,15 +99,16 @@ export class ColdTalk {
     this.#o = o;
   }
 
-  /** The long conversation this turn would load again, if nobody has chosen yet. */
-  asks(turn: Pick<Turn, 'threadKey' | 'thread'> & { id?: number }): LastContext | undefined {
+  /** The long conversation this turn would load again, if its requester has not chosen yet. */
+  asks(turn: Pick<Turn, 'threadKey' | 'thread' | 'commander'> & { id?: number }): LastContext | undefined {
     const { store, bots } = this.#o;
     const topic = store.topic(turn.threadKey);
     // The front has a session of its own that is replaced every day (D-69).
-    if (!turn.thread.thread || !topic?.agentSessionId) return undefined;
+    if (!turn.thread.thread || !topic?.agentSessionId || !bots.serves(turn.thread)) return undefined;
     const executor = bots.of(turn);
     const last = executor.lastContext(topic.sessionKey);
-    if (!last || !isCold(last) || choiceFor(topic.chosen, last)) return undefined;
+    if (!last || !isCold(last)) return undefined;
+    if (topic.chosen && choiceFor(topic.chosen, last) && sameOne(topic.chosen.by, turn.commander)) return undefined;
     // If it cannot be continued anyway, a new one starts without asking (turn-runner.ts).
     const usable =
       topic.agent === executor.agent && executor.transcript(topic.sessionKey, topic.agentSessionId) === 'ok';
@@ -135,43 +135,59 @@ export class ColdTalk {
   }
 
   /**
-   * Someone chose. It uses the requester's quota and access, so only they can (INV-03). Everything in this thread that
-   * waits for the same choice continues.
+   * Someone chose. It uses the requester's quota and access, so only they can, and only for what they said themselves
+   * (INV-03).
    */
   press(replyId: number, talk: Talk, by: Identity): CardFeedback {
-    const { store, replies, bots, kick } = this.#o;
+    const { store, replies } = this.#o;
     const turn = store.latest(replyId);
     if (!turn || !choosing(replies.view(replyId))) return no(tr`This was already handled`);
-    const { commander, threadKey, thread, sessionKey } = turn;
+    const { commander, threadKey } = turn;
     if (!sameOne(commander, by)) return no(tr`Only ${commander.name} can choose this`);
-    const last = bots.serves(thread) ? bots.of({ thread }).lastContext(sessionKey) : undefined;
-    if (last) store.choose(threadKey, { talk, at: last.at });
-    const news =
+    const last = this.asks(turn);
+    if (last) store.choose(threadKey, { talk, at: last.at, by: commander });
+    this.#release(
+      threadKey,
       talk === 'new'
         ? tr`${by.name} chose to start a new conversation.`
-        : tr`${by.name} chose to continue the earlier conversation.`;
-    for (const t of this.#waiting().filter((x) => x.threadKey === threadKey)) {
+        : tr`${by.name} chose to continue the earlier conversation.`,
+    );
+    return { ok: true, text: tr`Continuing` };
+  }
+
+  /**
+   * A turn in this thread ended. If the model answered, the conversation is in use again and continuing it costs little:
+   * others who were asked about it have nothing left to choose.
+   */
+  settled(threadKey: string) {
+    this.#release(threadKey, tr`The conversation is in use again, so there is nothing left to choose.`);
+  }
+
+  /** Continues those in this thread that no longer have to be asked, one after another. */
+  #release(threadKey: string, news: string) {
+    const { store, replies, busy, kick } = this.#o;
+    const free = this.#waiting().filter((t) => t.threadKey === threadKey && !this.asks(t));
+    for (const [i, t] of free.entries()) {
       store.setStatus(t.id, 'pending');
       replies.update(t.replyId, (v) => {
         withoutAsking(v);
         v.facts.push(news);
-        Object.assign(v, { phase: 'working', now: tr`Continuing` });
+        Object.assign(v, { phase: i || busy(threadKey) ? 'queued' : 'working', now: tr`Continuing` });
       });
     }
-    kick(threadKey);
-    return { ok: true, text: tr`Continuing` };
+    if (free.length) kick(threadKey);
   }
 
   #waiting = (): Turn[] => this.#o.store.withStatus('held').filter((t) => choosing(this.#o.replies.view(t.replyId)));
 
-  /** Nobody chose for 7 days, as with approvals: it is not run, and the requester can click "Retry". */
+  /** Nobody chose for 7 days, as with approvals: it is not run. "Retry" puts the same turn back in the queue. */
   lapse() {
     const { store, replies, follow, remind } = this.#o;
     for (const { id, replyId } of this.#waiting()) {
       const asked = replies.view(replyId).waits.find((w) => w.id === COLD)?.at ?? Date.now();
       if (Date.now() - asked <= WAIT_MS) continue;
       const said = tr`Nobody chose for ${WAIT_DAYS} days, so the task was not run`;
-      store.setStatus(id, 'interrupted', said);
+      store.setStatus(id, 'rejected', said);
       replies.update(replyId, (v) => {
         withoutAsking(v);
         end(v, { how: 'ok' }, 0);

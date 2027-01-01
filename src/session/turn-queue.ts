@@ -122,6 +122,7 @@ export class TurnQueue {
       // If the service is shutting down, it continues at the next start together with the additions.
       if (!this.#stopping) {
         if (running) this.#o.running.finish(running);
+        this.#o.cold.settled(turn.threadKey);
         this.#o.mail.settled(turn.threadKey);
         this.#o.waits.settled(turn);
       }

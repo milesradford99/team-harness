@@ -103,7 +103,7 @@ export class SessionManager {
     const follow = this.#followUps.add;
     const acks = new Acks({ store, replies, follow });
     const remind = (id: number) => this.#remind(id);
-    const cold = new ColdTalk({ store, replies, bots, channel, kick, follow, remind });
+    const cold = new ColdTalk({ store, replies, bots, channel, busy, kick, follow, remind });
     const cards = new PrivateCards({ db, channel, log });
     const computers = new MyComputers(bots, book, () => channel.botName?.());
     const chatOf = (turn: Turn) => tasks.chatOf(turn);
