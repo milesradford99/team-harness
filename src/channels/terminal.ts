@@ -291,6 +291,10 @@ class Terminal implements TerminalChannel {
     return { messages, next: all.length > PAGE ? messages[0]?.at : undefined };
   }
 
+  async message(t: ThreadRef, id: string): Promise<HistoryMessage | undefined> {
+    return (this.#log.get(label(t)) ?? []).find((m) => m.id === id);
+  }
+
   async stop() {
     this.#rl?.close();
   }

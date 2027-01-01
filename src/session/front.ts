@@ -171,8 +171,7 @@ export class Front {
     out.answer(tr`This takes longer, so it now runs as a background task. The result will be posted here.`);
   }
 
-  #guide = (turn: Turn) =>
-    frontGuide(!!turn.thread.private, this.#o.computers.use(turn), this.#o.lookup.looksBack(turn));
+  #guide = (turn: Turn) => frontGuide(!!turn.thread.private, this.#o.computers.use(turn));
 
   #role(f: FrontTurn, signal: AbortSignal): Role {
     const { turn } = f;
@@ -186,13 +185,13 @@ export class Front {
   }
 
   #prompt(f: FrontTurn, i: Omit<FrontInput, 'tasks' | 'computers'>): string {
-    const { tasks, computers, lookup } = this.#o;
+    const { tasks, computers } = this.#o;
     const { turn, said } = f;
     const changes = tasks.changes(turn.threadKey, !!i.fresh, f.notice);
     f.seen = changes.seen;
     const input: FrontInput = {
       ...{ ...i, ...tasks.catalog(turn.threadKey), changes },
-      ...{ looksBack: lookup.looksBack(turn), computers: computers.list(turn, said.commander) },
+      computers: computers.list(turn, said.commander),
     };
     if (f.notice) return noticePrompt(input, f.notice, said.prompt);
     const { quoted } = said.brief;

@@ -69,14 +69,14 @@ export class TurnSetup {
   }
 
   /** Tasks and threads on the service's own machine. */
-  async here(s: Opening, extra: Extra | undefined, past: TurnTool | undefined): Promise<Setup> {
+  async here(s: Opening, extra: Extra | undefined, more: TurnTool[]): Promise<Setup> {
     const { access, repos, toolIndex, waits, scheduling } = this.#o;
     const { turn } = s;
     const { thread } = turn;
     return {
       tools: [
         ...[waits.tool(turn), ...waits.jobs.tools(turn), projectTool(this.#o, turn)],
-        ...[...scheduling(turn), ...(extra?.tools ?? []), ...(past ? [past] : [])],
+        ...[...scheduling(turn), ...(extra?.tools ?? []), ...more],
       ],
       webSearch: !access.sensitive(turn),
       repos: await repos.repos(turn),
@@ -90,9 +90,9 @@ export class TurnSetup {
    * A task moved entirely to a member's computer: it gets none of the team's repositories, notes, rules or server-side
    * tools (D-85).
    */
-  away(turn: Turn, extra: Extra | undefined): Setup {
+  away(turn: Turn, extra: Extra | undefined, chat?: TurnTool): Setup {
     return {
-      tools: [this.#o.waits.tool(turn), ...(extra?.tools ?? [])],
+      tools: [this.#o.waits.tool(turn), ...(extra?.tools ?? []), ...(chat ? [chat] : [])],
       webSearch: !this.#o.access.sensitive(turn),
       ...(extra && { guide: extra.guide }),
     };

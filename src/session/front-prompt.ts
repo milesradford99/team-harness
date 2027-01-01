@@ -153,8 +153,6 @@ export interface FrontInput {
   tasks: TaskLine[];
   /** How many older tasks the list leaves out. */
   older?: number;
-  /** Can page back through the chat and find older tasks. */
-  looksBack?: boolean;
   /** This is a new session; what it was given before is gone. */
   fresh?: boolean;
   /** What changed in tasks between its last run and now. */
@@ -164,11 +162,10 @@ export interface FrontInput {
 
 /** What every turn gets, whoever started it: the chat, the list of tasks and their changes, and the computers. */
 function aroundBlocks(i: FrontInput): string[] {
-  const { chat, dropped } = i.looksBack && i.fresh ? recentChat(i.chat) : { chat: i.chat, dropped: 0 };
-  const older =
-    i.looksBack && i.older ? `\n(${i.older} older tasks are not listed; if you need them, use find_tasks)` : '';
+  const { chat, dropped } = i.fresh ? recentChat(i.chat) : { chat: i.chat, dropped: 0 };
+  const older = i.older ? `\n(${i.older} older tasks are not listed; if you need them, use find_tasks)` : '';
   return [
-    ...chatBlock(chat, i.files, i.omitted + dropped, i.looksBack ? chat[0]?.at : undefined),
+    ...chatBlock(chat, i.files, i.omitted + dropped, chat[0]?.at),
     tasksBlock(i.tasks) + older,
     ...changesBlock(i.changes),
     ...computersBlock(i.computers),

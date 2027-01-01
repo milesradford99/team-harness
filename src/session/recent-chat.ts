@@ -1,7 +1,7 @@
-// The chat given to a new session of the front and to tasks has a total length limit (D-111). Only used where read_chat
-// exists: the agent looks up what was left out.
+// The chat given to a new session of the front and to tasks has a total length limit (D-111): the agent looks up what
+// was left out with read_chat.
 import type { HistoryMessage } from '../contracts/index.ts';
-import { clip } from './context.ts';
+import { clip, TOLERANCE } from './context.ts';
 import type { Brief } from './records.ts';
 
 /**
@@ -15,8 +15,11 @@ const MAX_OLD_ANSWER = 300;
  */
 const MAX_ALL = 6000;
 
-const cut = (text: string, max: number) =>
-  text.length > max ? `${text.slice(0, max)}… (${text.length - max} more characters, use read_chat to see them)` : text;
+function cut({ id, text }: HistoryMessage, max: number): string {
+  if (text.length <= max + TOLERANCE) return text;
+  const how = id ? `call read_chat with message="${id}" and from=${max}` : 'use read_chat';
+  return `${text.slice(0, max)}… (${text.length - max} more characters, ${how} to see them)`;
+}
 
 /**
  * What people said is unchanged. The bot's latest answer is kept in full, since people often reply to it; of older ones
@@ -30,7 +33,7 @@ export function recentChat(chat: HistoryMessage[]): { chat: HistoryMessage[]; dr
   let room = MAX_ALL;
   for (const [i, m] of [...chat.entries()].reverse()) {
     const most = i === newest ? Math.max(room, MAX_OLD_ANSWER) : MAX_OLD_ANSWER;
-    const text = m.fromBrain ? cut(m.text, most) : clip(m);
+    const text = m.fromBrain ? cut(m, most) : clip(m);
     if (i !== newest && text.length > room) break;
     room -= text.length;
     kept.unshift({ ...m, text, clipped: true });
@@ -38,12 +41,9 @@ export function recentChat(chat: HistoryMessage[]): { chat: HistoryMessage[]; dr
   return { chat: kept, dropped: chat.length - kept.length };
 }
 
-/**
- * If it can page back, the chat has a total length limit and says from which moment to page back; if not, everything is
- * given and nothing is said about it.
- */
-export function shortBrief({ earlier, ...given }: Brief, looksBack: boolean): Brief {
-  if (!looksBack || !given.chat) return given;
+/** Limits the chat brought along to a task and notes from which moment to page back with read_chat. */
+export function shortBrief({ earlier, ...given }: Brief): Brief {
+  if (!given.chat) return given;
   const { chat, dropped } = recentChat(given.chat);
   const from = dropped ? (chat[0]?.at ?? 0) : earlier;
   return { ...given, chat, ...(from === undefined ? {} : { earlier: from }) };

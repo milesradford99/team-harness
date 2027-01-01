@@ -61,7 +61,9 @@ const AGENTS = {
 const MANAGE = [
   'answer_task',
   'change_schedule',
+  'find_tasks',
   'list_schedules',
+  'read_chat',
   'read_task',
   'schedule_task',
   'send_to_task',
@@ -139,11 +141,9 @@ for (const agent of ['claude-code', 'pi'] as const) {
       const toolsOf = (raw = '') => (JSON.parse(raw) as { tools: { name: string }[] }).tools.map((t) => t.name).sort();
       const front = asked.filter((r) => r.script?.startsWith('front-'));
       if (process.env.TH_TEST_LOG) console.error(front[0]?.raw?.match(/\{[^{}]*DeferredToolPlaceholder[^}]*\}/)?.[0]);
-      // This group can read sensitive repositories: its front desk cannot page back through the chat and earlier tasks
-      // either, and its instructions do not mention it.
+      // Groups that can read sensitive repositories share history within the group just like ordinary groups.
       for (const r of front) {
         assert.deepEqual(toolsOf(r.raw), [...a.own, ...MANAGE.map(a.tool)].sort());
-        assert.doesNotMatch(r.raw ?? '', /read_chat|find_tasks/);
       }
       assert.doesNotMatch(front[1]?.lastToolResult ?? '', /^$/, 'its own attempt did not succeed');
       // The front desk writes no code, so the agent's own system prompt is replaced (D-84); it still reads the team
@@ -167,10 +167,7 @@ for (const agent of ['claude-code', 'pi'] as const) {
       );
       assert.match(task?.raw ?? '', BUILTIN);
       assert.match(task?.raw ?? '', /起点多加了 1/, 'the note went to the task');
-      // This group can read sensitive repositories; its chat history may be hidden from new members and must not come
-      // out through a task.
-      assert.ok(toolsOf(task?.raw).includes(a.tool('read_tasks')) && !toolsOf(task?.raw).includes(a.tool('read_chat')));
-      assert.doesNotMatch(task?.raw ?? '', /read_chat/);
+      assert.ok(toolsOf(task?.raw).includes(a.tool('read_tasks')) && toolsOf(task?.raw).includes(a.tool('read_chat')));
       assert.match(b.output, /\[chat\] 机器人: 翻页正在修，改好后告诉你。/);
       assert.match(b.output, /\[task1\] 机器人: 已根据聊天内容代为回答：50 条（依据：qa-amy 说过）/);
       assert.match(b.output, /\[task1\] 机器人: \*\*pm-bob 的原话\*\*/);

@@ -13,10 +13,10 @@
 export const LIMITS = {
   'claude-code': {
     agent: { front: 3100, task: 14_700, topic: 14_700 },
-    'Team Harness': { front: 9900, task: 8000, topic: 5300 },
+    'Team Harness': { front: 9900, task: 8000, topic: 5600 },
   },
   pi: {
     agent: { front: 1400, task: 2300, topic: 2300 },
-    'Team Harness': { front: 10_100, task: 8900, topic: 6400 },
+    'Team Harness': { front: 10_100, task: 8900, topic: 6700 },
   },
 };

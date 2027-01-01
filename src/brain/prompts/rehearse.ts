@@ -61,6 +61,7 @@ function silentChannel(): ChannelAdapter {
     supplement: async () => tr`(An example. The instructions each group wrote for itself go here.)`,
     history: async () => none,
     earlier: async () => ({ messages: [], next: undefined }),
+    message: async () => undefined,
     download: () => Promise.reject(new Error(tr`There are no attachments`)),
     sendFile: async () => {},
     stop: async () => {},

@@ -62,10 +62,7 @@ const FRONT: Piece[] = [
   {
     title: say('Role (group)', '角色说明（群）'),
     from: 'src/session/front-guide.ts',
-    when: say(
-      'The main chat of an ordinary group. Groups that can read sensitive repositories have no find_tasks and read_chat, and lack the two lines and the example that mention them.',
-      '普通群的主聊天。能读敏感仓库的群没有 find_tasks 和 read_chat，少了提到它们的两行和一个例子。',
-    ),
+    when: say('The main chat of a group.', '群的主聊天。'),
     text: frontGuide(false),
   },
   {
@@ -128,17 +125,8 @@ const TASK: Piece[] = [
   {
     title: say('Background task', '后台任务'),
     from: 'src/session/task-guide.ts',
-    when: say(
-      'Tasks started from the main chat. Groups that can read sensitive repositories have no read_chat, so "Work out what is wanted" says to ask directly.',
-      '主聊天派出的任务。能读敏感仓库的群没有 read_chat，“确认要做什么”一节相应改为直接提问。',
-    ),
-    text: taskGuide(true),
-  },
-  {
-    title: say('Background task (the part that differs without read_chat)', '后台任务（没有 read_chat 时不同的一段）'),
-    from: 'src/session/task-guide.ts',
-    when: say('Groups that can read sensitive repositories.', '能读敏感仓库的群。'),
-    text: taskGuide(false).split('# Work out what is wanted')[1]?.split('# Working alongside other tasks')[0] ?? '',
+    when: say('Tasks started from the main chat.', '主聊天派出的任务。'),
+    text: taskGuide(),
   },
   {
     title: say('Notes in a private chat', '私聊里的笔记'),
@@ -306,7 +294,7 @@ const changes = {
   rounds: [{ ...round, words: ['[‹speaker›] ‹what was said in the thread›'], ...changed }],
   earlier: [{ task: 2, title: '‹name of an older task›', rounds: 2 }],
 };
-const around = { tasks: [entry], older: 1, changes, looksBack: true };
+const around = { tasks: [entry], older: 1, changes };
 const input = { chat: [said('‹a message that does not mention the bot›')], omitted: 1, files, ...around, computers };
 const bare = { ...input, chat: [], tasks: [], older: 0, changes: undefined, computers: undefined };
 const notice = { line: task, details: ['‹what it waits for›'], questions: undefined };
@@ -316,8 +304,8 @@ const TURNS: Piece[] = [
     title: say('Main chat: someone speaks', '主聊天：有人说话'),
     from: 'src/session/front-prompt.ts',
     when: say(
-      'A command in the main chat. <quoted> is added if it quotes a message. <task_changes> is only there if tasks have changes the main chat has not seen, also for the two below. A task only has bot if another bot runs it. Groups that can read sensitive repositories do not mention find_tasks and read_chat. <computers> is only there in private chats, if connecting computers is enabled.',
-      '主聊天里的一条命令。引用了消息时另有 <quoted>；<task_changes> 只在任务有主聊天还没看过的变化时有，下面两种也一样；任务的 bot 只在由另一个机器人执行时有；能读敏感仓库的群不提 find_tasks 和 read_chat；<computers> 只在私聊、启用了连接电脑时有。',
+      'A command in the main chat. <quoted> is added if it quotes a message. <task_changes> is only there if tasks have changes the main chat has not seen, also for the two below. A task only has bot if another bot runs it. <computers> is only there in private chats, if connecting computers is enabled.',
+      '主聊天里的一条命令。引用了消息时另有 <quoted>；<task_changes> 只在任务有主聊天还没看过的变化时有，下面两种也一样；任务的 bot 只在由另一个机器人执行时有；<computers> 只在私聊、启用了连接电脑时有。',
     ),
     text: messagePrompt(input, { id: 'm', from: who, text: '‹original message›' }),
   },

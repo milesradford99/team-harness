@@ -193,7 +193,8 @@ export function createFeishuBots(o: FeishuBotsOptions): FeishuChannels {
       await of(by).invite?.(space, who, by);
     },
     history: async (t, cursor) => of(t.bot).history(t, cursor),
-    earlier: async (main, before) => of(main.bot).earlier(main, before),
+    earlier: async (target, before, cursor) => of(target.bot).earlier(target, before, cursor),
+    message: async (target, id) => of(target.bot).message(target, id),
     download: async (a, to, o) => of(o.bot).download(a, to, o),
     sendFile: async (t, ...a) => of(t.bot).sendFile(t, ...a),
     online: () => first.app.online(),

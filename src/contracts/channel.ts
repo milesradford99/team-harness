@@ -192,6 +192,8 @@ export interface HistoryMessage {
   text: string;
   /** Sent by the bot itself. */
   fromBrain: boolean;
+  /** Sent by another bot (not this bot itself). */
+  fromBot?: boolean;
   /** Mentions the bot: this is a command of its own and has had or will have its own turn. */
   mentionsBrain: boolean;
   /**
@@ -205,12 +207,13 @@ export interface HistoryMessage {
 }
 
 /**
- * An earlier part of the main chat, oldest first. next: where to continue going back; missing if there is nothing
- * earlier.
+ * An earlier part of a thread or main chat, oldest first. next: where to continue going back; missing if there is
+ * nothing earlier. cursor: opaque paging token for the channel when continuing in the same lookup.
  */
 export interface EarlierPage {
   messages: HistoryMessage[];
   next: number | undefined;
+  cursor?: string;
 }
 
 /** Messages after the cursor, oldest first. The cursor is opaque to the core and passed back unchanged next time. */
@@ -333,10 +336,15 @@ export interface ChannelAdapter {
    */
   history(thread: ThreadRef, cursor: string | undefined): Promise<HistoryPage>;
   /**
-   * The latest messages of the main chat before before (ms), used to go back (D-69). Throws with the reason if it
-   * cannot.
+   * The latest messages of a thread or main chat before before (ms), used to go back (D-69). cursor is an opaque token
+   * from the previous EarlierPage when paging within one lookup. Throws with the reason if it cannot.
    */
-  earlier(main: ThreadRef, before: number): Promise<EarlierPage>;
+  earlier(target: ThreadRef, before: number, cursor?: string): Promise<EarlierPage>;
+  /**
+   * Looks up one message by id within target (a thread or main chat). Returns undefined if it does not exist or belongs
+   * to another space or thread (INV-06). Throws with the reason if history cannot be read.
+   */
+  message(target: ThreadRef, id: string): Promise<HistoryMessage | undefined>;
   /**
    * Saves an attachment to the file to (D-74). Throws if it cannot be fetched, is larger than maxBytes, or signal
    * aborts, with a message for people in the thread;

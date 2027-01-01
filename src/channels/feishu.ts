@@ -12,7 +12,6 @@ import type {
   CardTarget,
   ChannelAdapter,
   ChannelHandlers,
-  HistoryPage,
   Identity,
   SpaceInfo,
   ThreadRef,
@@ -27,7 +26,7 @@ import type { CardEvent, ReceiveEvent, UserId } from './feishu-events.ts';
 import { attachmentsOf, download, sendFile } from './feishu-files.ts';
 import { filledIn } from './feishu-form.ts';
 import { mentionContent, parseContent, postContent } from './feishu-format.ts';
-import { feishuEarlier, feishuHistory, type HistoryDeps, quotedMessage } from './feishu-history.ts';
+import { feishuEarlier, feishuHistory, feishuMessage, type HistoryDeps, quotedMessage } from './feishu-history.ts';
 import { type ApiTuning, DEFAULT_TUNING, FeishuHttp, SILENT, tokenCache } from './feishu-http.ts';
 import { FeishuNames, UNNAMED } from './feishu-names.ts';
 import { FeishuPlaces } from './feishu-places.ts';
@@ -207,19 +206,14 @@ class FeishuChannel implements ChannelAdapter {
     }
   }
 
-  history(t: ThreadRef, cursor: string | undefined): Promise<HistoryPage> {
-    return feishuHistory(this.#history, t, cursor);
-  }
-
-  earlier = (main: ThreadRef, before: number) => feishuEarlier(this.#history, main, before);
-
-  download(a: Attachment, to: string, o: { maxBytes: number; signal: AbortSignal }): Promise<void> {
-    return download(this.#api, a, to, o, this.#log);
-  }
-
-  async sendFile(t: ThreadRef, name: string, data: Buffer) {
-    await sendFile({ api: this.#api, places: this.#places, log: this.#log }, t, name, data);
-  }
+  history = (t: ThreadRef, cursor: string | undefined) => feishuHistory(this.#history, t, cursor);
+  earlier = (target: ThreadRef, before: number, cursor?: string) =>
+    feishuEarlier(this.#history, target, before, cursor);
+  message = (target: ThreadRef, id: string) => feishuMessage(this.#history, target, id);
+  download = (a: Attachment, to: string, o: { maxBytes: number; signal: AbortSignal }) =>
+    download(this.#api, a, to, o, this.#log);
+  sendFile = (t: ThreadRef, name: string, data: Buffer) =>
+    sendFile({ api: this.#api, places: this.#places, log: this.#log }, t, name, data);
 
   /** The app's name in Feishu, known once connected. */
   title = (): string => this.#bot.name;
