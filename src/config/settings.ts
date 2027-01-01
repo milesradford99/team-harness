@@ -12,12 +12,15 @@ import { type LineSettings, lineSettings } from './line-settings.ts';
 import { LOCAL_HARNESS } from './projects.ts';
 import { type RunSettings, runSettings } from './run-settings.ts';
 import { carryStrange, httpUrl, only, type Shape, section, strangeIn } from './shape.ts';
+import { timezoneIn } from './timezone.ts';
 
 /** agent, model, direct and useLine at the top level belong to the first bot. */
 export interface Settings extends RunSettings {
   channel: 'terminal' | 'feishu';
   /** The language of messages and pages (D-123). Written the first time; older files without it are Chinese. */
   language?: 'en' | 'zh';
+  /** The IANA name of the time zone of the whole service; if not given, that of this machine (D-129). */
+  timezone?: string;
   /** The registered accounts by id; a bot only says which one it uses (D-90). */
   accounts?: Accounts;
   feishu?: FeishuSettings;
@@ -63,9 +66,10 @@ function listenSettings(value: unknown, name: string, usual: number): ListenSett
 /** Checks settings and throws what is wrong. Unknown fields are not an error, see unknownSettings. */
 export const parseSettings = (raw: Shape): Settings => settingsIn(upgraded(raw));
 
-const KNOWN = 'agent model direct useLine accounts channel language feishu bots harness line computers taskPage'.split(
-  ' ',
-);
+const KNOWN =
+  'agent model direct useLine accounts channel language timezone feishu bots harness line computers taskPage'.split(
+    ' ',
+  );
 
 function languageIn(value: unknown): Pick<Settings, 'language'> {
   if (value === undefined) return {};
@@ -77,7 +81,7 @@ function settingsIn(value: Shape): Settings {
   only(value, KNOWN);
   const { channel = 'terminal' } = value;
   if (channel !== 'terminal' && channel !== 'feishu') throw new Error(tr`channel must be terminal or feishu.`);
-  const s: Settings = { ...runSettings(value), channel, ...languageIn(value.language) };
+  const s: Settings = { ...runSettings(value), channel, ...languageIn(value.language), ...timezoneIn(value.timezone) };
   if (value.feishu !== undefined) s.feishu = feishuSettings(value.feishu);
   if (channel === 'feishu' && !s.feishu) throw new Error(tr`feishu.appId is required when channel is feishu.`);
   if (value.bots !== undefined) {

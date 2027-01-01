@@ -10,6 +10,7 @@ import { createTaskPage, type TaskPage } from '../task-page/index.ts';
 import { logTo } from './log.ts';
 import { SetupError, type State } from './state.ts';
 import { markdown } from './web/markdown.ts';
+import { chosenZone } from './zone.ts';
 
 /** Whether this machine can use it; if not, says why. */
 export function taskPageProblem(): string | undefined {
@@ -38,6 +39,7 @@ export function taskPageFor(
     throw new SetupError(tr`${host} is not a private address; the task page can only listen on private addresses`);
   return createTaskPage({
     ...{ db, host, listen: listenAt(host), port, channel, inbox, log, inside: isInside },
+    zone: chosenZone,
     render: (text) => markdown(text).text,
     box: (child) => boxed(child, dataDir),
   });

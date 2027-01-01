@@ -21,7 +21,7 @@ const MAX_LIST = 30;
 /** The most revoke buttons on one card. */
 const MAX_REVOKE = 10;
 
-const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const date = (ms: number) => new Date(ms).toLocaleDateString('sv-SE');
 const clip = (names: string[]) =>
   names.length > MAX_LIST ? [...names.slice(0, MAX_LIST), tr`… ${names.length} in total`] : names;
 

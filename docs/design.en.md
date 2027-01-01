@@ -309,7 +309,7 @@ The service notices configuration changes by itself and only replaces the parts 
 
 If configuration were read at the moment of use, one turn could read two different versions, and a credential could go to the wrong address. Restarting on every save would interrupt tasks, and a mistake in the configuration would keep the service from starting. Whoever adds a setting that is read at startup has to state which part is responsible for replacing it.
 
-**Decisions**: D-109
+**Decisions**: D-109, D-129
 **Guaranteed by**: INV-19, `test/scenarios/hot-reload.test.ts`, `src/brain/applied.test.ts`
 
 ### P-32 Administration on the machine, collaboration on the internal network
@@ -376,4 +376,4 @@ What has been published cannot be taken back, so it has to be stopped before it 
 - **When adding a decision**, add its number to the "Decisions" of the principle it belongs to. If none fits, it may only be a detail inside a module, or a new principle may be needed.
 - **When adding a principle**, write "Guaranteed by" first. If no check can be written, explain why and mark it "review"; there should be as few of these as possible.
 
-<!-- English version of docs/design.md at 85e5f72d91bb -->
+<!-- English version of docs/design.md at 4fd37bc1e125 -->

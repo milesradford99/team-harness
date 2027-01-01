@@ -247,7 +247,7 @@ export async function checkLogin(state: State, account: string, u?: Using): Prom
     if (!a.expires || a.expires.getTime() - Date.now() > EXPIRING_MS) return { level: 'ok', text: who };
     return {
       level: 'warn',
-      text: tr`${who}; the login expires before ${a.expires.toISOString().slice(0, 10)}`,
+      text: tr`${who}; the login expires before ${a.expires.toLocaleDateString('sv-SE')}`,
       ...handle,
     };
   } catch (e) {

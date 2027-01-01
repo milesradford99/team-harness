@@ -20,6 +20,7 @@ import type { Generation, Seats } from './seats.ts';
 import { directVars } from './service.ts';
 import type { State } from './state.ts';
 import { taskPageFor } from './task-page.ts';
+import { useZone } from './zone.ts';
 
 const LOOK_MS = 500;
 /**
@@ -54,7 +55,10 @@ export interface ReloadOptions {
 function partsOf(state: State, s: Settings) {
   const bots = everyBot(s);
   const keys = keysOf(state, s);
-  const run = ({ id, settings: { feishu: _, accounts: _a, taskPage: _t, ...own } }: Bot) => ({ id, ...own });
+  const run = ({ id, settings: { feishu: _, accounts: _a, taskPage: _t, timezone: _z, ...own } }: Bot) => ({
+    id,
+    ...own,
+  });
   return {
     crew: canonical([bots.map(run), keys.line, askedAgain(state.db)]),
     channel: canonical([bots.map(({ id, settings: { feishu } }) => ({ id, ...feishu })), keys.feishu]),
@@ -185,6 +189,7 @@ export class Reload {
     const drop = swap?.();
     if (renewed) generation.use();
     Object.assign(using, fresh);
+    useZone(next.timezone);
     const done = sessions.change({ crew: generation, book: fresh.harness?.book, taskPage: fresh.taskPage });
     this.#parts = to;
     this.#reopen(old, fresh);

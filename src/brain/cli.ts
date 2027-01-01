@@ -39,6 +39,7 @@ import { toolCommand } from './tool-commands.ts';
 import { rollbackCommand, updateCommand } from './update-commands.ts';
 import { usageReport } from './usage.ts';
 import { runWeb } from './web/run.ts';
+import { useZone } from './zone.ts';
 
 reportWithoutNetwork();
 
@@ -95,6 +96,11 @@ const { values, positionals } = (() => {
   }
 })();
 const dataDir = resolve(values['data-dir']);
+try {
+  useZone(readSettings(dataDir)?.timezone);
+} catch {
+  // The command itself reports settings that cannot be read.
+}
 /**
  * An installed version includes the commit, such as 0.1.0-1e59b2e; when run from source there is only the version
  * number.

@@ -7,6 +7,7 @@
 - `index.ts`：模块对外的唯一入口
 - `line-settings.ts`：config.json 里的网络线路 line（D-77）
 - `shape.ts`：检查配置文件时共用的几样
+- `timezone.ts`：能选哪些时区，配置里写的名称对不对（D-129）
 - `settings.ts`：配置 config.json 的格式、检查和读写
 - `accounts.ts`：账号：智能体访问模型用的凭据，机器人只写用哪一个；以前的写法在这里换算（D-90）
 - `run-settings.ts`：智能体怎么跑：用哪个、哪个账号和模型，还是直连；每个机器人用同一套检查（D-88）

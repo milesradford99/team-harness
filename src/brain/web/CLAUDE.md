@@ -125,6 +125,7 @@
 - `console/tools.ts`：一个服务端工具：给谁用，调用记录，验证连接，等着确认的一份
 - `console/tool-add.ts`：添加内置的服务端工具：填的内容写成声明，启用并验证
 - `console/settings.ts`：通用设置：对整个服务生效、又没有自己一页的
+- `console/timezone.ts`：通用设置里的时区：现在是哪个，选择另一个（D-129）
 - `console/keys.ts`：全部凭据的清单，以及在使用它的地方当场更换
 - `console/prompts.ts`：提示词：一个机器人实际收到的全部内容，和我们写的全部片段（D-84）
 - `console/prompt-view.ts`：提示词怎么分段显示，`npm run docs:prompts` 也用

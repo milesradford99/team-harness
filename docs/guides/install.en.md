@@ -108,6 +108,16 @@ Team Harness speaks English and Chinese. A new installation follows the language
 
 An installation made before this setting existed stays in Chinese after an upgrade. You can change it at any time.
 
+## Time zone
+
+By default the service uses the time zone of the machine it runs on. If the server is in another time zone than the team, change "Time zone" under "General settings" in the admin console. It takes effect at once, without a restart, and does not affect other programs on the machine. You can also write the IANA name of a time zone into `~/.team-harness/config.json`, such as `"timezone": "Asia/Shanghai"`.
+
+The time zone applies to the whole team: messages and cards, the admin console, the task page, the command line, newly arranged scheduled tasks and the time agents see. A few things stay as they are:
+
+- Existing scheduled tasks keep running at the same moments.
+- Tasks in progress and background tasks keep the time zone they started with.
+- Commands on a member's computer use the time zone of that computer.
+
 ## Setup wizard
 
 | Step | What you do |
@@ -308,4 +318,4 @@ While you have it, the bot does not handle new messages in that thread. Afterwar
 - **Google Antigravity**: direct mode only. Run `team-harness --direct --agent antigravity`; see [Use Google Antigravity](direct.en.md#use-google-antigravity).
 - **Direct mode**: uses the agent on this machine and its sign-in, without a sandbox or approvals; see [Direct mode](direct.en.md).
 
-<!-- English version of docs/guides/install.md at f43afb887082 -->
+<!-- English version of docs/guides/install.md at a6ae7a1f296f -->

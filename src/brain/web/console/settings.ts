@@ -9,6 +9,7 @@ import { isLocal } from '../local-harness.ts';
 import { outdated } from '../running.ts';
 import { press, row, rows } from '../ui.ts';
 import { card } from './parts.ts';
+import { timezoneRow } from './timezone.ts';
 import { tourRow } from './tour.ts';
 
 const go = (href: string, text: string) => html`<a class="btn quiet mini" href="${href}">${text}</a>`;
@@ -48,7 +49,7 @@ export const settingsPage: View = (w): Screen => {
     title: tr`General settings`,
     lead: tr`Settings for all bots and groups.`,
     at: 'system',
-    body: html`${outdated(w)}${card(tr`Settings`, rows([spoken(), harness(w), ...(streaming ? [streaming] : []), ...(tour ? [tour] : [])]))}
+    body: html`${outdated(w)}${card(tr`Settings`, rows([spoken(), timezoneRow(w), harness(w), ...(streaming ? [streaming] : []), ...(tour ? [tour] : [])]))}
 <p class="foot">${trHtml`Data directory: <code>${w.state.dataDir}</code>. Configuration file: <code>${settingsFile(w.state.dataDir)}</code>; direct changes to it take effect automatically.`}</p>`,
   };
 };

@@ -58,6 +58,7 @@ function initOf(p: ToolProcess, dataDir: string, dir: string, tmp: string): Tool
     env: {
       PATH: [...bins, ...toolPath()].join(delimiter),
       LANG: process.env.LANG ?? 'C.UTF-8',
+      ...(process.env.TZ ? { TZ: process.env.TZ } : {}),
       // Node versions that know this variable (22.21 and later) use the proxy by themselves. The feature is still
       // experimental, so without turning that off there would be a warning every time.
       NODE_USE_ENV_PROXY: '1',

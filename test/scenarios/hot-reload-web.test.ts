@@ -72,12 +72,25 @@ after(async () => {
 describe('changes in the admin console apply without a restart', {
   timeout: 300_000,
 }, () => {
-  it('says it applied right after the change, for adding and deleting bots too; nothing asks for a restart', async () => {
+  it('says it applied right after the change, for the time zone (D-129) and for adding and deleting bots too; nothing asks for a restart', async () => {
     const was = pid();
     await web.open('system');
     const seen = await press('stream', { on: '' });
     assert.match(seen, /已保存。更改已生效。.*流式显示回答：已关闭/);
     assert.doesNotMatch(seen, /重启服务|正在应用/);
+
+    const there = () => new Date().toLocaleTimeString('sv-SE', { timeZone: 'Australia/Eucla' }).slice(0, 5);
+    const before = there();
+    const zoned = await press('timezone', { zone: 'Australia/Eucla' });
+    assert.match(zoned, /已保存。更改已生效。.*时区：Australia\/Eucla（UTC\+8:45）/);
+    assert.ok(
+      [before, there()].some((t) => zoned.includes(`当前时间：今天 ${t}`)),
+      zoned,
+    );
+    assert.match(await press('timezone', { zone: '' }), /已生效。.*时区：\S+（UTC\S*），与本机相同/);
+    assert.equal(readSettings(dataDir)?.timezone, undefined);
+    assert.match(await press('timezone', { zone: 'Mars/Olympus' }), /timezone 必须是 IANA/);
+
     assert.equal(appliedOf(dataDir).state, 'ok');
 
     await web.open('bots/add');

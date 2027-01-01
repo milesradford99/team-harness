@@ -216,7 +216,7 @@ export async function finishLogin(t: Tool, s: LoginStart, q: URLSearchParams): P
     fetchFn: within(Object.values(t.connect)),
   });
   const { days } = signInOf(t);
-  const expires = days === undefined ? undefined : new Date(now + days * 24 * 3600_000).toISOString().slice(0, 10);
+  const expires = days === undefined ? undefined : new Date(now + days * 24 * 3600_000).toLocaleDateString('sv-SE');
   return clean({ ...target, ...tokensOf(tokens, now), at: now, expires });
 }
 

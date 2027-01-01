@@ -8,6 +8,7 @@ import { keys } from './keys.ts';
 import { $, draw, goBack, grow, hooks, redraw, say, undone } from './screen.ts';
 import { canLeave, close, find, isMine, isSchedule, items, mine, rows, S } from './state.ts';
 import { swipes } from './swipe.ts';
+import { zoneNow } from './text.ts';
 
 const [EVERY_MS, HANDLED_MS] = [5000, 10_000];
 const swipe = swipes(
@@ -29,7 +30,7 @@ let busy: Promise<void> | undefined;
 /** Fetches the list and the task that is open; only redraws if something changed. */
 function refresh(): Promise<void> {
   busy ??= (async () => {
-    const before = JSON.stringify([S.list, S.detail, S.trouble, S.signedIn]);
+    const before = JSON.stringify([S.list, S.detail, S.trouble, S.signedIn, zoneNow()]);
     const id = S.open;
     try {
       const [list, detail] = await Promise.all([
@@ -43,7 +44,7 @@ function refresh(): Promise<void> {
       trouble(e);
     }
     busy = undefined;
-    redraw(JSON.stringify([S.list, S.detail, S.trouble, S.signedIn]) !== before, swipe.busy());
+    redraw(JSON.stringify([S.list, S.detail, S.trouble, S.signedIn, zoneNow()]) !== before, swipe.busy());
   })();
   return busy;
 }

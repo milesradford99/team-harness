@@ -272,7 +272,7 @@ describe('sign-in authorization', { timeout: 300_000 }, () => {
   });
 
   it('reminds people shortly before the latest sign-in deadline; removing the tool revokes it on the other side too and keeps no token', async () => {
-    age({ expires: new Date(Date.now() + 2 * 24 * 3600_000).toISOString().slice(0, 10) });
+    age({ expires: new Date(Date.now() + 2 * 24 * 3600_000).toLocaleDateString('sv-SE') });
     assert.match(text((await web.open('')).body), /工具 wiki 的登录授权将于 .* 到期，剩余 2 天/);
     await b.waitFor(/^\[私聊 ops-carol\] .*登录授权将于 .* 到期，剩余 2 天/, 10_000);
     assert.equal(b.output.match(/私聊 ops-carol\] .*登录授权已失效/g)?.length, 1);
