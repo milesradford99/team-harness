@@ -132,7 +132,9 @@ describe('changing the configuration while the service runs', {
   it('INV-19: after changing the account and model, a task in progress finishes with the old one; later ones go only to the new provider with only the new key, and conversations carry on', async () => {
     const topic = ask('ou_pm', '慢慢查 SCRIPT:slow');
     await until(() => asked(lab.mock, '慢慢查') > 0, 60_000, 'starts working');
-    await change({ model: { account: OTHER, name: 'claude-haiku-5-5' } });
+    await change({ timezone: 'Asia/Tokyo' });
+    assert.deepEqual((applied() as { busy: string[] }).busy, [], 'D-129: a time zone alone replaces no executor');
+    await change({ timezone: undefined, model: { account: OTHER, name: 'claude-haiku-5-5' } });
     assert.deepEqual((applied() as { busy: string[] }).busy, ['model'], 'a task still uses the old account');
 
     const next = ask('ou_pm', '换了以后的新问题');

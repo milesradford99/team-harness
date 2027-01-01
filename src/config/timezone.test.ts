@@ -26,6 +26,8 @@ it('a name written by hand is corrected to how the system writes it, and anythin
   assert.equal(zoneIn('asia/shanghai'), 'Asia/Shanghai');
   assert.equal(zoneIn('Asia/Calcutta'), 'Asia/Kolkata');
   assert.equal(zoneIn('Etc/GMT-8'), 'Etc/GMT-8');
+  assert.equal(zoneIn('etc/gmt-8'), 'Etc/GMT-8');
+  assert.equal(zoneIn('us/eastern'), 'America/New_York');
   // In TZ, "+08:00" is not eight hours ahead.
   for (const bad of ['+08:00', 'CST-8', 'Beijing', '', null, 8])
     assert.throws(() => zoneIn(bad), /timezone 必须是 IANA/);

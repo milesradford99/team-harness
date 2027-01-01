@@ -7,14 +7,15 @@ import { type Html, html, when } from '../html.ts';
 import { button, form, menu, row, select } from '../ui.ts';
 
 const named = (zone: string) => tr`${zone} (${offsetOf(zone)})`;
-const MACHINE = tr`${named(machineZone)}, same as this machine`;
 
 export function timezoneRow(w: Web): Html {
   const now = settingsOf(w)?.timezone;
+  // Worked out each time: daylight saving time changes the offset.
+  const machine = tr`${named(machineZone)}, same as this machine`;
   const names = timezones();
   // One written into the file by hand may not be in the list.
   const all = now && !names.includes(now) ? [now, ...names] : names;
-  const choices: [string, string][] = [['', MACHINE], ...all.map((z): [string, string] => [z, named(z)])];
+  const choices: [string, string][] = [['', machine], ...all.map((z): [string, string] => [z, named(z)])];
   const body = form(
     'timezone',
     tr`Saving`,
@@ -23,7 +24,7 @@ export function timezoneRow(w: Web): Html {
     html`<div class="end">${button(tr`Save`, 'mini')}</div>`,
   );
   return row({
-    title: html`<b>${tr`Time zone: ${now ? named(now) : MACHINE}`}</b>`,
+    title: html`<b>${tr`Time zone: ${now ? named(now) : machine}`}</b>`,
     note: tr`For messages, the admin console, the task page, new scheduled tasks and the time agents see. Current time: ${when(Date.now())}.`,
     action: menu('timezone', tr`Change the time zone`, tr`Change`, body, 'btn quiet mini'),
   });

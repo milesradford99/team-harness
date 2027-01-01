@@ -55,7 +55,10 @@ export interface ReloadOptions {
 function partsOf(state: State, s: Settings) {
   const bots = everyBot(s);
   const keys = keysOf(state, s);
-  const run = ({ id, settings: { feishu: _, accounts: _a, taskPage: _t, ...own } }: Bot) => ({ id, ...own });
+  const run = ({ id, settings: { feishu: _, accounts: _a, taskPage: _t, timezone: _z, ...own } }: Bot) => ({
+    id,
+    ...own,
+  });
   return {
     crew: canonical([bots.map(run), keys.line, askedAgain(state.db)]),
     channel: canonical([bots.map(({ id, settings: { feishu } }) => ({ id, ...feishu })), keys.feishu]),

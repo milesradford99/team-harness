@@ -47,7 +47,7 @@ export function timezoneIn(value: unknown): { timezone?: string } {
     if (typeof value !== 'string' || !/^[a-z]/i.test(value)) throw new Error();
     const known = new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone;
     const name = timezones().find((z) => z.toLowerCase() === value.toLowerCase());
-    return { timezone: name ?? RENAMED[known] ?? value };
+    return { timezone: name ?? RENAMED[known] ?? known };
   } catch {
     throw new Error(tr`timezone must be the IANA name of a time zone, such as Asia/Shanghai.`);
   }
