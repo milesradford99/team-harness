@@ -27,9 +27,9 @@ it('"tonight" and "tomorrow morning" are meant there, also across a change to da
     ['9:00', '2027-01-01T01:00:00.000Z'],
     ['', 0],
   ]);
-  useZone('America/New_York');
+  useZone('America/Los_Angeles');
   // The clocks there go forward in the night of 14 March 2027.
-  assert.deepEqual(choices('2027-03-14T03:00:00Z').at(-2), ['9:00', '2027-03-14T13:00:00.000Z']);
+  assert.deepEqual(choices('2027-03-14T03:00:00Z').at(-2), ['9:00', '2027-03-14T16:00:00.000Z']);
 });
 
 it('a browser that does not know the zone goes on with its own', () => {
