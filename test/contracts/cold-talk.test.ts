@@ -106,9 +106,16 @@ describe('both channels at once', { concurrency: true }, () => {
           await say('看看进度');
           await until('asks again', () => said(d, 'a').includes('这个任务已停了 2 小时'));
           assert.equal(executor.turns.length, 6);
+          await say('还有一句');
+          const both = () => d.brainTexts('a').filter((x) => x.includes('这个任务已停了 2 小时')).length > 1;
+          await until('asks about that as well', () => held() === 2 && both());
+          await d.click('a', 'pm-bob', 'talk:keep');
+          await ended(t, 8);
+          await sessions.idle();
+          idle(0, 3);
           Object.assign(executor, { transcript: () => 'missing' });
           await say('算了', 'qa-amy');
-          await until('one that cannot be continued anyway starts without asking', () => executor.turns.length > 6);
+          await until('one that cannot be continued anyway starts without asking', () => executor.turns.length === 9);
         }));
 
       it('passed on by the front and sent by another task: both hear that the requester has to choose first; the front can cancel all of it', () =>
@@ -184,7 +191,11 @@ describe('both channels at once', { concurrency: true }, () => {
           idle(0, 0);
           assert.ok(click('talk:keep').ok);
           await ended(t, 2);
-          assert.doesNotMatch(executor.turns[1]?.prompt ?? '', /The last run stopped/, 'nothing was started before');
+          assert.doesNotMatch(
+            executor.turns[1]?.prompt ?? '',
+            /The last run stopped|request it again/,
+            'nothing was started before',
+          );
           await again.idle();
           again.stop();
         }));
