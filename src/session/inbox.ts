@@ -1,5 +1,6 @@
 // Tasks that need the person themselves (D-96), worked out from the records every time: in a thread only the last thing
 // they asked for counts. Actions go to the entry for card clicks and messages, which decides who may do what.
+import { setImmediate } from 'node:timers/promises';
 import type {
   AccessDesk,
   Card,
@@ -18,10 +19,11 @@ import type {
 } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import type { TopicAccess } from './access.ts';
-import { type Acks, SEEN, smooth } from './acks.ts';
+import { type Acks, SEEN } from './acks.ts';
 import { allowedIn, type Can } from './inbox-allowed.ts';
+import { InboxAsks, type Listed } from './inbox-asks.ts';
 import { InboxChanges, type InboxChangesOptions } from './inbox-changes.ts';
-import { cardDetail, cardItem, kindOf, lineOf, ownButtons, titleOf } from './inbox-kinds.ts';
+import { cardDetail, cardItem, kindOf, lineOf, OVERTAKEN, ownButtons, titleOf } from './inbox-kinds.ts';
 import { InboxSchedules } from './inbox-schedules.ts';
 import type { Ask, InboxStore } from './inbox-store.ts';
 import type { PrivateCards } from './private-cards.ts';
@@ -33,11 +35,11 @@ import type { Scheduling } from './scheduling.ts';
 import type { SessionStore, Turn } from './store.ts';
 import type { TaskStore } from './task-store.ts';
 
-/** How many days settled ones are kept; older ones are in the chat. */
-const DONE_MS = 7 * 24 * 3600_000;
 const MAX_WORDS = 20;
 /** How many a search returns: checking groups and pull requests for more would take long. The page asks for more keywords. */
 const MAX_FOUND = 50;
+/** After this many a search lets the service do something else first: going through a long history takes a while. */
+const AT_ONCE = 50;
 /** These cannot be put off. */
 const FIXED = new Set<InboxItem['kind']>(['done', 'scheduled', 'resting']);
 const NONE = { lines: [], panels: [], buttons: [] };
@@ -67,23 +69,24 @@ class TaskInbox implements Inbox {
   readonly #o: InboxDeps;
   readonly #can: Can;
   readonly #schedules: InboxSchedules;
+  readonly #asks: InboxAsks;
 
   constructor(o: InboxDeps) {
     this.#o = o;
     const { desk, scheduling, access, placeOf } = o;
     this.#can = allowedIn(access);
     this.#schedules = new InboxSchedules({ ...scheduling, desk, group: access.group, placeOf, can: this.#can });
+    const isRun = (key: string) => !!this.#schedules.of(key);
+    this.#asks = new InboxAsks({ ...o, schedules: scheduling.store, isRun });
   }
 
   async list(who: Identity) {
     const later = this.#o.marks.later(keyOf(who));
     const [mine, planned] = await Promise.all([
-      Promise.all(this.#current(who).map((a) => this.#item(who, a))),
+      Promise.all(this.#asks.listed(who).map((a) => this.#listed(who, a))),
       this.#schedules.list(who),
     ]);
-    const recent = (i: InboxItem) => i.kind !== 'done' || i.pinned || Date.now() - i.at < DONE_MS;
-    const shown = this.#schedules.latest(mine.flatMap((i) => i ?? [])).filter(recent);
-    const items = [...this.#cards(who), ...planned.flatMap((i) => i ?? []), ...shown].map((i) => {
+    const items = [...this.#cards(who), ...[...planned, ...mine].flatMap((i) => i ?? [])].map((i) => {
       const put = later.get(i.id);
       const off = put && put.basis === i.basis && (!put.until || put.until > Date.now()) && !FIXED.has(i.kind);
       return off ? { ...i, kind: 'later' as const, from: i.kind, until: put.until } : i;
@@ -95,7 +98,9 @@ class TaskInbox implements Inbox {
     const words = text.toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return [];
     const found: InboxItem[] = [];
-    for (const a of this.#current(who)) {
+    let n = 0;
+    for (const a of this.#asks.all(who)) {
+      if (++n % AT_ONCE === 0) await setImmediate();
       if (!words.every((w) => this.#textOf(a).includes(w))) continue;
       const item = await this.#item(who, a);
       if (item) found.push(item);
@@ -135,8 +140,7 @@ class TaskInbox implements Inbox {
     if (card) return cardDetail(this.#cardItem(card), card.card);
     const s = this.#schedules.mine(who, id);
     if (s) {
-      const asked = new Set(this.#current(who).map((a) => a.replyId));
-      const detail = await this.#schedules.open(who, s, asked);
+      const detail = await this.#schedules.open(who, s, (id) => !!this.#asks.find(who, id));
       return detail && { ...detail, open: !detail.guarded && (await this.#talks(who, scheduleDest(s))) };
     }
     const ask = this.#mine(who, id);
@@ -238,26 +242,16 @@ class TaskInbox implements Inbox {
     return { ok: true, text: tr`Sent` };
   }
 
-  /**
-   * The last thing they asked for in each thread. Turns that only handled messages from other tasks have nothing for
-   * them to read and do not count.
-   */
-  #current(who: Identity): Ask[] {
-    const { store, replies, marks } = this.#o;
-    const last = new Map<string, Ask>();
-    for (const a of marks.asks(who)) {
-      if (last.has(a.threadKey)) continue;
-      const v = replies.view(a.replyId);
-      // A scheduled task with nothing to say yet (nothing new, or still running) is found under "Scheduled tasks"; one
-      // with a result is listed.
-      const idle = v.phase === 'ended' && smooth(v) && store.unasked(a.replyId);
-      if (this.#schedules.of(a.threadKey) ? v.quiet : idle) continue;
-      last.set(a.threadKey, a);
-    }
-    return [...last.values()];
-  }
+  #mine = (who: Identity, id: string) => this.#asks.find(who, Number(/^reply:(\d+)$/.exec(id)?.[1]));
 
-  #mine = (who: Identity, id: string) => this.#current(who).find((a) => `reply:${a.replyId}` === id);
+  /** null: settled some time ago, so it is not in the list any more. */
+  async #listed(who: Identity, a: Listed): Promise<InboxItem | undefined | null> {
+    const item = await this.#item(who, a);
+    if (a.passed && item && OVERTAKEN.has(item.kind)) item.kind = 'done';
+    if (item?.kind !== 'done' || !a.stale) return item;
+    this.#o.marks.settle(a);
+    return null;
+  }
 
   async #item(who: Identity, a: Ask): Promise<InboxItem | undefined> {
     const { store, replies, channel, changes, marks, access, placeOf } = this.#o;
@@ -266,8 +260,8 @@ class TaskInbox implements Inbox {
     const v = replies.view(a.replyId);
     const card: Card = replies.card(a.replyId);
     const url = v.phase === 'ended' && v.ending.how === 'ok' ? card.link?.url : undefined;
-    const began = store.first(a.threadKey)?.createdAt ?? first.createdAt;
-    const change: ChangeState | undefined = url ? await changes.look(url, first.thread, began) : undefined;
+    const began = () => store.first(a.threadKey)?.createdAt ?? first.createdAt;
+    const change: ChangeState | undefined = url ? await changes.look(url, first.thread, began()) : undefined;
     const real = kindOf(v, change?.state);
     const old = v.phase === 'ended' && marks.old(a.basis) && real !== 'colleague' && real !== 'watching';
     const kind = old ? 'done' : real;

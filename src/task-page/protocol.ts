@@ -27,6 +27,8 @@ export interface Request {
   /** When it was sent, in milliseconds by the clock of the service. */
   at: number;
   ask: Ask;
+  /** The tag of the answer the page already has to the same question. */
+  have?: string | undefined;
 }
 
 /**
@@ -36,10 +38,11 @@ export interface Request {
 export type Refusal = 'clock' | 'repeat' | 'no';
 
 /** zone: the time zone chosen for the service; without one, the page uses that of the device. */
-export type Reply = { now: number; zone?: string | undefined } & (
-  | { ok: true; value: unknown }
-  | { ok: false; why: Refusal; text: string }
-);
+export type Reply = {
+  now: number;
+  zone?: string | undefined;
+} & /** tag: what identifies this value. Without a value it is still the one the page has. */
+({ ok: true; tag?: string; value?: unknown } | { ok: false; why: Refusal; text: string });
 
 export interface List {
   name: string;

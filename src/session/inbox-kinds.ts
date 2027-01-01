@@ -46,6 +46,9 @@ export function kindOf(v: ReplyView, change: ChangeState['state'] | undefined): 
   return change ? 'done' : 'result';
 }
 
+/** Results of a scheduled task that need no attention any more once it has run again. */
+export const OVERTAKEN = new Set<InboxKind>(['result', 'failed', 'review']);
+
 const CHECKS = {
   none: '',
   running: tr`checks are running`,

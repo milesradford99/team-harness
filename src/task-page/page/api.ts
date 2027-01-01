@@ -43,12 +43,12 @@ async function post(body: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
   return new Uint8Array(await r.arrayBuffer());
 }
 
-async function talk(login: Login, ask: Ask): Promise<Reply> {
+async function talk(login: Login, ask: Ask, have?: string): Promise<Reply> {
   const [id, key] = [unhex(login.id, ID_BYTES), unhex(login.key, KEY_BYTES)];
   if (!id || !key) throw new SignedOut(tr`You are no longer signed in`);
   for (let left = 1; ; left--) {
     const op = hex(random(ID_BYTES));
-    const sealed = seal(key, asked(login.id), { op, at: now(), ask });
+    const sealed = seal(key, asked(login.id), { op, at: now(), ask, have });
     const reply = open(key, answered(login.id, op), await post(join(id, sealed))) as Reply;
     skew = reply.now - Date.now();
     useZone(reply.zone);
@@ -56,15 +56,24 @@ async function talk(login: Login, ask: Ask): Promise<Reply> {
   }
 }
 
+/** The last answer to a question that is asked again and again, by what it is about. */
+const kept = new Map<string, { ask: string; tag: string; value: unknown }>();
+
 /** Asks once and returns the value the service gave; throws if it did not work, with a message for people. */
 export async function call<T>(ask: Ask): Promise<T> {
   const login = saved();
   if (!login) throw new SignedOut(tr`Not signed in yet`);
-  const reply = await talk(login, ask);
+  const question = JSON.stringify([login.id, ask]);
+  const old = kept.get(ask.do);
+  const mine = old?.ask === question ? old : undefined;
+  const reply = await talk(login, ask, mine?.tag);
   // The answer was lost on its way and this was sent again; the earlier one already counted.
   if (!reply.ok && reply.why === 'repeat') return { ok: true, text: tr`Received` } as T;
   if (!reply.ok) throw new Error(reply.text);
-  return reply.value as T;
+  if (!reply.tag) return reply.value as T;
+  const value = mine && reply.tag === mine.tag ? mine.value : reply.value;
+  kept.set(ask.do, { ask: question, tag: reply.tag, value });
+  return value as T;
 }
 
 function deviceName(): string {

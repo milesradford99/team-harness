@@ -75,6 +75,10 @@ export class Replies {
   /** The current state, read-only. */
   view = (id: number): Readonly<ReplyView> => (this.#live.get(id) ?? this.#rows.load(id)).view;
 
+  /** Those not settled yet, and whether they are running or waiting for something. */
+  unsettled = (): Map<number, boolean> =>
+    new Map([...this.#rows.unsettled(), ...[...this.#live.keys()].map((id) => [id, true] as const)]);
+
   /** Stopped, but still waiting for someone. */
   waiting(): number[] {
     return this.#rows.withWaits().filter((id) => this.view(id).phase === 'ended');

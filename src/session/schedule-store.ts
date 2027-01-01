@@ -244,6 +244,11 @@ export class ScheduleStore extends ScheduleWishes {
 
   run = (id: number): Run | undefined => this.#runs('id = ?', id)[0];
   runOf = (turnId: number): Run | undefined => this.#runs('turn_id = ?', turnId)[0];
+  /** The scheduled task of every turn that started a run. */
+  byTurn(): Map<number, number> {
+    const rows = this.#db.prepare('SELECT turn_id, schedule_id FROM schedule_runs WHERE turn_id IS NOT NULL').all();
+    return new Map(rows.map((r) => [Number(r.turn_id), Number(r.schedule_id)]));
+  }
   /** Newest first. */
   runs = (scheduleId: number, limit = 50): Run[] =>
     this.#runs(`schedule_id = ? ORDER BY planned_at DESC, id DESC LIMIT ${limit}`, scheduleId);
