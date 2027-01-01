@@ -115,7 +115,7 @@ describe('one card for one question', { timeout: 300_000 }, () => {
     onlyCard(topic);
   });
 
-  it('only necessary changes to the agent: compared with the original Claude Code, its tools lack only a few with stated reasons (D-30, D-61, D-111), and add those for asking (D-63), waiting (D-70), creating local projects (D-87) and scheduled tasks (D-101)', async () => {
+  it('only necessary changes to the agent: compared with the original Claude Code, its tools lack only a few with stated reasons (D-30, D-61, D-111), and add those for asking (D-63), reading chat history (D-51, D-69), waiting (D-70), creating local projects (D-87) and scheduled tasks (D-101)', async () => {
     const ours = lab.mock.requests.find((r) => r.script === 'explain')?.raw ?? '';
     const cwd = lab.dir('d-plain-');
     const from = lab.mock.requests.length;
@@ -143,6 +143,7 @@ describe('one card for one question', { timeout: 300_000 }, () => {
         'mcp__team__change_schedule',
         'mcp__team__create_project',
         'mcp__team__list_schedules',
+        'mcp__team__read_chat',
         'mcp__team__schedule_task',
         'mcp__team__wait',
       ].sort(),
