@@ -12,9 +12,10 @@ import { tr } from '../../lang/index.ts';
 import { readCatalog, type Section } from '../prompts/catalog.ts';
 import { systemService } from '../service.ts';
 import type { State } from '../state.ts';
+import { useZone } from '../zone.ts';
 import { settleReply } from './applying.ts';
 import { checkLatest } from './console/version.ts';
-import { Form, type Moved, type Reply, type Runner, type Screen, type Visit, type Web } from './context.ts';
+import { Form, type Moved, type Reply, type Runner, type Screen, settingsOf, type Visit, type Web } from './context.ts';
 import { adoptOld } from './guide.ts';
 import { html } from './html.ts';
 import { lastPage, page } from './layout.ts';
@@ -142,6 +143,8 @@ class Site {
     }
     if (!same(first, this.#token))
       return send(res, 403, tr`The link is invalid or has expired. Run team-harness again in the terminal.`);
+    // Settings may also have been changed by hand or in another window.
+    useZone(settingsOf(this.#w)?.timezone);
     if (this.#w.gone) {
       const nonce = random();
       return send(res, 200, lastPage(this.#w.gone, { base: this.base, nonce }), {

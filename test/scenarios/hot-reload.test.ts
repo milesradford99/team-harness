@@ -8,10 +8,12 @@
 // - switching between sandbox and direct mode: people without authorization lose access at once;
 // - a change that cannot be applied (wrong App Secret, broken configuration) leaves the old one running, and recovers
 //   by itself once corrected;
+// - a time zone chosen for the service is what agents and the service use from the next turn on (D-129);
 // - the ports of the task page and members' computers open and close on demand.
 //
 // Needs Linux, bubblewrap, socat and ripgrep, and cannot run as root.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { join } from 'node:path';
@@ -162,8 +164,17 @@ describe('changing the configuration while the service runs', {
     await shows(ask('ou_pm', '我回来了', HELPER.id), /收到「/);
   });
 
-  it('INV-12: after switching to direct mode, people without authorization lose access at once, and have it again after switching back', async () => {
+  it('INV-12: after switching to direct mode, people without authorization lose access at once, and have it again after switching back; D-129: commands agents run go by the chosen time zone in both modes', async () => {
     const { model } = readSettings(dataDir) as Settings;
+    const own = spawnSync('date', ['+%z'], { encoding: 'utf8', env: { PATH: process.env.PATH } }).stdout.trim();
+    lab.scripts.zone = bash('echo "zone=$(date +%z)"', '看过时间了');
+    const zoneIn = async (m: MockModel, words: string) => {
+      await shows(ask('ou_ops', `${words} SCRIPT:zone`), /看过时间了/);
+      const said = m.requests.filter((r) => r.raw?.includes(words));
+      return said.map((r) => /zone=([+-]\d{4})/.exec(r.raw ?? '')?.[1]).find(Boolean);
+    };
+    await change({ timezone: 'Australia/Eucla' });
+    assert.equal(await zoneIn(lab.mock, '沙箱里几点'), '+0845');
     await shows(ask('ou_pm', '沙箱里的'), /收到「/);
     await change({ direct: {}, model: undefined });
     const refused = ask('ou_pm', '直连里的');
@@ -176,7 +187,9 @@ describe('changing the configuration while the service runs', {
     assert.doesNotMatch(feishu.readable(refused).join('\n'), /收到「/);
     await shows(ask('ou_ops', '管理员直连'), /收到「/);
     assert.ok(asked(other, '管理员直连') > 0, 'it uses the sign-in on this machine');
-    await change({ direct: undefined, model });
+    assert.equal(await zoneIn(other, '直连里几点'), '+0845');
+    await change({ direct: undefined, model, timezone: undefined });
+    assert.equal(await zoneIn(lab.mock, '改回来几点'), own);
     await shows(ask('ou_pm', '又回到沙箱'), /收到「/);
     assert.ok(asked(lab.mock, '又回到沙箱') > 0);
   });

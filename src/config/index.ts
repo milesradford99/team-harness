@@ -115,4 +115,5 @@ export {
 export { TEMPLATE, type Template } from './skeleton.ts';
 export { type Branch, type Change, gitSource, type Latest, type Release, type Source } from './source.ts';
 export { harnessIsEmpty, seedHarness, syncTemplate, type TemplateSync } from './template.ts';
+export { offsetOf, timezones } from './timezone.ts';
 export { nodeIsEnough, type Trial, type Version, Versions } from './versions.ts';

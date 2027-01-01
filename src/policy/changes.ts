@@ -130,7 +130,7 @@ export class AccessChanges {
               member: tr`${who} belongs to ${what}`,
               uses: tr`${who} can use ${what}`,
             }[c.relation as 'reader' | 'writer' | 'owner' | 'member' | 'uses'];
-    const until = c.expiresAt ? tr`, valid until ${new Date(c.expiresAt).toISOString().slice(0, 10)}` : '';
+    const until = c.expiresAt ? tr`, valid until ${new Date(c.expiresAt).toLocaleDateString('sv-SE')}` : '';
     return tr`${c.change === 'add' ? tr`Added` : tr`Removed`}: ${said}${until}${c.ticket ? tr` (approval request ${c.ticket})` : ''}`;
   }
 

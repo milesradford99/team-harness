@@ -103,7 +103,7 @@ it('D-05: the system prompt only says where the list is, however many repositori
   assert.match(index(), /- projects\/r0\/: acme\/r0 on git, last sync unknown\n[\s\S]*- projects\/r20\/: /);
   writeFileSync(join(at, 'last-sync'), '1700000000\n');
   writeIndex(at, [{ ...some(1)[0], mirror: at } as SessionRepo], true);
-  assert.match(index(), /r0 on git, last sync 2023-11-14 22:13 UTC\n/);
+  assert.match(index(), /r0 on git, last sync 2023-11-1[45] \d\d:\d\d [\w/]+\n/);
   writeIndex(at, some(2, ''), false);
   assert.doesNotMatch(index(), /th-repo/, 'the front desk cannot run commands');
   assert.match(

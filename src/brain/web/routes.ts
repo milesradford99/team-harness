@@ -36,6 +36,7 @@ import { settingsPage } from './console/settings.ts';
 import { siteActs, siteScreen } from './console/site-login.ts';
 import { allChecks, statusPage, systemActs } from './console/system.ts';
 import { taskPageActs, taskPageView } from './console/task-page.ts';
+import { timezoneActs } from './console/timezone.ts';
 import { backFromLogin, signingActs, signingPage } from './console/tool-login.ts';
 import { toolActs, toolPage } from './console/tools.ts';
 import { tourActs, tourPage, tourPart } from './console/tour.ts';
@@ -265,6 +266,7 @@ export const ACTS: Record<string, Act> = {
   ...siteActs,
   ...accessActs,
   ...systemActs,
+  ...timezoneActs,
   ...keyActs,
   ...promptActs,
   ...versionActs,

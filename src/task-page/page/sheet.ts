@@ -6,7 +6,7 @@ import { now } from './api.ts';
 import { type Icon, icon } from './icons.ts';
 import { onKey } from './keys.ts';
 import { canPin, find, isMine, S, type Sheet } from './state.ts';
-import { clockOf, esc, placeOf } from './text.ts';
+import { clockOf, esc, momentOf, placeOf } from './text.ts';
 
 const row = (sign: Icon, name: string, data: string, more = '', key = '') => {
   const [at, hint] = onKey(key);
@@ -17,14 +17,12 @@ const [EVENING, MORNING, HOUR] = [20, 9, 3600_000];
 
 /** 0 means when there is news. "Tonight" is not offered when the evening has already come. */
 export function laterChoices(at: number): [name: string, more: string, until: number][] {
-  const today = new Date(at).setHours(EVENING, 0, 0, 0);
-  const next = new Date(at);
-  next.setDate(next.getDate() + 1);
+  const today = momentOf(at, 0, EVENING);
   const evening: [string, string, number][] = today - at > HOUR ? [[tr`Tonight`, `${EVENING}:00`, today]] : [];
   return [
-    [tr`In an hour`, clockOf(new Date(at + HOUR)), at + HOUR],
+    [tr`In an hour`, clockOf(at + HOUR), at + HOUR],
     ...evening,
-    [tr`Tomorrow morning`, `${MORNING}:00`, next.setHours(MORNING, 0, 0, 0)],
+    [tr`Tomorrow morning`, `${MORNING}:00`, momentOf(at, 1, MORNING)],
     [tr`When there is news`, '', 0],
   ];
 }

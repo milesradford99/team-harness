@@ -20,6 +20,7 @@ import type { Generation, Seats } from './seats.ts';
 import { directVars } from './service.ts';
 import type { State } from './state.ts';
 import { taskPageFor } from './task-page.ts';
+import { useZone } from './zone.ts';
 
 const LOOK_MS = 500;
 /**
@@ -185,6 +186,7 @@ export class Reload {
     const drop = swap?.();
     if (renewed) generation.use();
     Object.assign(using, fresh);
+    useZone(next.timezone);
     const done = sessions.change({ crew: generation, book: fresh.harness?.book, taskPage: fresh.taskPage });
     this.#parts = to;
     this.#reopen(old, fresh);
