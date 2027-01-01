@@ -62,6 +62,9 @@ describe('both channels at once', { concurrency: true }, () => {
           assert.match(await d.click('a', 'qa-amy', 'talk:new'), /只有 pm-bob 可以选择/);
           await sessions.idle();
           assert.equal(executor.turns.length, 1, 'nothing runs before someone chose');
+          sessions.opened('terminal:main');
+          sessions.opened('feishu:oc_team');
+          assert.doesNotMatch(said(d, 'a'), /群组已启用/, 'it does not wait for access');
           assert.match(await d.click('a', 'pm-bob', 'talk:new'), /正在继续/);
           await ended(t, 2);
           await sessions.idle();
@@ -86,6 +89,9 @@ describe('both channels at once', { concurrency: true }, () => {
           await say('看看进度');
           await until('asks again', () => said(d, 'a').includes('这个任务已停了 2 小时'));
           assert.equal(executor.turns.length, 4);
+          Object.assign(executor, { transcript: () => 'missing' });
+          await say('算了', 'qa-amy');
+          await until('one that cannot be continued anyway starts without asking', () => executor.turns.length === 5);
         }));
 
       it('passed on by the front and sent by another task: both hear that the requester has to choose first; the front can cancel all of it', () =>
@@ -109,6 +115,7 @@ describe('both channels at once', { concurrency: true }, () => {
           await until('the task is done', () => said(d, 'task1').includes('好了'));
           await sessions.idle();
           idle(executor.turns.findIndex((r) => !isFront(r)));
+          idle(0);
           await d.say('chat', 'pm-bob', '开做导出', true);
           await until('asks in its thread', () => said(d, 'task1').includes(ASKS));
           assert.match(told[0] ?? '', /its requester first has to choose/);
@@ -122,6 +129,7 @@ describe('both channels at once', { concurrency: true }, () => {
           await until('stopped', () => told.length === 3);
           assert.match(told[2] ?? '', /已停止/);
           assert.equal(held(), 0);
+          if ('mock' in d) assert.doesNotMatch(said(d, 'task1'), /talk:new/, 'nothing left to choose');
         }));
 
       it('woken by a pull request: asks and mentions the requester; still asked after a restart; lapses after 7 days', () =>

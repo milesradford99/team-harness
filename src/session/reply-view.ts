@@ -117,8 +117,7 @@ export const newView = (): ReplyView => ({
 /** The id of the wait for the requester to choose the conversation (D-130). */
 export const COLD = 'cold';
 /** Not started, and waits for that choice. */
-export const choosing = (v: Pick<ReplyView, 'phase' | 'waits'>) =>
-  v.phase === 'held' && v.waits.some((w) => w.id === COLD);
+export const choosing = (v: Pick<ReplyView, 'waits'>) => v.waits.some((w) => w.id === COLD);
 
 export const waitFor = (n: TicketNotice): Wait => ({ id: n.card.id, title: n.title, lines: n.lines });
 

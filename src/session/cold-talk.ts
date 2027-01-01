@@ -105,7 +105,7 @@ export class ColdTalk {
     const { store, bots } = this.#o;
     const topic = store.topic(turn.threadKey);
     // The front has a session of its own that is replaced every day (D-69).
-    if (!turn.thread.thread || !topic?.agentSessionId || !bots.serves(turn.thread)) return undefined;
+    if (!turn.thread.thread || !topic?.agentSessionId) return undefined;
     const executor = bots.of(turn);
     const last = executor.lastContext(topic.sessionKey);
     if (!last || !isCold(last) || choiceFor(topic.chosen, last)) return undefined;
@@ -141,7 +141,7 @@ export class ColdTalk {
   press(replyId: number, talk: Talk, by: Identity): CardFeedback {
     const { store, replies, bots, kick } = this.#o;
     const turn = store.latest(replyId);
-    if (turn?.status !== 'held' || !choosing(replies.view(replyId))) return no(tr`This was already handled`);
+    if (!turn || !choosing(replies.view(replyId))) return no(tr`This was already handled`);
     const { commander, threadKey, thread, sessionKey } = turn;
     if (!sameOne(commander, by)) return no(tr`Only ${commander.name} can choose this`);
     const last = bots.serves(thread) ? bots.of({ thread }).lastContext(sessionKey) : undefined;

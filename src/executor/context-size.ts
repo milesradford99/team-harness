@@ -24,8 +24,7 @@ export function noteContext(p: Pick<SessionPaths, 'context'>, sent: Sent | undef
 /** Missing before the first request, and for sessions from before this was recorded. */
 export function lastContext(p: Pick<SessionPaths, 'context'>): LastContext | undefined {
   try {
-    const { tokens, at } = JSON.parse(readFileSync(p.context, 'utf8'));
-    return typeof tokens === 'number' && typeof at === 'number' ? { tokens, at } : undefined;
+    return JSON.parse(readFileSync(p.context, 'utf8')) as LastContext;
   } catch {
     return undefined;
   }
