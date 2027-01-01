@@ -53,7 +53,7 @@
 
 ## 随时可做
 
-不占阶段，谁先需要谁先做：安全设计和存储设计文档（[#15](https://github.com/milesradford99/team-harness/issues/15)、[#21](https://github.com/milesradford99/team-harness/issues/21)）；更多厂商（D-79、D-97）；沙箱支持 HTTP 以外的网络（INV-02）和 Antigravity（D-92）；评测回归套件。
+不占阶段，谁先需要谁先做：更多厂商（D-79、D-97）；沙箱支持 HTTP 以外的网络（INV-02）和 Antigravity（D-92）；评测回归套件。
 
 ## 还没定的问题
 

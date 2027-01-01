@@ -197,7 +197,7 @@ Yes. The [installation](docs/guides/install.en.md) sets up a Linux virtual machi
 | **Set up** | [Installation](docs/guides/install.en.md) · [Connect Feishu](docs/guides/feishu.en.md) · [Model accounts](docs/guides/accounts.en.md) · [Environments](docs/guides/platforms.en.md) · [Direct mode](docs/guides/direct.en.md) |
 | **Use** | [Task page](docs/guides/tasks.en.md) · [Scheduled tasks](docs/guides/schedules.en.md) · [Members' computers](docs/guides/computers.en.md) |
 | **Manage** | [Access](docs/guides/access.en.md) · [Tools and systems](docs/guides/tools.en.md) · [Shared environment](docs/guides/environment.en.md) · [Network line](docs/guides/line.en.md) |
-| **Understand** | [Architecture](docs/architecture/README.en.md) · [Security design](docs/architecture/security.en.md) · [Invariants](docs/architecture/invariants.en.md) · [Design principles](docs/design.en.md) · [Verified findings](docs/evidence.en.md) · in Chinese: [modules](docs/modules/), [decisions](docs/decisions/README.md) |
+| **Understand** | [Architecture](docs/architecture/README.en.md) · [Security design](docs/architecture/security.en.md) · [Sessions and storage](docs/architecture/sessions.en.md) · [Invariants](docs/architecture/invariants.en.md) · [Design principles](docs/design.en.md) · [Verified findings](docs/evidence.en.md) · in Chinese: [modules](docs/modules/), [decisions](docs/decisions/README.md) |
 
 ## Development
 
@@ -229,4 +229,4 @@ npm run th -- <command>     # run a team-harness command from source
 
 [MIT](LICENSE). The icons and dependencies keep their own licenses; the Claude Agent SDK is covered by [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance). See also [third-party licenses](THIRD_PARTY_LICENSES.md).
 
-<!-- English version of README.zh-CN.md at c5ec6e1b3c6e -->
+<!-- English version of README.zh-CN.md at 03a40afaed7f -->

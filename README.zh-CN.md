@@ -197,7 +197,7 @@ cd team-harness
 | **安装** | [安装指南](docs/guides/install.md) · [接入飞书](docs/guides/feishu.md) · [账号](docs/guides/accounts.md) · [运行环境](docs/guides/platforms.md) · [直连模式](docs/guides/direct.md) |
 | **使用** | [任务页](docs/guides/tasks.md) · [定时任务](docs/guides/schedules.md) · [连接自己的电脑](docs/guides/computers.md) |
 | **管理** | [权限](docs/guides/access.md) · [工具和系统](docs/guides/tools.md) · [共用环境](docs/guides/environment.md) · [网络线路](docs/guides/line.md) |
-| **了解设计** | [设计原则](docs/design.md) · [架构](docs/architecture/README.md) · [安全设计](docs/architecture/security.md) · [不变量](docs/architecture/invariants.md) · [模块](docs/modules/) · [设计决策](docs/decisions/README.md) · [验证结论](docs/evidence.md) |
+| **了解设计** | [设计原则](docs/design.md) · [架构](docs/architecture/README.md) · [安全设计](docs/architecture/security.md) · [会话与存储](docs/architecture/sessions.md) · [不变量](docs/architecture/invariants.md) · [模块](docs/modules/) · [设计决策](docs/decisions/README.md) · [验证结论](docs/evidence.md) |
 
 ## 开发
 
