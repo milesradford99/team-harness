@@ -131,7 +131,7 @@ export function askCard(s: Schedule, spec: Spec, refs: ResourceRef[], soon: bool
         ...{ label: tr`Approve`, value: 'yes', style: 'primary' },
         confirm: tr`Every future run of "${spec.title}" can write to ${all} without further approval.`,
       },
-      { label: tr`Reject`, value: 'reject', style: 'danger' },
+      { label: tr`Reject`, value: 'reject' },
     ],
   };
 }

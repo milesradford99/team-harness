@@ -175,7 +175,7 @@ The core only has spaces, threads, messages, identities and approval requests. H
 
 If abstraction waits until the second platform is connected, the concepts of the first have long since seeped into policy and sessions. All adapters pass the same contract tests, and all connection declarations the same set of attacks. Files follow the same idea: the agent only deals with an inbox directory and an outbox directory, and does not have to learn a tool for each channel.
 
-**Decisions**: D-32, D-41, D-74
+**Decisions**: D-32, D-41, D-74, D-131
 **Guaranteed by**: INV-10, `scripts/governance/principles.ts`, `test/contracts/channel-adapters.test.ts`, `src/executor/outbox.test.ts`
 
 ### P-18 Context is a resource with a budget
@@ -376,4 +376,4 @@ What has been published cannot be taken back, so it has to be stopped before it 
 - **When adding a decision**, add its number to the "Decisions" of the principle it belongs to. If none fits, it may only be a detail inside a module, or a new principle may be needed.
 - **When adding a principle**, write "Guaranteed by" first. If no check can be written, explain why and mark it "review"; there should be as few of these as possible.
 
-<!-- English version of docs/design.md at 4fd37bc1e125 -->
+<!-- English version of docs/design.md at bbc7961b77ff -->

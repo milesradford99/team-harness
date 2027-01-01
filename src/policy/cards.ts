@@ -92,7 +92,7 @@ export function ticketNotice(t: Ticket, o: TicketFacts): TicketNotice {
     ],
     buttons: [
       { label: tr`Approve once`, value: 'once', style: 'primary' },
-      { label: tr`Reject`, value: 'reject', style: 'danger' },
+      { label: tr`Reject`, value: 'reject' },
     ],
   };
   return {

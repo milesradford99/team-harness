@@ -126,7 +126,7 @@ export const pendingOf = (w: Web, turns: PastTurn[]): Item[] => [
 
 /** Everything that can be clicked on the card, including what is under "Long-term access". */
 const buttonsOf = (c: Card) => [...c.buttons, ...c.panels.flatMap((p) => p.buttons ?? [])];
-const KIND = { primary: 'mini', danger: 'no mini' } as const;
+const KIND = { primary: 'mini', danger: 'no mini', quiet: 'quiet mini' } as const;
 
 function oneButton(card: string, b: CardButton): Html {
   const go = (kind: string) => press('decide', b.label, { kind, with: { card, button: b.value } });

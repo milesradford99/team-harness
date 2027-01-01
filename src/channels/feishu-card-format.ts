@@ -3,6 +3,7 @@
 // only the agent's answer uses Markdown, after handling anything that would notify people or fail to render.
 import type { Card, CardButton, CardPanel, CardTone, ThreadRef } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
+import { buttonRow, type FeishuButton, opens, withPrimary } from './feishu-buttons.ts';
 import { safeMarkdown } from './feishu-markdown.ts';
 import { isPlain } from './feishu-places.ts';
 
@@ -132,29 +133,12 @@ const outcome = (card: Card) =>
 
 export function renderCard(card: Card, o: CardPlace) {
   const working = card.tone === 'working';
-  const button = (b: CardButton) => ({
-    tag: 'button',
-    text: plain(b.label),
-    type: b.style ?? 'default',
-    ...(b.confirm ? { confirm: { title: plain(b.label), text: plain(b.confirm) } } : {}),
-    // The callback value carries the card id and the thread, so clicks are still recognized after the service restarts.
-    behaviors: [
-      {
-        type: 'callback',
-        value: { th_card: card.id, th_button: b.value, ...(o.thread === undefined ? {} : { th_thread: o.thread }) },
-      },
-    ],
+  // The callback value carries the card id and the thread, so clicks are still recognized after the service restarts.
+  const thread = o.thread === undefined ? {} : { th_thread: o.thread };
+  const button = (b: CardButton): FeishuButton => ({
+    ...b,
+    does: { type: 'callback', value: { th_card: card.id, th_button: b.value, ...thread } },
   });
-  const open = (label: string, url: string, type = 'default') => ({
-    tag: 'button',
-    text: plain(label),
-    type,
-    behaviors: [{ type: 'open_url', default_url: url }],
-  });
-  const row = (items: object[]) => {
-    const columns = items.map((b) => ({ tag: 'column', width: 'auto', elements: [b] }));
-    return columns.length ? [{ tag: 'column_set', flex_mode: 'flow', columns }] : [];
-  };
   const body = (p: CardPanel) => clip(p.lines.join('\n'));
   const spread = flat(card);
   const panel = (p: CardPanel): object[] =>
@@ -165,18 +149,24 @@ export function renderCard(card: Card, o: CardPlace) {
             tag: 'collapsible_panel',
             expanded: false,
             header: { title: plain(p.title), icon: ARROW, icon_position: 'right', icon_expanded_angle: -180 },
-            elements: [...(p.lines.length ? [text(body(p))] : []), ...row((p.buttons ?? []).map(button))],
+            elements: [...(p.lines.length ? [text(body(p))] : []), ...buttonRow((p.buttons ?? []).map(button), 'tiny')],
           },
         ];
   const answer =
     !!card.answer && (o.plainAnswer ? text(card.answer) : { tag: 'markdown', content: safeMarkdown(card.answer) });
   const url = (l: NonNullable<Card['link']>) => (l.inside ? inFeishu(l.url, o.appLink) : l.url);
-  const main = [
-    ...(card.link ? [open(card.link.label, url(card.link), 'primary')] : []),
+  const main: FeishuButton[] = [
+    ...(card.link ? [{ label: card.link.label, does: opens(url(card.link)) }] : []),
     ...card.buttons.map(button),
     // When the card is about a task, the task name is the way in.
     ...(card.about && !card.task
-      ? [open(card.about.thread ? tr`Open thread` : tr`Open chat`, threadLink(card.about, o))]
+      ? [
+          {
+            label: card.about.thread ? tr`Open thread` : tr`Open chat`,
+            does: opens(threadLink(card.about, o)),
+            style: 'quiet' as const,
+          },
+        ]
       : []),
   ];
   const elements = [
@@ -185,7 +175,7 @@ export function renderCard(card: Card, o: CardPlace) {
     ...(answer ? [{ ...answer, element_id: ANSWER_ID }] : []),
     ...outcome(card),
     ...card.lines.map(text),
-    ...row(main),
+    ...buttonRow(withPrimary(main)),
     ...(spread ? [] : card.panels.flatMap(panel)),
     ...(card.note ? [small(card.note)] : []),
   ];

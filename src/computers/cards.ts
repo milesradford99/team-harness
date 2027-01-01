@@ -20,7 +20,7 @@ export const allowCard = (who: Identity): Card => ({
   ]),
   buttons: [
     { label: tr`Approve`, value: 'yes', style: 'primary' },
-    { label: tr`Reject`, value: 'no', style: 'danger' },
+    { label: tr`Reject`, value: 'no' },
   ],
 });
 export const allowedCard = (person: string, name: string, by: string, yes: boolean): Card =>
@@ -61,7 +61,7 @@ export const confirmCard = (p: Pending): Card => ({
   ]),
   buttons: [
     { label: tr`Confirm the pairing`, value: 'yes', style: 'primary' },
-    { label: tr`Reject`, value: 'no', style: 'danger' },
+    { label: tr`Reject`, value: 'no' },
   ],
 });
 

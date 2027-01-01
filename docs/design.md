@@ -175,7 +175,7 @@
 
 等到接入第二个平台时再抽象，第一个平台的概念早已渗入策略和会话。所有适配器通过同一套契约测试，接入声明通过同一套攻击用例。文件也遵循同一思路：智能体只面对收件目录和发件目录，不需要为每种渠道各学一种工具。
 
-**依据**：D-32、D-41、D-74
+**依据**：D-32、D-41、D-74、D-131
 **保证**：INV-10、`scripts/governance/principles.ts`、`test/contracts/channel-adapters.test.ts`、`src/executor/outbox.test.ts`
 
 ### P-18 上下文是需要预算的资源
