@@ -67,10 +67,9 @@ export class SessionStore {
           sessionKey: String(r.session_key),
           agentSessionId: r.claude_session_id ?? undefined,
           agent: r.agent ?? 'claude-code',
-          historyCursor: r.history_cursor ?? undefined,
+          ...{ historyCursor: r.history_cursor ?? undefined, announcement: r.announcement ?? undefined },
           repos: r.repos_json ? (JSON.parse(r.repos_json) as SessionRepo[]) : undefined,
-          recycled: !!r.recycled_at,
-          basis: r.basis ?? undefined,
+          ...{ recycled: !!r.recycled_at, basis: r.basis ?? undefined },
           since: Date.parse(String(r.renewed_at ?? r.created_at)),
         }
       : undefined;
@@ -92,15 +91,16 @@ export class SessionStore {
     this.#db
       .prepare(
         `UPDATE topics SET session_key = ?, claude_session_id = NULL, agent = NULL, history_cursor = NULL, repos_json = NULL,
-           recycled_at = NULL, files = NULL, basis = ?, renewed_at = ? WHERE thread_key = ?`,
+           recycled_at = NULL, files = NULL, announcement = NULL, basis = ?, renewed_at = ? WHERE thread_key = ?`,
       )
       .run(sessionKeyOf(`${threadKey}${at}`), basis, at, threadKey);
     return old?.sessionKey;
   }
 
-  setHistoryCursor(threadKey: string, cursor: string | undefined) {
-    if (cursor === undefined) return;
-    this.#db.prepare('UPDATE topics SET history_cursor = ? WHERE thread_key = ?').run(cursor, threadKey);
+  /** What the agent was given: how far the history was read (undefined leaves it), and which announcement it has. */
+  setGiven(threadKey: string, cursor: string | undefined, announcement: string | undefined) {
+    const sql = `UPDATE topics SET history_cursor = COALESCE(?, history_cursor), announcement = ? WHERE thread_key = ?`;
+    this.#db.prepare(sql).run(cursor ?? null, announcement ?? null, threadKey);
   }
 
   setRepos(threadKey: string, repos: SessionRepo[]) {

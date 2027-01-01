@@ -52,6 +52,8 @@ export interface Topic {
   agent: string;
   /** How far the thread's history was read (an opaque cursor from the channel, D-51). */
   historyCursor: string | undefined;
+  /** A hash of the group announcement the session was given last; undefined if it was given none (D-128). */
+  announcement: string | undefined;
   /** The repositories placed into the working directory when the thread started; undefined if none were placed yet. */
   repos: SessionRepo[] | undefined;
   /**

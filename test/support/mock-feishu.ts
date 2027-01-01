@@ -13,6 +13,7 @@ import type { AddressInfo } from 'node:net';
 import { buffer } from 'node:stream/consumers';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { MockFeishuAdmin } from './mock-feishu-admin.ts';
+import { MockAnnouncements } from './mock-feishu-announcements.ts';
 import { type App, chats, openIdIn, p2p, plainId, type Quirks, seenBy, unionId } from './mock-feishu-apps.ts';
 import { type CardEntity, cardkit, sentAgain } from './mock-feishu-cards.ts';
 import { type FileData, MockFeishuFiles } from './mock-feishu-files.ts';
@@ -78,6 +79,7 @@ export class MockFeishu {
   readonly noTopics = new Set<string>();
   /** App permissions, subscriptions and one-click creation. */
   readonly admin = new MockFeishuAdmin(this, { id: APP_ID, secret: APP_SECRET });
+  readonly announcements = new MockAnnouncements();
   /** External groups (with people from other companies). */
   readonly external = new Set<string>();
   /** Reactions: [message id, emoji]. */
@@ -536,7 +538,7 @@ export class MockFeishu {
     if (u.pathname === '/open-apis/bot/v3/info') {
       return { code: 0, bot: { open_id: openIdIn(app.at, app.bot), app_name: app.name } };
     }
-    const chat = chats(this, app, method, u, j);
+    const chat = this.announcements.api(app, u) ?? chats(this, app, method, u, j);
     if (chat) return chat;
     if (u.pathname === '/open-apis/im/v1/messages' && method === 'GET') return this.#list(u.searchParams, app);
     const one = method === 'GET' && /\/im\/v1\/messages\/([^/]+)$/.exec(u.pathname)?.[1];
@@ -580,15 +582,13 @@ export class MockFeishu {
       if (kind === 'open_id' && openIdIn(app.at, to) !== j.receive_id)
         return { code: 99992361, msg: 'open_id cross app' };
       if (this.unreachable.has(to)) return { code: 230013, msg: 'Bot has NO availability to this user.' };
-      return {
-        code: 0,
-        data: this.#add({
-          chat_id: kind === 'chat_id' ? to : p2p(app.at, to),
-          sender: { id: app.id, id_type: 'app_id', sender_type: 'app' },
-          msg_type: String(j.msg_type),
-          body: { content: String(j.content) },
-        }),
-      };
+      const data = this.#add({
+        chat_id: kind === 'chat_id' ? to : p2p(app.at, to),
+        sender: { id: app.id, id_type: 'app_id', sender_type: 'app' },
+        msg_type: String(j.msg_type),
+        body: { content: String(j.content) },
+      });
+      return { code: 0, data };
     }
     const patch = /^\/open-apis\/im\/v1\/messages\/([^/]+)$/.exec(u.pathname);
     if (patch && method === 'PATCH') {

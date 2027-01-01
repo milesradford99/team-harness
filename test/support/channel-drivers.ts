@@ -30,6 +30,7 @@ import type {
 import { createDesk, Grants } from '../../src/policy/index.ts';
 import { type AccountDesk, type Outages, SessionManager } from '../../src/session/index.ts';
 import { APP_ID, APP_SECRET, MockFeishu } from './mock-feishu.ts';
+import { run } from './mock-feishu-announcements.ts';
 import { unionId } from './mock-feishu-apps.ts';
 
 export const APPROVER = 'ops-carol';
@@ -234,6 +235,8 @@ export interface Driver {
   say(thread: string, user: string, text: string, mention: boolean): Promise<void>;
   /** Speaks in the main chat place while quoting a card: the latest one containing card. */
   quote(place: string, user: string, card: string, text: string): Promise<void>;
+  /** Sets the announcement of the group; empty removes it. One line, since the terminal reads line by line. */
+  announce(text: string): void;
   /** The platform delivers the last message again (only for channels that do so). */
   redeliverLast?(): void;
   /**
@@ -275,6 +278,10 @@ function terminalDriver(): Driver {
     async say(thread, user, text, mention) {
       go(thread, user);
       line(mention ? text : `/say ${text}`);
+    },
+    announce(text) {
+      line('/chat');
+      line(`/announce ${text}`);
     },
     async quote(place, user, card, text) {
       const lines = out.split('\n');
@@ -372,6 +379,7 @@ export async function feishuDriver(
       if (!threadId && !main) threads.set(thread, message.thread_id as string);
       last = message;
     },
+    announce: (text) => mock.announcements.set(chat, text ? [{ text: run(text) }] : []),
     async quote(place, user, card, text) {
       const shown = placeOf(place).findLast((m) => m.msg_type === 'interactive' && mock.cardOf(m).includes(card));
       assert.ok(shown, `a card containing "${card}" in ${place}`);

@@ -18,6 +18,7 @@ import type {
   ThreadRef,
 } from '../contracts/index.ts';
 import { plural, tr } from '../lang/index.ts';
+import { FeishuAnnouncements } from './feishu-announcement.ts';
 import { FeishuApi } from './feishu-api.ts';
 import { renderCard, threadLink } from './feishu-card-format.ts';
 import { FeishuCards } from './feishu-cards.ts';
@@ -83,6 +84,7 @@ class FeishuChannel implements ChannelAdapter {
   readonly #places: FeishuPlaces;
   readonly #history: HistoryDeps;
   readonly #names: FeishuNames;
+  readonly #announcements: FeishuAnnouncements;
   /** union_id → open_id in this app, from messages and clicks: mentions in cards only accept an open_id. */
   readonly #openIds = new Map<string, string>();
   readonly #cards: FeishuCards;
@@ -104,7 +106,8 @@ class FeishuChannel implements ChannelAdapter {
       cache: tokenCache(),
     });
     this.#t = { ...DEFAULTS, ...o.tuning };
-    this.#api = new FeishuApi(new FeishuHttp(client, this.#t, this.#log));
+    const http = new FeishuHttp(client, this.#t, this.#log);
+    this.#api = new FeishuApi(http);
     const { appId, appSecret } = o;
     this.#socket = new FeishuSocket({ ...this.#t, appId, appSecret, domain: this.#domain, log: this.#log });
     this.#names = new FeishuNames(this.#api, this.#log, 'union_id');
@@ -119,6 +122,7 @@ class FeishuChannel implements ChannelAdapter {
       warn: this.#log,
       sibling: o.sibling,
     };
+    this.#announcements = new FeishuAnnouncements({ ...this.#history, http });
     this.#appLink = this.#domain.includes('larksuite') ? 'https://applink.larksuite.com' : 'https://applink.feishu.cn';
     this.#cards = new FeishuCards({
       api: this.#api,
@@ -188,6 +192,8 @@ class FeishuChannel implements ChannelAdapter {
       throw e;
     }
   }
+
+  announcement = (space: string) => this.#announcements.read(space);
 
   async invite(space: string, { people, bots }: { people: string[]; bots: (string | undefined)[] }) {
     try {

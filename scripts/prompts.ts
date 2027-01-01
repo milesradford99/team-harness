@@ -23,6 +23,7 @@ import { TALK } from '../src/executor/progress.ts';
 import { SNAPSHOT_GUIDE } from '../src/executor/snapshot-view.ts';
 import { TEAM_GUIDE } from '../src/executor/team-commands.ts';
 import { GUIDE } from '../src/memory/guide.ts';
+import { announce } from '../src/session/announcement.ts';
 import { promptWithContext } from '../src/session/context.ts';
 import { computerGuide as frontComputer, frontGuide } from '../src/session/front-guide.ts';
 import { messagePrompt, noticePrompt, withBrief } from '../src/session/front-prompt.ts';
@@ -365,6 +366,17 @@ const TURNS: Piece[] = [
       who,
       '‹original message›',
     ),
+  },
+  {
+    title: say('The group announcement', '群公告'),
+    from: 'src/session/announcement.ts',
+    when: say(
+      'Groups with an announcement, in the main chat, threads and tasks; placed before everything else in the first round of a session. Later only when it changes, with the second opening, or is removed, with the third.',
+      '有群公告的群，主聊天、话题和任务都有，放在会话第一轮的最前面。之后只在公告修改时（第二种开头）或清空时（第三种）再出现。',
+    ),
+    text: [announce('‹announcement›', undefined), announce('‹announcement›', 'earlier'), announce('', 'earlier')]
+      .map((a) => a.text.trim())
+      .join('\n\n'),
   },
   {
     title: say('A question was answered', '回答了提问'),

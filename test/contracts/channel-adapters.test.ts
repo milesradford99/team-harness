@@ -15,7 +15,7 @@ after(removeDirs);
 describe('both channels at once', { concurrency: true }, () => {
   for (const [name, make] of drivers) {
     describe(`INV-10, channel contract: the ${name} adapter`, { timeout: 60_000, concurrency: true }, () => {
-      it('an ordinary message starts no turn; an @ brings the ordinary messages since the last turn with their authors; the reply goes to the same thread', async () => {
+      it('an ordinary message starts no turn; an @ brings the ordinary messages since the last turn with their authors; the reply goes to the same thread; a group announcement comes along once and again when it changes (D-128)', async () => {
         const { d, executor, sessions } = await setup(make);
         try {
           await d.say('bug-a', 'qa-amy', '订单列表翻到第二页少了一条', false);
@@ -38,6 +38,24 @@ describe('both channels at once', { concurrency: true }, () => {
           const second = executor.turns[1] as TurnRequest;
           assert.match(second.prompt, /\[qa-amy\] 第三页也少/);
           assert.doesNotMatch(second.prompt, /第二页|答复/);
+          const ask = async (place: string) => {
+            const n = executor.turns.length;
+            await d.say(place, 'pm-bob', '在吗', true);
+            await until('the turn ends', () => !!executor.turns[n]?.end);
+            await sessions.idle();
+            return executor.turns[n]?.prompt ?? '';
+          };
+          d.announce('周五不发版');
+          assert.match(await ask('bug-a'), /<announcement>\n周五不发版\n<\/announcement>\n\n在吗$/);
+          assert.equal(await ask('bug-a'), '在吗', 'unchanged: nothing is added');
+          assert.match(await ask('chat'), /<announcement>\n周五不发版/, 'the front has its own session');
+          assert.doesNotMatch(await ask('chat'), /<announcement>/);
+          d.announce('周四也不发版');
+          assert.match(await ask('bug-a'), /has changed[\s\S]*周四也不发版/);
+          assert.doesNotMatch(await ask('dm:pm-bob'), /周四也不发版/, 'private chats have none');
+          d.announce('');
+          assert.match(await ask('bug-a'), /was removed/);
+          assert.equal(await ask('bug-a'), '在吗');
         } finally {
           d.close();
         }

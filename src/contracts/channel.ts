@@ -269,6 +269,11 @@ export interface ChannelAdapter {
    */
   space(space: string, bot?: string): Promise<SpaceInfo>;
   /**
+   * The announcement of a group as Markdown, read by bot; empty if there is none (always, for
+   * channels without announcements), undefined if it cannot be read, which the channel logs (D-128).
+   */
+  announcement(space: string, bot?: string): Promise<string | undefined>;
+  /**
    * Adds people (`channel:id`) and bots (the first one if no id is given) to a group, done by by, a bot already in it.
    * Those already there are not an error.
    * Throws if it fails, with a message for admins explaining why. Channels that cannot do this do not have the method.

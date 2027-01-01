@@ -6,6 +6,7 @@
 // /private          switches to the private chat between the current speaker and the bot; there /say is a command too
 // /quote <card> <text>  speaks in the main chat while quoting a card
 // /group <name>     switches the group; names starting with ext- count as groups with people from outside the company
+// /announce [text]  sets the announcement of the group; without text there is none
 // /click <card> <button>  clicks a button on a card as the current speaker (what to type is listed below the card)
 // Each output line is one item: `[thread] Bot: content`, or `[group/thread]` outside the default group, with `chat` for
 // the main chat and `private <name>` for private chats; text that mentions someone starts with `@name`.
@@ -103,6 +104,9 @@ class Terminal implements TerminalChannel {
   /** People who have spoken in each group. */
   readonly #seen = new Map<string, Set<string>>();
 
+  /** The announcement of each group. */
+  readonly #announced = new Map<string, string>();
+
   constructor({ input, output, user }: TerminalOptions) {
     this.#input = input;
     this.#output = output;
@@ -132,6 +136,8 @@ class Terminal implements TerminalChannel {
       if (fb.ok && fb.card) this.#printCard(label(thread), fb.card);
       return;
     }
+    const announce = /^\/announce(?:\s+(.+))?$/.exec(line);
+    if (announce) return void this.#announced.set(thread.space, announce[1] ?? '');
     if (this.#move(line)) return this.#print(label(this.#here), `(${this.#speaker})`);
     const quote = /^\/quote\s+(\S+)\s+(.+)$/.exec(line);
     const quotes = quote && this.#cards.get(quote[1] as string);
@@ -223,6 +229,8 @@ class Terminal implements TerminalChannel {
   async space(name: string): Promise<SpaceInfo> {
     return { name, external: name.startsWith('ext-'), members: [...(this.#seen.get(name) ?? [])].map(person) };
   }
+
+  announcement = async (space: string) => this.#announced.get(space) ?? '';
 
   async invite(space: string, { people }: { people: string[] }) {
     const inside = this.#seen.get(space) ?? new Set<string>();

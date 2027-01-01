@@ -184,7 +184,7 @@
 
 没有预算的上下文只会不断增长，而每一次请求都在为它付费。会变化的内容放进当轮消息，不放进系统提示，让同一个群的任务能够共用缓存。对话长度的上限在费用和遗忘之间取折中，允许按机器人调整。
 
-**依据**：D-84、D-106、D-111、D-121
+**依据**：D-84、D-106、D-111、D-121、D-128
 **保证**：`scripts/governance/prompt-limits.ts`、`test/contracts/prompts.test.ts`、`src/executor/context-window.test.ts`
 
 ## 五、智能体与模型
