@@ -83,11 +83,11 @@ export function createRepoSync({ shelf, all, grounds, now = Date.now }: RepoSync
         used(refs);
         return { ok: true, text: '' };
       }
-      if (how !== 'sync' || !refs.length) return { ok: false, text: tr`There is no repository to update` };
+      if (how !== 'sync' || !refs.length) return { ok: false, text: 'There is no repository to update' };
       const failed = (await update(refs)).map((r) => r.name);
       return failed.length
-        ? { ok: false, text: tr`Could not update ${failed.join(tr`, `)}; the previous copy is still there` }
-        : { ok: true, text: tr`Synced ${refs.map((r) => r.name).join(tr`, `)}` };
+        ? { ok: false, text: `Could not update ${failed.join(', ')}; the previous copy is still there` }
+        : { ok: true, text: `Synced ${refs.map((r) => r.name).join(', ')}` };
     },
     /** What is still waiting is dropped. */
     stop: () => queue.clear(),
