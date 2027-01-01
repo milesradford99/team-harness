@@ -99,10 +99,17 @@ for (const [name, make] of drivers) {
       return {
         ...{ taskPage, who, list, only },
         kinds: async (n: string) => (await list(n)).map((i) => i.kind).join(),
-        press: (n: string, i: InboxItem, button: string, picked?: Record<string, string[]>) =>
+        press: (
+          n: string,
+          i: InboxItem,
+          button: string,
+          picked?: Record<string, string[]>,
+          typed?: Record<string, string>,
+        ) =>
           t.sessions.inbox.press(who(n), i.id, button, {
             ...{ op: `task-page:${++ops}`, basis: i.basis },
             ...(picked && { picked }),
+            ...(typed && { typed }),
           }),
         ask: async (n: string, text: string, turns: number) => {
           await t.d.say('a', n, text, true);
@@ -173,7 +180,7 @@ for (const [name, make] of drivers) {
           await until('carries on', () => !!executor.turns[1]?.end);
           await sessions.idle();
           assert.equal(executor.turns[1]?.commander.id, item && executor.turns[0]?.commander.id);
-          assert.match(said(d, 'a'), /选择了：兼容/);
+          assert.match(said(d, 'a'), /回答了：兼容/);
 
           const next = await only('pm-bob');
           const detail = await sessions.inbox.open(who('pm-bob'), next.id);
@@ -183,10 +190,10 @@ for (const [name, make] of drivers) {
             [['到哪一版？', '还要什么？'], []],
           );
           assert.equal((await press('pm-bob', next, 'submit', { q0: ['0'] })).ok, false);
-          assert.equal((await press('pm-bob', next, 'submit', { q0: ['0'], q1: ['0', '1'] })).ok, true);
+          assert.equal((await press('pm-bob', next, 'submit', { q0: ['0'], q1: ['0', '1'] }, { q1: '示例' })).ok, true);
           await until('carries on', () => !!executor.turns[2]?.end);
           await sessions.idle();
-          assert.match(executor.turns[2]?.prompt ?? '', /- 到哪一版？ v1\n- 还要什么？ 测试、文档/);
+          assert.match(executor.turns[2]?.prompt ?? '', /- 到哪一版？ v1\n- 还要什么？ 测试、文档 \(they added\) 示例/);
           assert.equal((await only('pm-bob')).kind, 'result');
         },
       ));

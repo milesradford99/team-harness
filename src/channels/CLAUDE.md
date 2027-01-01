@@ -21,8 +21,9 @@
 - `feishu-forward.ts`：把合并转发展开成带署名的文字（D-74）
 - `feishu-cards.ts`：把一张卡片送到飞书：流式更新、没有权限或额度时退回普通卡片、长回答接着发
 - `feishu-card-format.ts`：把通用的卡片画成飞书卡片 JSON 2.0，长回答切段
-- `feishu-buttons.ts`：卡片按钮的样子、大小和顺序，只在这里定（D-131）
-- `feishu-form.ts`：把几个问题画成飞书的表单，从回调里读出选了什么（D-132）
+- `feishu-text.ts`：卡片上的字号和粗细，只在这里定（D-133）
+- `feishu-buttons.ts`：卡片按钮的样子和顺序，只在这里定（D-131）
+- `feishu-form.ts`：把几个问题画成飞书的表单，单独的输入框也在这里，从回调里读出选了和填了什么（D-132）
 - `feishu-markdown.ts`：发给飞书的 Markdown 预处理：列表和引用里的代码块移到行首、修补标点旁失效的加粗、卡片里转义标签和图片
 - `feishu-card-text.ts`：把收到的和历史里的卡片 JSON 读成文字，认不出的不外传（D-88）
 - `feishu-names.ts`：群成员的名字，带缓存

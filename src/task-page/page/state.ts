@@ -45,6 +45,8 @@ interface State {
   drafts: Map<string, string>;
   /** What is chosen in the forms but not submitted: by task and result, then the values by field. */
   picked: Map<string, Record<string, string[]>>;
+  /** What is typed in them, the same way. */
+  typed: Map<string, Record<string, string>>;
   /** Just handled, remembered as they were: not shown until the service has caught up. */
   handled: Map<string, string>;
   /** "Got it" was just clicked, so it is ticked right away. */
@@ -64,18 +66,20 @@ export const S: State = {
     flow: undefined,
   },
   ...{ filter: 'all', by: 'state', query: '', folded: new Set(['state:done']), sheet: undefined },
-  ...{ drafts: new Map(), picked: new Map(), handled: new Map(), ticked: new Set() },
+  ...{ drafts: new Map(), picked: new Map(), typed: new Map(), handled: new Map(), ticked: new Set() },
 };
 
 /** A new result has new questions, so choices made for the previous one do not carry over. */
 const pickKey = (i: InboxItem) => `${i.id}@${i.basis}`;
-/** What is chosen so far, as it is submitted; empty if nothing is. */
-export function pickedOf(i: InboxItem): { picked?: Record<string, string[]> } {
-  const picked = S.picked.get(pickKey(i));
-  return picked ? { picked } : {};
+/** What is chosen and typed so far, as it is submitted; empty if nothing is. */
+export function filledOf(i: InboxItem): { picked?: Record<string, string[]>; typed?: Record<string, string> } {
+  const [picked, typed] = [S.picked.get(pickKey(i)), S.typed.get(pickKey(i))];
+  return { ...(picked ? { picked } : {}), ...(typed ? { typed } : {}) };
 }
+export const type = (i: InboxItem, name: string, words: string) =>
+  S.typed.set(pickKey(i), { ...S.typed.get(pickKey(i)), [name]: words });
 export function pick(i: InboxItem, name: string, value: string, many: boolean) {
-  const { picked: now = {} } = pickedOf(i);
+  const { picked: now = {} } = filledOf(i);
   const had = now[name] ?? [];
   const next = !many ? [value] : had.includes(value) ? had.filter((v) => v !== value) : [...had, value];
   S.picked.set(pickKey(i), { ...now, [name]: next });

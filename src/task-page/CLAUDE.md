@@ -22,6 +22,7 @@
 - `page/list.ts`：两页清单怎么画
 - `page/wide.ts`：窗口宽时的左边和中间两栏怎么画
 - `page/detail.ts`：一件任务怎么画
+- `page/form.ts`：几个问题一起回答：选项、输入框和提交
 - `page/schedule.ts`：定时任务的详情和运行记录
 - `page/sheet.ts`：弹出的选择和新任务
 - `page/find.ts`：搜索全部任务，取新任务能选的群

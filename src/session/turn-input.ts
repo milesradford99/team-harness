@@ -127,7 +127,7 @@ export class TurnInput {
     // The quoted message may be among the recent ones; it is only fetched once.
     const messages = [...new Map([own, ...others].reverse().map((m) => [m.id, m])).values()].reverse();
     const got = await this.#o.attachments.bring(turn, messages, signal);
-    for (const fact of got.facts) out.fact(fact);
+    for (const fact of got.facts) out.warn(fact);
     return got;
   }
 }

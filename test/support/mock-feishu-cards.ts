@@ -9,23 +9,31 @@ export interface CardEntity {
   uuids: Set<string>;
 }
 
-/** What is chosen in a form, by the name of each field. */
-export type Picked = Record<string, string[]>;
+/** What is chosen in a form, by the name of each field; a string is typed into its text box instead. */
+export type Picked = Record<string, string[] | string>;
 
 /**
  * What the client sends for a button: its callback value, and what was chosen in the form around it. The real client
- * gives a string for a single choice and a list where several are possible.
+ * gives a string for a single choice and a list where several are possible, and what is typed outside a form on its own.
  */
 export function pressed(json: string | undefined, button: string, picked?: Picked) {
   let value: unknown;
   const form: Record<string, unknown> = {};
+  let typed: unknown;
   JSON.parse(json ?? '{}', (k, v) => {
     if (k === 'value' && v?.th_button === button) value = v;
+    if (v?.tag === 'input') {
+      const words = picked?.[v.name.replace(/_typed$/, '')];
+      if (v.behaviors) typed = words;
+      else form[v.name] = typeof words === 'string' ? words : '';
+      return v;
+    }
     const chosen = picked?.[v?.name];
-    if (chosen && v.tag === 'select_static') form[v.name] = chosen[0];
-    if (chosen && v.tag === 'multi_select_static') form[v.name] = chosen;
+    if (Array.isArray(chosen) && v.tag === 'select_static') form[v.name] = chosen[0];
+    if (Array.isArray(chosen) && v.tag === 'multi_select_static') form[v.name] = chosen;
     return v;
   });
+  if (typeof typed === 'string') return { value, typed };
   return { value, ...(picked ? { form } : {}) };
 }
 

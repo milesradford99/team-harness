@@ -295,7 +295,7 @@ describe('direct mode', { timeout: 600_000 }, () => {
     const at = b.output.length;
     b.send('/click reply:1 submit q0=1 q1=0');
     await b.waitFor(/✓ /, 60_000, at);
-    assert.match(b.output.slice(at), /alice 选择了：后端；要。/);
+    assert.match(b.output.slice(at), /alice 回答了：后端；要。/);
     assert.match(sent(), /The answer to the questions you just asked:\\n- 改哪边？ 后端\\n- 要不要测试？ 要/);
     assert.match(sent(), /SCRIPT:ask 改一下/, 'carries on the original conversation');
     b.send('/click reply:1 submit q0=0 q1=0');

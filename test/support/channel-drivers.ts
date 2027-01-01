@@ -252,13 +252,13 @@ export interface Driver {
   redeliverLast?(): void;
   /**
    * user clicks the latest card with this button in where (a thread's name, or the user's own private chat); returns
-   * the feedback the person sees. picked: what is chosen in the form that the button submits.
+   * the feedback the person sees. picked: what is chosen in the form that the button submits; a string is typed instead.
    */
   click(
     where: string | { dm: string },
     user: string,
     button: string,
-    picked?: Record<string, string[]>,
+    picked?: Record<string, string[] | string>,
   ): Promise<string>;
   /**
    * What the brain said in thread: every printed line in the terminal, and the current state of every message in
@@ -320,7 +320,9 @@ function terminalDriver(): Driver {
       assert.ok(hit, `the button ${button} in ${place}`);
       const from = out.length;
       line(`/as ${user}`);
-      const chosen = Object.entries(picked).map(([name, values]) => ` ${name}=${values.join(',')}`);
+      const chosen = Object.entries(picked).map(([name, v]) =>
+        typeof v === 'string' ? ` ${name}="${v}"` : ` ${name}=${v.join(',')}`,
+      );
       line(`/click ${hit[2]} ${button}${chosen.join('')}`);
       const answer = new RegExp(`提示（给 ${user}）: (.*)`);
       await until('the terminal prints the feedback to a card click', () => answer.test(out.slice(from)));

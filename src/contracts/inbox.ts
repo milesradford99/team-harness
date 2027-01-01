@@ -105,6 +105,7 @@ export interface InboxOp {
   basis: number;
   /** What was chosen in a form, see CardClick. */
   picked?: Record<string, string[]>;
+  typed?: Record<string, string>;
 }
 
 export interface Inbox {

@@ -27,7 +27,6 @@ import { cardDetail, cardItem, kindOf, lineOf, OVERTAKEN, ownButtons, titleOf } 
 import { InboxSchedules } from './inbox-schedules.ts';
 import type { Ask, InboxStore } from './inbox-store.ts';
 import type { PrivateCards } from './private-cards.ts';
-import { isHowTo } from './questions.ts';
 import type { Replies } from './replies.ts';
 import { titleOf as scheduleTitle } from './schedule-cards.ts';
 import { scheduleDest } from './schedule-place.ts';
@@ -148,16 +147,17 @@ class TaskInbox implements Inbox {
     if (!item) return undefined;
     if (item.guarded) return { ...item, ...NONE, buttons: item.buttons, words: [], answer: '', open: false };
     const { store, replies } = this.#o;
-    const { title, lines, panels, form, link } = replies.card(ask.replyId);
+    const { title, lines, asides = [], panels, form, link } = replies.card(ask.replyId);
     const words = store.words(ask.threadKey, MAX_WORDS).map((t) => ({
       ...{ name: t.commander.name, text: t.prompt || tr`(attachment)` },
       own: keyOf(t.commander) === keyOf(who),
     }));
     return {
       ...{ ...item, words, open: true },
-      lines: lines.filter((l) => !isHowTo(l, title)),
+      // The page shows the question above the options anyway.
+      lines: [...asides, ...lines].filter((l) => l !== title),
       answer: replies.concluded(ask.replyId) ?? '',
-      panels: panels.map(({ title, lines }) => ({ title, lines })),
+      panels: panels.map(({ buttons: _, ...p }) => p),
       ...{ ...(link && { change: link }), ...(form && { form }) },
     };
   }

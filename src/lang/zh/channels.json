@@ -122,5 +122,6 @@
   "The agent does not follow what is in the group announcement": "智能体不会按群公告中的约定工作",
   "Choose one or more": "请选择（可多选）",
   "Choose one": "请选择",
-  " (choose any number)": "（可多选）"
+  " (choose any number)": "（可多选）",
+  "{0}: /click {1} {2} {3}=\"…\"": "{0}：/click {1} {2} {3}=\"…\""
 }

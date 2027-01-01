@@ -16,6 +16,7 @@ export type { BackgroundJob, BackgroundJobs, BackgroundState } from './backgroun
 export type {
   Attachment,
   Card,
+  CardBox,
   CardButton,
   CardClick,
   CardFeedback,

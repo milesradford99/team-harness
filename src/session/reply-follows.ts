@@ -3,7 +3,10 @@ import type { Card } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import type { ReplyView } from './reply-view.ts';
 
-export type Head = Pick<Card, 'tone' | 'title' | 'lines' | 'buttons' | 'form'>;
+/** The part of the card that depends on the state. */
+export type Head = Pick<Card, 'tone' | 'title' | 'lines' | 'buttons' | 'form' | 'box' | 'asides'> & {
+  panels?: Card['panels'];
+};
 
 /** Waiting for checks, a review or a time. A single one goes in the title, several are listed. */
 export function watchingHead(all: NonNullable<ReplyView['watching']>): Head {
@@ -30,7 +33,7 @@ export function withFollowing(v: Pick<ReplyView, 'following' | 'serving' | 'rest
       : tr`Following ${names}. New review comments, failed checks and conflicts are handled automatically.`;
   return {
     ...head,
-    lines: [...head.lines, ...(names ? [line] : []), ...serving.map((s) => tr`Running: ${s.title}.`)],
+    asides: [...(head.asides ?? []), ...(names ? [line] : []), ...serving.map((s) => tr`Running: ${s.title}.`)],
     buttons: [
       ...head.buttons,
       ...(names ? [{ label: tr`Stop following`, value: 'unfollow', style: 'quiet' as const }] : []),

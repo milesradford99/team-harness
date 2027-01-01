@@ -141,7 +141,10 @@ export interface Step {
 /** A question the agent asks back. Besides the options, people can always type their own answer. */
 export interface Question {
   question: string;
-  options: { label: string; description?: string }[];
+  /** A label of a word or two. */
+  header?: string;
+  /** preview: what choosing it would look like, as text with a fixed width. */
+  options: { label: string; description?: string; preview?: string }[];
   multiSelect?: boolean;
 }
 

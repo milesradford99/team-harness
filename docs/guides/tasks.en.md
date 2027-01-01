@@ -36,7 +36,7 @@ Send `/tasks off` to sign out all devices. Do this at once if you lose one.
 | Category | What you can do |
 |---|---|
 | Needs your approval | Approve once or reject. Long-term approval is given by admins on the card in the chat or in the admin console |
-| Needs your answer | Choose an option or type an answer |
+| Needs your answer | Choose options or type your own answer; several questions are submitted together |
 | Failed, your decision | Retry, give further instructions, or click "Got it" |
 | Needs your review | Open the PR. It disappears once merged or closed |
 | Schedule to confirm | Check the time and content, then confirm. Write access is still approved by an admin on the card in the chat or in the admin console |
@@ -95,4 +95,4 @@ When typing an answer, `Enter` sends it and `Shift+Enter` starts a new line. App
 - It does not open when the device is outside the internal network.
 - Accounts in different channels, such as Feishu and Slack, have separate lists of tasks.
 
-<!-- English version of docs/guides/tasks.md at 470a82752347 -->
+<!-- English version of docs/guides/tasks.md at 01dbd6d754d5 -->
