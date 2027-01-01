@@ -3,7 +3,7 @@
   Source of the diagrams in the README, docs/architecture/ and docs/guides/, in both languages, light and dark.
   Render them again with render.sh in this directory after changing this file, and check that the alt texts still match.
 
-  Open with #diagram,language,theme: how, architecture, modules, security, isolation, commands, lifecycle or layers; en or zh; light or dark.
+  Open with #diagram,language,theme: how, architecture, modules, security, isolation, commands, model, lifecycle, layers or storage; en or zh; light or dark.
   Boxes are placed by hand: x, y, width, height. Icons: Lucide (ISC), see THIRD_PARTY_LICENSES.md.
 -->
 <meta charset="utf-8">
@@ -325,7 +325,82 @@
     return 452;
   };
 
-  const height = { how, architecture, modules, security, isolation, commands, lifecycle, layers }[name]();
+  const model = () => {
+    frame(24, 24, 912, 92, t('Shared across groups', '全队共用'), t('read-only or collected by the service', '只读或由服务收取'));
+    row(44, 60, 276, 'book', t('Rules, skills, global notes', '规则、技能、全局笔记'), t('Put into every new thread', '放入每个新话题'));
+    row(348, 60, 276, 'lock', t('Shared environment base', '共用环境底层'), t('Read-only; changes per thread', '只读，改动各存各的'));
+    row(652, 60, 268, 'repos', t('Repository mirrors', '仓库镜像'), t('Read-only for allowed groups', '有读权限的群组只读'));
+
+    frame(24, 134, 912, 344, t('Group', '群组'), t('Feishu group or chat: readable repos, members, group notes', '飞书群或私聊：决定能读的仓库、谁在场、群组笔记'));
+    box(40, 174, 212, 134, head('book', 'violet', t('Shared in group', '群组内共用'))
+      + chip('book', 'violet', t('Group notes', '群组笔记'))
+      + text(t('Added instructions and readable repositories', '补充提示词、能读的仓库列表')));
+    box(40, 324, 212, 138, head('chat', 'gray', t('Front desk', '前台'), t('main chat', '主聊天'))
+      + text(t('Also a session, replaced daily', '也是一个会话，每天更换'), t('Hands work that changes files to threads', '需要动手的工作交给各自的话题')));
+
+    frame(272, 174, 648, 288, t('Thread', '话题'), t('one piece of work, the task boundary', '一次具体的工作，任务的边界'), '');
+    frame(288, 212, 616, 234, t('Session', '会话'), t("one bot's directory and conversation (INV-19)", '一个机器人在本话题的目录和对话（INV-19）'));
+    box(304, 250, 284, 180, head('lock', 'green', t('Private to this session', '本会话独享'))
+      + chip('folder', 'green', t('Working dir, home, software', '工作目录、主目录、安装的软件'))
+      + chip('chat', 'blue', t('Conversation & attachments', '对话记录、收发附件'))
+      + text(t('Other threads in the group cannot read these (INV-06)', '同群其他话题也读不到（INV-06）')));
+    box(604, 250, 284, 180, head('bot', 'blue', t('Turn', '轮次'), t('one command', '一次命令'))
+      + text(t('Decides requester, write access, one-time approvals and audit (INV-03, INV-08)', '决定发起人、写权限、临时批准和审计归属（INV-03、INV-08）'))
+      + chip('people', 'amber', t('Personal notes: requester only', '个人笔记：仅本人轮次出现'))
+      + text(t('New requester: same files, new write access', '换人发起：目录照旧，写权限切换')), 'key');
+    return 502;
+  };
+
+  const storage = () => {
+    frame(24, 24, 912, 562, '<code>~/.team-harness</code>', t('all data in one directory (inside the VM on Mac and Windows)', '全部数据在一个目录（Mac / Windows 在虚拟机里）'));
+
+    frame(40, 62, 282, 508, t('Core data & secrets', '核心数据与凭据'), t('invisible to sandbox', '沙箱不可见'), '');
+    box(54, 98, 254, 206, head('server', 'green', t('Backed up', '进入完整备份'))
+      + chip('ok', 'green', t('In <code>team-harness backup</code>', '包含在完整备份中'))
+      + text(
+        t('<b>brain.db</b> — tasks, access, audit, usage', '<b>brain.db</b> — 会话、权限、审计、用量'),
+        t('<b>config.json</b> — models, channels, settings', '<b>config.json</b> — 账号、模型、渠道配置'),
+        t('<b>local/</b> — local projects & Harness repo', '<b>local/</b> — 本机项目与本机 Harness 仓库')));
+    box(54, 318, 254, 238, head('key', 'amber', t('Secrets & local state', '凭据与本机状态'))
+      + chip('lock', 'amber', t('Not backed up: re-enter on restore', '不进备份：恢复时重填或重登'))
+      + text(
+        t('<b>secrets.json</b>, <b>logins/</b> — credentials', '<b>secrets.json</b>, <b>logins/</b> — 凭据与授权'),
+        t('<b>claude*/</b>, <b>antigravity*/</b> — direct accounts', '<b>claude*/</b>, <b>antigravity*/</b> — 直连账号与对话'),
+        t('<b>browser/</b>, <b>computers/</b> — tools & pairing', '<b>browser/</b>, <b>computers/</b> — 浏览器、成员电脑'),
+        t('<b>backups/</b> — auto-backups (keeps 3)', '<b>backups/</b> — 更新前自动备份（留 3 份）')));
+
+    frame(338, 62, 266, 508, t('Rebuildable caches', '可重建缓存'), t('not backed up', '不进备份，自动重建'), '');
+    box(352, 98, 238, 132, head('repos', 'teal', '<code>mirrors/</code>', t('repos', '仓库镜像'))
+      + text(t('Business repo mirrors, fetched on demand', '业务仓库镜像，用到时取出'))
+      + chip('lock', 'teal', t('Sandbox: group read-only', '沙箱：按群组只读')));
+    box(352, 244, 238, 132, head('server', 'teal', '<code>env/</code>', t('shared env', '共用环境'))
+      + text(t('Read-only snapshots; old ones removed when unused', '只读快照，无会话使用时删旧版'))
+      + chip('lock', 'teal', t('Sandbox: read-only base', '沙箱：作为只读底层')));
+    box(352, 390, 238, 166, head('folder', 'gray', t('Other caches', '其他缓存与日志'))
+      + text(
+        t('<b>harness.git</b> — remote Harness copy', '<b>harness.git</b> — 远程 Harness 副本'),
+        t('<b>programs/</b> — tool binaries (30d idle)', '<b>programs/</b> — 工具程序（30 天未用删）'),
+        t('<b>past/</b> — old front desk (30d)', '<b>past/</b> — 前台旧对话（30 天）'),
+        t('<b>bg/</b> — direct background logs (7d)', '<b>bg/</b> — 直连后台日志（7 天）')));
+
+    frame(620, 62, 300, 508, t('<code>s/&lt;session&gt;/</code>', '<code>s/&lt;会话&gt;/</code> 会话目录'), t('own only, not backed up', '仅本会话可见，不进备份'), '');
+    box(634, 98, 272, 164, head('warn', 'amber', t('Recycled after 30 days', '30 天闲置回收'))
+      + chip('branch', 'amber', t('Kept if code is not pushed', '有未推送代码时不回收'))
+      + text(
+        t('<b>ws/</b> — working dir (rules & skills read-only)', '<b>ws/</b> — 工作目录（规则、技能只读）'),
+        t('<b>sys/</b>, <b>home/</b>, <b>tmp/</b> — thread layer & temp', '<b>sys/</b>, <b>home/</b>, <b>tmp/</b> — 话题层、主目录与临时')));
+    box(634, 276, 272, 100, head('clock', 'gray', t('Deleted after 7 days', '7 天清理'))
+      + chip('folder', 'gray', t('<b>in/</b>, <b>out/</b> — attachments', '<b>in/</b>, <b>out/</b> — 收发的附件'))
+      + text(t('Re-send from Feishu if needed', '丢失可从飞书重新发送')));
+    box(634, 390, 272, 166, head('ok', 'green', t('Kept throughout', '始终保留'))
+      + text(
+        t('<b>cfg/</b> — agent config & conversation', '<b>cfg/</b> — 智能体配置与对话记录'),
+        t('<b>notes/</b> — notes (collected to Harness repo)', '<b>notes/</b> — 笔记（已收取的在仓库中）'),
+        t('Run logs, hashes, usage (invisible to sandbox)', '运行日志、哈希、用量（沙箱不可见）')));
+    return 610;
+  };
+
+  const height = { how, architecture, modules, security, isolation, commands, model, lifecycle, layers, storage }[name]();
   const markers = ['wire', 'blue', 'amber', 'green', 'teal'].map((c) => `<marker id="${c}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--${c})"/></marker>`).join('');
   document.body.innerHTML = `<div id="stage" style="height:${height}px">${html}<svg id="wires" width="960" height="${height}"><defs>${markers}</defs>${wires}</svg></div>`;
   // Labels go above the lines.
