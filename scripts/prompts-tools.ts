@@ -11,6 +11,7 @@ import { ASK_TOOL } from '../src/executor/pi-ask.ts';
 import { TOOL_SKILL_FILE, toolSkill } from '../src/executor/tool-skill.ts';
 import { language } from '../src/lang/index.ts';
 import { BACKGROUND_TOOLS } from '../src/session/background-guide.ts';
+import { THREAD_CHAT_TOOL } from '../src/session/chat-reader.ts';
 import { COMPUTER_FIELD, COMPUTER_TOOLS, FRONT_TOOLS, LOOKUP_TOOLS } from '../src/session/front-guide.ts';
 import { PAST_TOOL } from '../src/session/past-reader.ts';
 import { PROJECT_TOOL } from '../src/session/projects.ts';
@@ -75,6 +76,11 @@ export const TOOL_LIST: Piece[] = [
     COMPUTER_TOOLS,
   ),
   ...tools('src/session/task-guide.ts', say('Tasks started from the main chat.', '主聊天派出的任务。'), TASK_TOOLS),
+  tool(
+    'src/session/chat-reader.ts',
+    say('Threads in topic groups and runs of scheduled tasks.', '话题群里的话题和定时任务运行的话题。'),
+    THREAD_CHAT_TOOL,
+  ),
   tool('src/session/waits.ts', say('All tasks and threads.', '所有任务和话题。'), WAIT_TOOL),
   tool('src/session/projects.ts', say('All tasks and threads.', '所有任务和话题。'), PROJECT_TOOL),
   tool(

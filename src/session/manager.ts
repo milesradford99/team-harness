@@ -125,7 +125,7 @@ export class SessionManager {
     const running = new Running({ store, replies, bots, attachments, follow });
     const names = new TaskBots({ channel, bots, refusal: access.refusal });
     const view = new TaskView({ tasks: book, store, replies, names });
-    const does = { attachments, running, kick, log, sensitive: (turn: Turn) => access.sensitive(turn), cold };
+    const does = { attachments, running, kick, log, cold };
     const side = new TaskSide({ ...{ db, tasks: book, view, store, replies, channel, bots, names }, ...does });
     const waits = new Waits({
       ...{ waits: new WaitStore(db), store, replies, kick, follow, log, nameOf: view.nameFor },
@@ -142,7 +142,7 @@ export class SessionManager {
       ...{ stop: (id, by) => this.#buttons.stop(id, by).ok, followed: waits.followed },
       arrived: (key, id) => running.arrived(key, id),
     });
-    const lookup = new FrontLookup({ tasks, channel, replies, attachments, sensitive: does.sensitive });
+    const lookup = new FrontLookup({ tasks, channel, replies, attachments });
     const front = this.#openFront({ store, channel, replies, tasks, runner, computers, lookup, log }, scope);
     const retries = new Retries({
       ...{ store, replies, bots, busy, kick, follow, remind, afterMs: o.retryAfterMs, everyMs: o.lookEveryMs },

@@ -81,7 +81,7 @@ export class TurnInput {
     const { turn, topic, resume } = s;
     const last = topic?.agentSessionId;
     const [{ page, shown, how }, news] = await Promise.all([this.#history(s, !resume && !!last), this.#supplement(s)]);
-    const brief = shortBrief(briefFor(this.#o.store, turn, resume), !!extra?.looksBack);
+    const brief = shortBrief(briefFor(this.#o.store, turn, resume));
     const expired = this.#o.attachments.open(turn);
     const { lines } = await this.#bring(s, shown, filesIn(brief));
     const now = resume ? undefined : this.#o.schedules.brief(turn);
@@ -90,7 +90,7 @@ export class TurnInput {
     // Interrupted before the session even started: nothing was half done, so it starts as it was.
     const own = last ? againNote(turn, restartNote(turn, command, this.#o.store)) : command;
     const by = unattended(turn) ? undefined : turn.commander;
-    const asked = promptWithContext(page, turn.messageId, by, own, ...how, lines);
+    const asked = promptWithContext(page, turn.messageId, by, own, ...how, lines, !!extra);
     return { text: before + withBrief(brief, lines, asked, extra?.before()), cursor: page.cursor, ...news };
   }
 

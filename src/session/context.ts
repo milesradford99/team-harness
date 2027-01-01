@@ -8,16 +8,33 @@ import { FORWARD, TASK } from './turn-kinds.ts';
 
 /** How many context messages one turn carries at most; for the rest it says how many were left out. */
 export const MAX_CONTEXT = 50;
-/** How many characters each context message carries at most; only the start of long pasted logs is kept. */
+/** How many characters each ordinary context message carries at most; only the start of long pasted logs is kept. */
 export const MAX_CHARS = 2000;
+/**
+ * How many characters the latest reply from another bot carries at most, so cross-bot reviews and proposals usually
+ * arrive in full without an extra tool call.
+ */
+export const MAX_BOT_CHARS = 6000;
+/** If a message exceeds the limit by no more than this, keep it in full instead of forcing another read_chat call. */
+export const TOLERANCE = 200;
 
 /** Notes on each message's attachments, one per line, looked up by message id (attachments.ts). */
 export type FileLines = ReadonlyMap<string, string[]>;
 
-export const clip = ({ text, clipped }: HistoryMessage) =>
-  !clipped && text.length > MAX_CHARS
-    ? `${text.slice(0, MAX_CHARS)}… (${text.length - MAX_CHARS} more characters not shown)`
-    : text;
+export interface ClipOptions {
+  /** Character limit; defaults to MAX_CHARS. */
+  max?: number;
+  /** Set to 'thread' when read_chat needs where="thread" (tasks started from the main chat). */
+  where?: 'thread';
+}
+
+export function clip({ id, text, clipped }: HistoryMessage, o?: ClipOptions): string {
+  const max = o?.max ?? MAX_CHARS;
+  if (clipped || text.length <= max + TOLERANCE) return text;
+  const place = o?.where ? `where="${o.where}", ` : '';
+  const how = id ? `; to read the rest, call read_chat with ${place}message="${id}" and from=${max}` : '';
+  return `${text.slice(0, max)}… (${text.length - max} more characters not shown${how})`;
+}
 
 const two = (n: number) => String(n).padStart(2, '0');
 /** Times as the agent sees them, and as it writes them when paging back through the chat. */
@@ -28,8 +45,8 @@ export function stamp(ms: number): string {
 }
 
 /** One message as a line with its sender, followed by its attachments. */
-export const lineOf = (m: HistoryMessage, files: FileLines) =>
-  [`[${m.sender.name}] ${clip(m)}`, ...(files.get(m.id) ?? [])].join('\n');
+export const lineOf = (m: HistoryMessage, files: FileLines, o?: ClipOptions) =>
+  [`[${m.sender.name}] ${clip(m, o)}`, ...(files.get(m.id) ?? [])].join('\n');
 
 /**
  * Keeps at most MAX_CONTEXT messages: in a thread's first turn the first message stays (the question is usually there)
@@ -91,12 +108,19 @@ export function promptWithContext(
   firstTurn = false,
   restarted = false,
   files: FileLines = new Map(),
+  inTask = false,
 ) {
   const { head, tail, omitted, after } = shownMessages(page, commandId, firstTurn, restarted);
-  const line = (m: HistoryMessage) => lineOf(m, files);
+  const latestBot = [...head, ...tail, ...after].findLast((m) => m.fromBot)?.id;
+  const where = inTask ? ('thread' as const) : undefined;
+  const line = (m: HistoryMessage) =>
+    lineOf(m, files, { max: m.id === latestBot ? MAX_BOT_CHARS : MAX_CHARS, ...(where ? { where } : {}) });
   const asked = [command, ...(files.get(commandId) ?? [])].join('\n');
   if (!tail.length && !after.length) return asked;
-  const gap = omitted > 0 ? [`(${page.omitted ? 'At least ' : ''}${omitted} messages omitted here)`] : [];
+  const before = tail[0]?.at;
+  const place = inTask ? 'where="thread" and ' : '';
+  const how = before ? `; to read them, call read_chat with ${place}before="${stamp(before)}"` : '';
+  const gap = omitted > 0 ? [`(${page.omitted ? 'At least ' : ''}${omitted} messages omitted here${how})`] : [];
   const out: string[] = [];
   if (tail.length) {
     const what = restarted

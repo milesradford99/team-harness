@@ -106,6 +106,7 @@ async function readable(d: HistoryDeps, chatId: string, items: ApiMessage[]): Pr
       text: forwarded ?? text,
       clipped: forwarded !== undefined,
       fromBrain,
+      ...(m.sender.sender_type === 'app' && !fromBrain ? { fromBot: true } : {}),
       mentionsBrain,
       attachments: attachmentsOf(m.message_id, m.msg_type, m.body?.content ?? ''),
       at: Number(m.create_time),
@@ -130,25 +131,85 @@ async function inTime<T>(fetching: Promise<T>): Promise<T> {
   return r as T;
 }
 
+const readError = (d: HistoryDeps, e: Error): never => {
+  d.warn(tr`Cannot read older chat messages: ${e.message}`);
+  const denied = e instanceof FeishuApiError && !e.transient;
+  throw new Error(
+    denied
+      ? tr`The bot is not allowed to read this chat history; ask the requester instead`
+      : tr`The chat history cannot be read right now; try once more later`,
+  );
+};
+
+/** How many pages of a thread to scan at most in one earlier() call when skipping messages at or after before. */
+const THREAD_SCAN_LIMIT = 20;
+
 /**
- * A page of the main chat before before. The API works in seconds, so one extra second is fetched and then trimmed by
- * milliseconds to miss nothing at the edge.
+ * A page of a main chat or thread before before. Main chats support end_time (in seconds), so one extra second is
+ * fetched and trimmed by milliseconds; threads do not support end_time, so pages are walked with page_token.
  */
-export async function feishuEarlier(d: HistoryDeps, at: ThreadRef, before: number): Promise<EarlierPage> {
-  const end = Math.floor(before / 1000) + 1;
-  const page = await inTime(d.api.messages('chat', at.space, 'desc', 50, undefined, end)).catch((e: Error) => {
-    d.warn(tr`Cannot read older chat messages: ${e.message}`);
-    const denied = e instanceof FeishuApiError && !e.transient;
-    throw new Error(
-      denied
-        ? tr`The bot is not allowed to read this chat history; ask the requester instead`
-        : tr`The chat history cannot be read right now; try once more later`,
+export async function feishuEarlier(
+  d: HistoryDeps,
+  at: ThreadRef,
+  before: number,
+  cursor?: string,
+): Promise<EarlierPage> {
+  if (!at.thread) {
+    const end = Math.floor(before / 1000) + 1;
+    const page = await inTime(d.api.messages('chat', at.space, 'desc', 50, undefined, end)).catch((e: Error) =>
+      readError(d, e),
     );
-  });
-  const oldest = Number(page.items.at(-1)?.create_time ?? 0);
-  const items = page.items.filter((m) => Number(m.create_time) < before).reverse();
-  // When a single second has more than a page, skips that second instead of looping forever.
-  return { messages: await said(d, at, items), next: page.next ? Math.min(oldest, before - 1000) : undefined };
+    const oldest = Number(page.items.at(-1)?.create_time ?? 0);
+    const items = page.items.filter((m) => Number(m.create_time) < before).reverse();
+    // When a single second has more than a page, skips that second instead of looping forever.
+    return { messages: await said(d, at, items), next: page.next ? Math.min(oldest, before - 1000) : undefined };
+  }
+  if (isPlain(at.thread)) return { messages: [], next: undefined };
+  const thread = at.thread;
+  const fetch = async () => {
+    let token = cursor;
+    for (let i = 0; i < THREAD_SCAN_LIMIT; i++) {
+      const page = await d.api.messages('thread', thread, 'desc', 50, token);
+      const items = page.items.filter((m) => Number(m.create_time) < before);
+      if (items.length || !page.next) {
+        const oldest = Number(items.at(-1)?.create_time ?? 0);
+        return {
+          items: items.reverse(),
+          next: page.next ? Math.min(oldest, before - 1000) : undefined,
+          cursor: page.next,
+        };
+      }
+      token = page.next;
+    }
+    return { items: [] as ApiMessage[], next: undefined, cursor: undefined };
+  };
+  const got = await inTime(fetch()).catch((e: Error) => readError(d, e));
+  return {
+    messages: await said(d, at, got.items),
+    next: got.next,
+    ...(got.cursor ? { cursor: got.cursor } : {}),
+  };
+}
+
+/**
+ * Looks up one message by id and verifies it belongs to at (INV-06). Returns undefined if not found, deleted, or
+ * outside at.
+ */
+export async function feishuMessage(d: HistoryDeps, at: ThreadRef, id: string): Promise<HistoryMessage | undefined> {
+  if (isPlain(at.thread)) return undefined;
+  let items: ApiMessage[];
+  try {
+    items = await inTime(d.api.message(id));
+  } catch (e) {
+    // Message not found / invalid id returns undefined; permission or transient failures throw.
+    if (e instanceof FeishuApiError && (e.code === 230011 || e.code === 230001)) return undefined;
+    throw readError(d, e as Error);
+  }
+  const first = items.find((m) => m.message_id === id) ?? items[0];
+  if (!first || first.deleted || first.chat_id !== at.space) return undefined;
+  const samePlace = at.thread ? first.thread_id === at.thread : !first.root_id;
+  if (!samePlace) return undefined;
+  return (await said(d, at, [first]))[0];
 }
 
 /** The quoted message. Even if its content cannot be read, says which one was quoted: it may be a task card. */

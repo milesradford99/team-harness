@@ -1,7 +1,8 @@
 // Gives a command to the agent as a turn: resume the session, prepare the words (turn-input.ts) and the things it needs
 // (turn-setup.ts), write the card (turn-progress.ts), and wrap up.
-import type { ThreadRef } from '../contracts/index.ts';
+import type { ThreadRef, TurnTool } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
+import { ChatReader, THREAD_CHAT_TOOL } from './chat-reader.ts';
 import { startsOver } from './cold-talk.ts';
 import { SAYS } from './front-guide.ts';
 import type { TurnOutput } from './notes.ts';
@@ -20,17 +21,22 @@ export interface TurnRunnerOptions extends TurnInputOptions, TurnSetupOptions, T
   moved: (turn: Turn) => boolean;
 }
 
+const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+const number = (v: unknown) => (typeof v === 'number' ? v : undefined);
+
 export class TurnRunner {
   readonly #o: TurnRunnerOptions;
   readonly #input: TurnInput;
   readonly #setup: TurnSetup;
   readonly #progress: TurnProgress;
+  readonly #chat: ChatReader;
 
   constructor(o: TurnRunnerOptions) {
     this.#o = o;
     this.#input = new TurnInput(o);
     this.#setup = new TurnSetup(o);
     this.#progress = new TurnProgress(o);
+    this.#chat = new ChatReader(o);
   }
 
   output = (turn: Turn): TurnOutput => this.#progress.output(turn);
@@ -46,7 +52,7 @@ export class TurnRunner {
   }
 
   async #ask(turn: Turn, command: string, out: TurnOutput, signal: AbortSignal, role?: Role): Promise<Result> {
-    const { store, bots, attachments, side, computerOf, moved, chatOf, schedules } = this.#o;
+    const { store, bots, attachments, side, computerOf, chatOf, schedules } = this.#o;
     const executor = bots.of(turn);
     const topic = store.topic(turn.threadKey);
     const over = startsOver(topic, executor.lastContext(turn.sessionKey));
@@ -57,11 +63,7 @@ export class TurnRunner {
     const extra = role ? undefined : side.extra(turn, signal);
     const input = await (role ? this.#input.forFront(start, role) : this.#input.forTask(start, command, extra));
     const opening = { turn, topic, prompt: input.text, out };
-    const given = role
-      ? await this.#setup.front(opening, role, executor)
-      : moved(turn)
-        ? this.#setup.away(turn, extra)
-        : await this.#setup.here(opening, extra, past);
+    const given = await this.#given(opening, extra, past, role, executor, signal);
     const computer = computerOf(turn);
     const model = schedules.model(turn);
     const events = executor.runTurn({
@@ -88,6 +90,37 @@ export class TurnRunner {
     }
     if (topic?.recycled) store.setRecycled(turn.threadKey, undefined);
     return result;
+  }
+
+  #given(
+    opening: Parameters<TurnSetup['front']>[0],
+    extra: Parameters<TurnSetup['here']>[1],
+    past: TurnTool | undefined,
+    role: Role | undefined,
+    executor: Parameters<TurnSetup['front']>[2],
+    signal: AbortSignal,
+  ) {
+    if (role) return this.#setup.front(opening, role, executor);
+    const chat = extra ? undefined : this.#chatTool(opening.turn, signal);
+    if (this.#o.moved(opening.turn)) return this.#setup.away(opening.turn, extra, chat);
+    return this.#setup.here(
+      opening,
+      extra,
+      [chat, past].filter((t): t is TurnTool => !!t),
+    );
+  }
+
+  /** For threads without a main chat (topic groups and scheduled runs) to read their own messages. */
+  #chatTool(turn: Turn, signal: AbortSignal): TurnTool {
+    return {
+      ...THREAD_CHAT_TOOL,
+      call: ({ keyword, before, message, from }) =>
+        this.#chat.read(
+          turn.thread,
+          { keyword: text(keyword), before: text(before), message: text(message), from: number(from) },
+          async (messages) => (await this.#o.attachments.bring(turn, messages, signal)).lines,
+        ),
+    };
   }
 
   /** For looking things up in earlier conversations; on a member's computer the records are not here. */

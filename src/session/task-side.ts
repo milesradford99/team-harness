@@ -30,8 +30,6 @@ export interface TaskSideOptions {
   cold: Pick<ColdTalk, 'asks'>;
   attachments: Attachments;
   running: Running;
-  /** This group can read sensitive repositories. */
-  sensitive: (turn: Turn) => boolean;
   kick: (threadKey: string) => void;
   log: (msg: string) => void;
 }
@@ -40,13 +38,12 @@ export interface TaskSideOptions {
 export interface Extra {
   guide: string;
   tools: TurnTool[];
-  /** Can page back through the main chat. */
-  looksBack: boolean;
   /** Placed before the command: the state of other tasks and the messages they sent. */
   before: () => string[];
 }
 
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+const number = (v: unknown) => (typeof v === 'number' ? v : undefined);
 
 export class TaskSide {
   readonly #o: TaskSideOptions;
@@ -61,16 +58,12 @@ export class TaskSide {
 
   /** Missing if the front did not start it. */
   extra(turn: Turn, signal: AbortSignal): Extra | undefined {
-    const { tasks, view, sensitive } = this.#o;
+    const { tasks, view } = this.#o;
     const task = tasks.at(turn.threadKey);
     if (!task) return undefined;
-    // In a group that can read sensitive repositories, the chat history may be hidden from new members, so nobody can
-    // have a task dig it up.
-    const looksBack = !sensitive(turn);
     return {
-      looksBack,
-      guide: taskGuide(looksBack),
-      tools: this.#tools(turn, task, signal).filter((t) => looksBack || t.name !== 'read_chat'),
+      guide: taskGuide(),
+      tools: this.#tools(turn, task, signal),
       before: () => [...view.others(task), ...this.mail.take(turn)],
     };
   }
@@ -86,10 +79,21 @@ export class TaskSide {
       );
     };
     const calls: Record<TaskTool, TurnTool['call']> = {
-      read_chat: ({ keyword, before }) =>
-        this.#chat.read(mainOf(self, turn), text(keyword), text(before), async (messages) => {
-          return (await attachments.bring(turn, messages, signal)).lines;
-        }),
+      read_chat: ({ keyword, before, message, from, where }) => {
+        const inThread = text(where) === 'thread';
+        const target = inThread ? turn.thread : mainOf(self, turn);
+        return this.#chat.read(
+          target,
+          {
+            keyword: text(keyword),
+            before: text(before),
+            message: text(message),
+            from: number(from),
+            ...(inThread ? { where: 'thread' as const } : {}),
+          },
+          async (messages) => (await attachments.bring(turn, messages, signal)).lines,
+        );
+      },
       read_tasks: async ({ task }) =>
         task === undefined ? view.overview(self) : view.detail(find(task), self.threadKey),
       message_task: async ({ task, message }) => {

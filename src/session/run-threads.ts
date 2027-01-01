@@ -111,7 +111,6 @@ export class RunThreads implements ChannelAdapter {
   stop = () => this.#o.channel.stop();
   space: ChannelAdapter['space'] = (space, bot) => this.#o.channel.space(space, bot);
   supplement: ChannelAdapter['supplement'] = (space, bot) => this.#o.channel.supplement(space, bot);
-  earlier: ChannelAdapter['earlier'] = (main, before) => this.#o.channel.earlier(main, before);
   download: ChannelAdapter['download'] = (a, to, o) => this.#o.channel.download(a, to, o);
 
   send: ChannelAdapter['send'] = (t, text, at) => this.#in(t, (real) => this.#o.channel.send(real, text, at));
@@ -138,5 +137,17 @@ export class RunThreads implements ChannelAdapter {
     // There is no thread yet, so nobody has spoken in it either.
     if (run && !run.topic) return { messages: [], cursor, omitted: 0 };
     return this.#o.channel.history(run?.topic ?? t, cursor);
+  };
+
+  earlier: ChannelAdapter['earlier'] = async (t, before, cursor) => {
+    const run = this.#run(t);
+    if (run && !run.topic) return { messages: [], next: undefined };
+    return this.#o.channel.earlier(run?.topic ?? t, before, cursor);
+  };
+
+  message: ChannelAdapter['message'] = async (t, id) => {
+    const run = this.#run(t);
+    if (run && !run.topic) return undefined;
+    return this.#o.channel.message(run?.topic ?? t, id);
   };
 }

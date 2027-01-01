@@ -392,37 +392,78 @@ for (const [name, make] of drivers) {
 }
 
 describe('D-69, tasks paging back through the chat: Feishu', { timeout: 60_000, concurrency: true }, () => {
-  it('says where to page back from; page by page to the start without gaps or repeats; explains a missing permission', () => {
+  it('INV-06: pages main chat and thread without gaps, continues long messages in chunks, refuses foreign ids, and explains a missing permission', () => {
     const seen: string[] = [];
+    const longBody = `${'甲'.repeat(17_000)}TAIL_MARKER`;
+    let otherId = '';
+    let gotThreadTail = false;
+    let pagedThread = 0;
+    let refusedOther = '';
     let denied = '';
     return scene(
       feishuDriver,
-      async (r) => {
+      async (r, n) => {
+        if (n === 1) {
+          let [, before] =
+            /Earlier messages are not listed; if you need them, use read_chat with before set to ([-\d: ]+)\)/.exec(
+              r.prompt,
+            ) ?? [];
+          assert.ok(before, 'says the time to page back from');
+          const shown = [...r.prompt.matchAll(/\] 旧消息 (\d+)$/gm)].map((m) => m[1] as string);
+          assert.equal(shown.length, 20);
+          seen.unshift(...shown);
+          while (before) {
+            const page: string = await use(r, 'read_chat', { before });
+            seen.unshift(...[...page.matchAll(/\] 旧消息 (\d+)$/gm)].map((m) => m[1] as string));
+            before = /set before to ([-\d: ]+)\.$/.exec(page)?.[1];
+          }
+          const hit = await use(r, 'read_chat', { keyword: '旧消息 70' });
+          assert.deepEqual(
+            [...hit.matchAll(/旧消息 (\d+)$/gm)].map((m) => m[1]),
+            ['68', '69', '70', '71', '72'],
+          );
+          return '做完了';
+        }
+        if (n === 2) {
+          const [, msgId, fromStr] =
+            /call read_chat with where="thread", message="([^"]+)" and from=(\d+)/.exec(r.prompt) ?? [];
+          assert.ok(msgId && fromStr, `truncation hint missing in: ${r.prompt}`);
+          let from = Number(fromStr);
+          let collected = '';
+          for (;;) {
+            const chunk: string = await use(r, 'read_chat', { where: 'thread', message: msgId, from });
+            collected += chunk;
+            const next = /set where="thread", message to "[^"]+" and from to (\d+)\./.exec(chunk)?.[1];
+            if (!next) break;
+            from = Number(next);
+          }
+          gotThreadTail = collected.includes('TAIL_MARKER');
+          refusedOther = await use(r, 'read_chat', { where: 'thread', message: otherId }).catch(
+            (e: Error) => e.message,
+          );
+          return '读完了';
+        }
+        // Turn 3: a topic-group thread with 65 earlier messages (uses read_chat without where, paging with page_token).
         let [, before] =
-          /Earlier messages are not listed; if you need them, use read_chat with before set to ([-\d: ]+)\)/.exec(
-            r.prompt,
-          ) ?? [];
-        assert.ok(before, 'says the time to page back from');
-        const shown = [...r.prompt.matchAll(/\] 旧消息 (\d+)$/gm)].map((m) => m[1] as string);
-        assert.equal(shown.length, 20);
-        seen.unshift(...shown);
+          /messages omitted here; to read them, call read_chat with before="([-\d: ]+)"\)/.exec(r.prompt) ?? [];
+        assert.ok(before, `omission hint missing in: ${r.prompt}`);
+        const found = new Set<string>();
+        for (const m of r.prompt.matchAll(/话题消息 (\d+)/g)) found.add(m[1] as string);
         while (before) {
           const page: string = await use(r, 'read_chat', { before });
-          seen.unshift(...[...page.matchAll(/\] 旧消息 (\d+)$/gm)].map((m) => m[1] as string));
+          for (const m of page.matchAll(/话题消息 (\d+)/g)) found.add(m[1] as string);
           before = /set before to ([-\d: ]+)\.$/.exec(page)?.[1];
         }
-        const hit = await use(r, 'read_chat', { keyword: '旧消息 70' });
-        assert.deepEqual(
-          [...hit.matchAll(/旧消息 (\d+)$/gm)].map((m) => m[1]),
-          ['68', '69', '70', '71', '72'],
-        );
+        pagedThread = found.size;
         mockFail();
         denied = await use(r, 'read_chat').catch((e: Error) => e.message);
-        return '做完了';
+        return '话题翻完了';
       },
       async ({ d, sessions }) => {
         const { mock } = d as Awaited<ReturnType<typeof feishuDriver>>;
         mockFail = () => mock.fail('GET /im/v1/messages', ...Array(4).fill('status500'));
+        const foreign = mock.say({ chat: 'oc_other', user: 'ou_qa', text: '绝密消息', mention: false });
+        otherId = foreign.message.message_id;
         const ago = (n: number) => 3600_000 - n * 20_000;
         for (let n = 1; n <= 130; n++)
           mock.say({
@@ -440,6 +481,41 @@ describe('D-69, tasks paging back through the chat: Feishu', { timeout: 60_000, 
           seen,
           Array.from({ length: 130 }, (_, i) => `${i + 1}`),
         );
+
+        // Task thread: long message continuation + INV-06 cross-group rejection.
+        const taskThread = mock.messages.find((m) => m.chat_id === 'oc_team' && m.thread_id)?.thread_id;
+        assert.ok(taskThread, 'task thread opened');
+        mock.say({ chat: 'oc_team', user: 'ou_qa', text: longBody, mention: false, threadId: taskThread });
+        mock.say({ chat: 'oc_team', user: 'ou_bob', text: '看一下上面的长消息', mention: true, threadId: taskThread });
+        await until('read long', () => gotThreadTail && refusedOther !== '', 20_000);
+        await sessions.idle();
+
+        // Topic-group thread: 65 earlier messages spaced 1.5s apart, paged with page_token.
+        const opened = mock.say({
+          chat: 'oc_team',
+          user: 'ou_qa',
+          text: '话题消息 1',
+          mention: false,
+          ageMs: 120_000,
+        });
+        const topicId = opened.message.thread_id;
+        assert.ok(topicId, 'topic thread created');
+        for (let i = 2; i <= 65; i++) {
+          mock.say({
+            chat: 'oc_team',
+            user: 'ou_qa',
+            text: `话题消息 ${i}`,
+            mention: false,
+            threadId: topicId,
+            ageMs: 120_000 - i * 1500,
+          });
+        }
+        mock.say({ chat: 'oc_team', user: 'ou_bob', text: '翻一下前面', mention: true, threadId: topicId });
+        await until('paged topic', () => pagedThread === 65 && denied !== '', 20_000);
+        await sessions.idle();
+        assert.ok(gotThreadTail, 'read_chat continued to the end of the 17,000+ char message');
+        assert.equal(pagedThread, 65, 'paged back through all 65 thread messages without gaps');
+        assert.match(refusedOther, /not found in this thread/);
         assert.match(denied, /无法读取聊天记录/);
       },
     );
