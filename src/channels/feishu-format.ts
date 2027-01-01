@@ -4,6 +4,7 @@
 
 import { tr } from '../lang/index.ts';
 import { cardText } from './feishu-card-text.ts';
+import { feishuMarkdown } from './feishu-markdown.ts';
 
 type Mention = { key: string; id: string | { open_id?: string }; name?: string };
 type PostNode = {
@@ -90,7 +91,7 @@ export function parseContent(msgType: string, content: string, mentions: Mention
  * inside would really mention people, so it is broken up; text written by the agent goes through here too.
  */
 export const postContent = (md: string) => {
-  const text = md.replace(/<(?=\/?at\b)/gi, '＜');
+  const text = feishuMarkdown(md).replace(/<(?=\/?at\b)/gi, '＜');
   return JSON.stringify({ zh_cn: { content: [[{ tag: 'md', text }]] } });
 };
 

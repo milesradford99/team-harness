@@ -3,7 +3,10 @@
 // only the agent's answer uses Markdown, after handling anything that would notify people or fail to render.
 import type { Card, CardButton, CardPanel, CardTone, ThreadRef } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
+import { safeMarkdown } from './feishu-markdown.ts';
 import { isPlain } from './feishu-places.ts';
+
+export { safeMarkdown } from './feishu-markdown.ts';
 
 /** The id of the element holding the answer; streaming updates only write to it. */
 export const ANSWER_ID = 'answer';
@@ -32,21 +35,6 @@ const small = (content: string) => ({
   tag: 'div',
   text: { ...plain(content), text_size: 'notation', text_color: 'grey' },
 });
-
-/**
- * Escapes angle-bracket tags outside code (`<at>` really mentions people) and turns images into links (Feishu only
- * shows images that were uploaded first).
- */
-export function safeMarkdown(md: string): string {
-  return md
-    .split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/)
-    .map((part, i) =>
-      i % 2
-        ? part
-        : part.replace(/!\[([^\]]*)\]\(/g, (_, alt) => `[${alt || tr`image`}](`).replace(/<(?=[a-z/])/gi, '&#60;'),
-    )
-    .join('');
-}
 
 /**
  * Splits an answer that is too long at a paragraph: the first part goes on the card, the rest follows as ordinary
