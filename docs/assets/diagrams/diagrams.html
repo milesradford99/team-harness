@@ -3,7 +3,7 @@
   Source of the diagrams in the README, docs/architecture/ and docs/guides/, in both languages, light and dark.
   Render them again with render.sh in this directory after changing this file, and check that the alt texts still match.
 
-  Open with #diagram,language,theme: how, architecture, modules, security, isolation, commands or lifecycle; en or zh; light or dark.
+  Open with #diagram,language,theme: how, architecture, modules, security, isolation, commands, lifecycle or layers; en or zh; light or dark.
   Boxes are placed by hand: x, y, width, height. Icons: Lucide (ISC), see THIRD_PARTY_LICENSES.md.
 -->
 <meta charset="utf-8">
@@ -309,7 +309,23 @@
     return 428;
   };
 
-  const height = { how, architecture, modules, security, isolation, commands, lifecycle }[name]();
+  const layers = () => {
+    const thread = (x, name, own, what) => box(x, 62, 216, 132, head('bot', 'green', name) + chip('folder', 'blue', own) + text(what));
+    frame(440, 24, 496, 192, t('Threads', '话题'), t('each sees a complete system', '各自看到一套完整的系统'));
+    thread(456, t('Thread A', '话题 A'), t('Own layer: has <code>dig</code>', '自己的一层：装了 <code>dig</code>'), t('Changes stay in this layer', '修改和删除都只留在这一层'));
+    thread(704, t('Thread B', '话题 B'), t('Own layer: no changes', '自己的一层：没有改动'), t('Does not have <code>dig</code>', '没有 <code>dig</code>'));
+    box(560, 300, 376, 128, head('lock', 'teal', t('Shared snapshot', '共用快照'), t('read-only, stored once', '只读，只存一份')) + text(
+      t('Ubuntu, Node.js and what the team installs', 'Ubuntu、Node.js 和团队安装的工具'), t('New threads use the latest one; threads in progress keep theirs', '新话题用最新的一份，进行中的话题不变')));
+    box(24, 300, 212, 128, head('repos', 'violet', '<code>env/setup.sh</code>') + text(t('In the Harness repository', '在 Harness 仓库中')) + chip('people', 'amber', t('Reviewed, then merged', '有人审阅后合并')));
+    box(292, 300, 212, 128, head('tools', 'blue', t('Build', '构建')) + text(t('From scratch, in isolation, without credentials', '从零安装，单独隔离，没有凭据')) + chip('ok', 'green', t('Fails: the old one stays', '失败：沿用上一份')));
+    for (const x of [620, 812]) { wire([[x, 300], [x, 194]], { color: 'teal' }); label(x, 252, t('is the base', '作为底层')); }
+    wire([[236, 364], [292, 364]]); wire([[504, 364], [560, 364]]);
+    wire([[456, 128], [130, 128], [130, 300]], { color: 'blue' });
+    label(262, 128, t('Every thread needs it:<br>PR to change the script', '全队都需要：<br>提 PR 加进脚本'));
+    return 452;
+  };
+
+  const height = { how, architecture, modules, security, isolation, commands, lifecycle, layers }[name]();
   const markers = ['wire', 'blue', 'amber', 'green', 'teal'].map((c) => `<marker id="${c}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--${c})"/></marker>`).join('');
   document.body.innerHTML = `<div id="stage" style="height:${height}px">${html}<svg id="wires" width="960" height="${height}"><defs>${markers}</defs>${wires}</svg></div>`;
   // Labels go above the lines.

@@ -1,6 +1,6 @@
 # Sessions and storage: the design
 
-> This page connects the design of sessions and storage that is spread over the modules: how threads are kept apart, where data is stored, how long it is kept, whether it can be rebuilt when lost, and what has to be backed up.
+> This page connects the design of sessions and storage that is spread over the modules: how threads are kept apart, how the shared environment is layered, built and added to, where data is stored, how long it is kept, whether it can be rebuilt when lost, and what has to be backed up.
 > How each part is implemented is described in [session](../modules/session.md), [executor](../modules/executor.md), [environment](../modules/environment.md) and [config](../modules/config.md) (in Chinese). The steps are in the [installation guide](../guides/install.en.md#back-up-and-restore). How the isolation is enforced and what it protects against is in [sandbox and gateway](security.en.md) and not repeated here.
 > Except for [Differences between the two modes](#differences-between-the-two-modes), this page is about sandbox mode.
 
@@ -46,6 +46,60 @@ When someone else starts a task in the same thread, the working directory and th
 
 Sessions of the front desk skip steps 6 to 8. They are replaced after a day, or when something such as the version of the service or the readable repositories changes. The old directory is deleted at once, and the conversation is moved to `past/` and deleted after 30 days.
 
+## Underneath a session: the shared environment
+
+The sandbox is not shared: each turn gets a new one for its thread. What is shared is the system inside it. It works like one machine for the whole team: what is installed once is there for everyone, and whoever breaks something only affects their own thread. How to configure it is in [Shared environment](../guides/environment.en.md).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/layers-en-dark.png">
+  <img src="../assets/diagrams/layers-en-light.png" width="960" alt="Layers and updates of the shared environment. Threads A and B each see a complete system. Its base is the same read-only shared snapshot, stored once, with Ubuntu, Node.js and what the team installs. On top is a layer of their own. Thread A installed dig; changes and deletions stay in its layer. Thread B has no changes and does not have dig. If every thread needs it, it is added to env/setup.sh in the Harness repository with a PR, which is reviewed and then merged. The environment is then built from scratch, in isolation and without credentials; if that fails, the old one stays. New threads use the latest snapshot, and threads in progress keep theirs.">
+</picture>
+
+### Layers
+
+A thread sees several layers stacked on each other, from bottom to top:
+
+| Layer | Content | Who can change it | Stored in |
+|---|---|---|---|
+| Base | The Ubuntu 24.04 base package, a fixed version of Node.js and a few tools the sandbox needs | Comes with updates of Team Harness | `env/<number>/` |
+| Team | Tools and system configuration installed by `env/setup.sh` | The team, by merging the script | The same place; together with the base it is one read-only snapshot |
+| Thread | What this thread installed, changed and deleted, including the home directory `/root` | The agent in the thread | `s/<session>/sys/` |
+| Put in every turn | Working directory, notes, attachments, mirrors the group can read, the agent program | As listed for the [session directory](#the-session-directory) | Their own places, not in the layers above |
+
+The first three are stacked with overlayfs of Linux, which needs no administrator rights. Reading a file gives the topmost copy. Changing one first copies it to the thread's layer. Deleting one leaves a mark there, and the file in the base remains. A new thread therefore does not copy the whole system, and its layer only stores the differences.
+
+A thread can only write to `/usr`, `/etc`, `/var`, `/opt`, `/root` and `/srv`; `/tmp` is emptied every turn. Programs changed by a thread only run in the sandbox. The service and the programs that set up the sandbox always use those of this machine (INV-13).
+
+### Build
+
+1. **Noticing a change**: the service syncs the Harness repository every 5 minutes and when a new thread starts. If `env/setup.sh` or the platform's own steps changed, or the last build is 7 days old, it builds again in the background. Without this file in the repository the default script is used, and an empty file disables the shared environment.
+2. **Installing in isolation**: a separate process runs the script as root in a fresh Ubuntu. This root only counts in its own namespace. It sees no files of this machine, has no credentials and can only reach public websites.
+3. **Switching**: only a complete build becomes the new one, and files identical to the previous one are stored once. If it fails, the previous one stays in use. It is tried again after 1 hour, or at once when the script changes.
+
+Every build starts from scratch and does not add to the previous one. The script is therefore a complete description of the environment, and a tool removed from the script also disappears from the environment.
+
+Threads do not wait for a build. A thread takes the latest one when it first starts and keeps it, so that tools do not change version halfway through the work. When used again after recycling, it gets the latest. If none is ready yet, the thread uses the system directories of this machine, and this does not change until it is recycled.
+
+### How the team adds to it and shares
+
+1. Install something in a thread. It can be used at once and only affects that thread.
+2. If every thread needs it, ask the agent in the thread to add it to the shared environment. A skill that comes with the platform explains the format and limits of the script. The agent changes `env/setup.sh`, first tries the new lines in its own thread, then opens a PR.
+3. Someone reviews and merges it. The script will take effect in everyone's tasks, so it is not merged automatically. A Harness repository stored on this machine has no PRs; an admin approves the push instead.
+4. The service builds again, and new threads have it from then on.
+
+The layer of a thread cannot be made the shared one directly: nobody could tell what was added to it, and it could not be installed again if it broke ([D-75](../decisions/environment.md)). When an update of Team Harness brings a new default script, its changes are merged into the team's script, and what the team changed is kept.
+
+The environment only holds tools and system configuration. Other content has its own place:
+
+| What every thread should have | Where it goes |
+|---|---|
+| Command-line tools, languages, fonts, system configuration | `env/setup.sh` |
+| Rules to follow and fixed procedures | `AGENTS.md` and `skills/` in the Harness repository |
+| Experience and conventions | [Notes](../modules/memory.md); saying it in a thread is enough |
+| Background documents | `docs/` in the Harness repository, put into every new thread |
+| Databases and internal systems that need credentials | [Server-side tools](../guides/tools.en.md); the credentials do not enter the environment |
+| Dependencies of a project | The project's own repository, installed in the thread |
+
 ## Storage at a glance
 
 All data is in one directory, `~/.team-harness` by default; on a Mac or Windows it is inside the virtual machine. The system account of the service can read and write all of it. "Agent" in the tables means the agent in the sandbox. "Full backup" means `team-harness backup`.
@@ -77,8 +131,8 @@ The others, `gone/` (being deleted), `t/`, `line/`, `locks/`, `direct/` and `git
 | Location | Content | Agent | Kept | If lost |
 |---|---|---|---|---|
 | `ws/` | The working directory: rules, skills, repositories taken out, files produced | Reads and writes; rules and skills read-only | Recycled after 30 days | What was pushed is taken out again; the rest cannot be rebuilt |
-| `home/`, `tmp/` | Home directory and temporary files, such as caches of dependencies | Reads and writes | Recycled after 30 days | Install again |
-| `sys/` | Changes to the shared environment, such as installed software | Changes it through its own system | Recycled after 30 days | Install again |
+| `home/`, `tmp/` | Temporary files, and the home directory if the shared environment is not used | Reads and writes | Recycled after 30 days | Install again |
+| `sys/` | The [thread's layer](#layers): installed software, home directory, caches of dependencies and so on | Changes it through its own system | Recycled after 30 days | Install again |
 | `cfg/` | The agent's configuration and the record of the conversation | Reads and writes | Always | Cannot be rebuilt; the thread is read again instead |
 | `notes/` | Notes | Reads and writes | Always | Those already collected are in the Harness repository |
 | `in/`, `out/` | Attachments received and sent | Reads those received, writes those to send | 7 days | Send them again from Feishu |
@@ -147,7 +201,7 @@ The layout of directories, the queue, restarts and the cleanup of attachments ar
 | Record of the conversation | `cfg/` in the session directory | The agent's own directory: that of this machine (such as `~/.claude`), or that of the account signed in to separately |
 | Home directory, `/tmp` | Separate for each thread | Shared with this machine and not cleaned up |
 | Installed software | In the thread's own layer, deleted by recycling | Not cleaned up if installed on this machine; deleted by recycling if installed only for the thread |
-| Shared environment | The whole system of the thread | Only its commands are borrowed |
+| Shared environment | The whole system of the thread | Only its commands are borrowed, also with the thread's own layer on top |
 | Fixed working directory | Not supported | Supported; shared by all threads, no repositories are put in, not recycled |
 | Programs that run on after a turn | None | Registered [background tasks](../modules/background.md) |
 
@@ -172,4 +226,4 @@ The layout of directories, the queue, restarts and the cleanup of attachments ar
 - **No limit on running side by side**: too many threads running at the same time can use up the memory.
 - **The path of the data directory has at most 50 bytes and cannot be under `/tmp`**: the proxy of the sandbox uses a Unix socket, and the system limits how long its path can be.
 
-<!-- English version of docs/architecture/sessions.md at 4ba8045ddd9e -->
+<!-- English version of docs/architecture/sessions.md at 7d4840273ad8 -->
