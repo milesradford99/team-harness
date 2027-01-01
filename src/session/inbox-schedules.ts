@@ -37,7 +37,6 @@ const MAX_LINE = 200;
 const SHOWN_RUNS = 30;
 const NAME = /^schedule:(\d+)$/;
 const RUN = /^run:(\d+)$/;
-const OVERTAKEN = new Set<InboxKind>(['result', 'failed', 'review']);
 const NONE = { lines: [], panels: [], words: [], answer: '', open: false };
 
 const RESUME: CardButton[] = [
@@ -120,31 +119,19 @@ export class InboxSchedules {
     return Promise.all(mine.map((s) => this.#item(who, s)));
   }
 
-  /** Of one scheduled task, only the latest result needs attention; earlier ones count as settled. Newest first. */
-  latest(items: InboxItem[]): InboxItem[] {
-    const seen = new Set<number>();
-    return items.map((i) => {
-      const id = this.#o.store.runOf(Number(i.id.slice('reply:'.length)))?.scheduleId;
-      if (id === undefined) return i;
-      const old = seen.has(id) && OVERTAKEN.has(i.kind);
-      seen.add(id);
-      return old ? { ...i, kind: 'done' } : i;
-    });
-  }
-
   mine(who: Identity, id: string): Schedule | undefined {
     const n = NAME.exec(id)?.[1];
     const s = n ? this.#o.store.get(Number(n)) : undefined;
     return s && s.state !== 'deleted' && s.owner.channel === who.channel && s.owner.id === who.id ? s : undefined;
   }
 
-  /** asked: which of their requests can still be opened; the runs are among them. */
-  async open(who: Identity, s: Schedule, asked: Set<number>): Promise<InboxDetail | undefined> {
+  /** asked: whether this request of theirs can still be opened. */
+  async open(who: Identity, s: Schedule, asked: (replyId: number) => boolean): Promise<InboxDetail | undefined> {
     const item = await this.#item(who, s);
     if (!item || item.guarded) return item && { ...item, ...NONE };
     const zone = (s.spec ?? s.draft)?.when.zone ?? '';
     const runs = this.#o.store.runs(s.id, SHOWN_RUNS).map((r): InboxRun => {
-      const to = r.turnId !== undefined && asked.has(r.turnId) ? `reply:${r.turnId}` : undefined;
+      const to = r.turnId !== undefined && asked(r.turnId) ? `reply:${r.turnId}` : undefined;
       const late = r.turnId !== undefined && r.startedAt - r.plannedAt > 10 * 60_000;
       const back = r.fallback ? tr` (team group unavailable, posted to the original chat)` : '';
       const line = `${r.note || runText({ ...r, note: '' })}${late ? tr` (made up at ${stampIn(zone, r.startedAt)})` : ''}${back}`;

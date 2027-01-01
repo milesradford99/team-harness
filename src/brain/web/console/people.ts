@@ -13,7 +13,18 @@ import {
   type View,
   type Web,
 } from '../context.ts';
-import { activity, DAY, historyOf, keyOf, type Member, membersOf, resourcesOf, turnsOf } from '../data.ts';
+import {
+  activity,
+  countOf,
+  DAY,
+  historyOf,
+  keyOf,
+  type Member,
+  membersOf,
+  resourcesOf,
+  turnsOf,
+  useOf,
+} from '../data.ts';
 import { officeOf } from '../feishu-link.ts';
 import { type GroupLine, groupsOf, type Lost } from '../groups-list.ts';
 import { type Part as Content, day, type Html, html, stamp, table, trHtml, when } from '../html.ts';
@@ -42,10 +53,10 @@ const canDo = (m: Member, k: Kinds): Content => {
 
 /** The present list and the numbers. */
 function roster(w: Web): Html {
-  const turns = turnsOf(w);
+  const use = useOf(w);
   const k = kindsOf(w);
-  const members = membersOf(w, turns);
-  const used = activity(turns, (t) => keyOf(t.commander));
+  const members = membersOf(w, use);
+  const used = activity(use, (u) => u.person);
   const lines = members.map((m) => {
     const a = used.get(m.key);
     return [
@@ -254,12 +265,12 @@ function roleCard(m: Member, k: Kinds): Html {
 }
 
 export const personPage: View = (w, { rest = '' }): Screen | undefined => {
-  const turns = turnsOf(w);
-  const m = membersOf(w, turns).find((x) => x.key === rest);
+  const use = useOf(w);
+  const m = membersOf(w, use).find((x) => x.key === rest);
   if (!m) return undefined;
-  const names = new Names(w, turns);
+  const names = new Names(w, use);
   const k = kindsOf(w);
-  const mine = turns.filter((t) => keyOf(t.commander) === m.key);
+  const total = countOf(w, { person: m.key });
   const edges = historyOf(w)
     .current()
     .filter((e) => e.subject === `user:${m.key}` && !['set:all', 'set:direct'].includes(e.object));
@@ -273,7 +284,7 @@ export const personPage: View = (w, { rest = '' }): Screen | undefined => {
 ${k.boxed && card(tr`Access`, html`${m.admin ? empty(tr`Admins can write to all repositories and tools`) : edgeTable(names, edges, 'object')}${!m.admin && pad(grantForm(w, { who: m.key }))}`)}
 ${k.boxed && !m.admin && card(tr`Roles`, pad(html`<p class="soft">${tr`Access granted to a role applies to all its members.`}</p>`, form('role-join', tr`Adding`, html`<div class="line"><input type="hidden" name="who" value="${m.key}">${field('role', tr`Name of the role`, { placeholder: 'backend', required: true })}${button(tr`Add to the role`, 'quiet')}</div>`)))}
 ${computersCard(w, m)}
-${card(tr`Recent tasks`, turnTable(w, mine.slice(0, 20), names, 'person'), mine.length > 20 && html`<a href="sessions?person=${encodeURIComponent(m.key)}">${trHtml`View all ${mine.length}`}</a>`)}`,
+${card(tr`Recent tasks`, turnTable(w, turnsOf(w, { person: m.key, limit: 20 }), names, 'person'), total > 20 && html`<a href="sessions?person=${encodeURIComponent(m.key)}">${trHtml`View all ${total}`}</a>`)}`,
   };
 };
 

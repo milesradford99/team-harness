@@ -177,6 +177,6 @@ export function beginNow(w: Web) {
       .all()
       .map((s) => s.id),
   );
-  const began: Began = { turn: turnsOf(w)[0]?.id ?? 0, note: latestNote(w.state.db), schedule };
+  const began: Began = { turn: turnsOf(w, { limit: 1 })[0]?.id ?? 0, note: latestNote(w.state.db), schedule };
   mark(w, BEGAN, JSON.stringify(began));
 }

@@ -3,7 +3,16 @@ import { resolve } from 'node:path';
 import type { Identity } from '../../contracts/index.ts';
 import { createEgressLog, type PastRequest, type TurnRequests } from '../../gateway/index.ts';
 import { AccessHistory, type Edge, isPrivate, type PastTicket } from '../../policy/index.ts';
-import { type PastTurn, pastTurns, type Schedule, ScheduleStore } from '../../session/index.ts';
+import {
+  countTurns,
+  type PastTurn,
+  type PastTurnQuery,
+  type PastUse,
+  pastTurns,
+  pastUse,
+  type Schedule,
+  ScheduleStore,
+} from '../../session/index.ts';
 import { type PastCall, TOOL_SYSTEM, ToolStore } from '../../tools/index.ts';
 import { loadPrices, type TurnUsage, usageByTurn } from '../usage.ts';
 import type { Web } from './context.ts';
@@ -16,10 +25,24 @@ export const keyOf = (i: { channel: string; id: string }) => `${i.channel}:${i.i
  */
 export const isGroup = (key: string) => !isPrivate(key) && /:oc_|^terminal:main$/.test(key);
 
-/** All turns, newest first. Before the brain has ever run there is no table, so it is empty. */
-export function turnsOf({ state: { db } }: Web): PastTurn[] {
-  const made = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'turns'").get();
-  return made ? pastTurns(db, { limit: -1 }) : [];
+/** Before the brain has ever run there is no table. */
+export const hasTurns = ({ state: { db } }: Web): boolean =>
+  !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'turns'").get();
+
+/**
+ * The turns that match, newest first, all of them if there is no limit. There is no end to the history, so a page says
+ * which ones it needs.
+ */
+export const turnsOf = (w: Web, q: PastTurnQuery): PastTurn[] =>
+  hasTurns(w) ? pastTurns(w.state.db, { limit: -1, ...q }) : [];
+
+/** How many there are, without loading them. */
+export const countOf = (w: Web, q: PastTurnQuery): number => (hasTurns(w) ? countTurns(w.state.db, q) : 0);
+
+/** The turns that say how things are now, newest first: the last two weeks, and older ones still waiting for someone. */
+export function latelyOf(w: Web): PastTurn[] {
+  const all = [...turnsOf(w, { since: Date.now() - 14 * DAY }), ...turnsOf(w, { status: ['held'] })];
+  return [...new Map(all.map((t) => [t.id, t])).values()].sort((a, b) => b.id - a.id);
 }
 
 export const schedulesOf = (w: Web) => new ScheduleStore(w.state.db);
@@ -33,31 +56,6 @@ export const historyOf = (w: Web) => new AccessHistory(w.state.db);
 
 /** How the first bot is written in addresses, as it has no number. */
 export const FIRST = 'first';
-
-export interface TurnFilter {
-  text: string;
-  status: string;
-  group: string;
-  person: string;
-  /** Which bot; the first one is FIRST. */
-  bot: string;
-  /** The last few days; 0 is all. */
-  days: number;
-}
-
-export function filterTurns(turns: PastTurn[], f: Partial<TurnFilter>): PastTurn[] {
-  const since = f.days ? Date.now() - f.days * DAY : 0;
-  const text = f.text?.toLowerCase();
-  return turns.filter(
-    (t) =>
-      (!f.status || t.status === f.status) &&
-      (!f.group || t.group === f.group) &&
-      (!f.person || keyOf(t.commander) === f.person) &&
-      (!f.bot || (t.bot ?? FIRST) === f.bot) &&
-      (!since || Date.parse(t.createdAt) > since) &&
-      (!text || t.prompt.toLowerCase().includes(text)),
-  );
-}
 
 export const requestCounts = (w: Web, turns: PastTurn[]): Map<number, TurnRequests> =>
   createEgressLog(w.state.db).counts(turns.map((t) => t.id));
@@ -78,15 +76,14 @@ export interface TurnData {
 }
 
 export function turnData(w: Web, id: number): TurnData | undefined {
-  const turns = turnsOf(w);
-  const turn = turns.find((t) => t.id === id);
+  const [turn] = turnsOf(w, { id });
   if (!turn) return undefined;
   const history = historyOf(w);
   const requests = createEgressLog(w.state.db).ofTurn(id);
   const calls = new ToolStore(w.state.db).callsOfTurn(id);
   const mentioned = new Set([...requests, ...calls].map((r) => r.ticket).filter(Boolean));
-  const before = turns
-    .filter((t) => t.id < id && t.sessionKey === turn.sessionKey && keyOf(t.commander) !== keyOf(turn.commander))
+  const before = turnsOf(w, { sessionKey: turn.sessionKey })
+    .filter((t) => t.id < id && keyOf(t.commander) !== keyOf(turn.commander))
     .map((t): [string, Identity] => [keyOf(t.commander), t.commander]);
   return {
     turn,
@@ -95,26 +92,31 @@ export function turnData(w: Web, id: number): TurnData | undefined {
     requests,
     calls,
     approvals: new Map([...mentioned].flatMap((t) => history.ticket(t) ?? []).map((t) => [t.id, t])),
-    usage: usageOf(w).find((u) => u.turnId === id),
+    usage: usageOf(w, { id })[0],
   };
 }
 
 export const pricesFile = (w: Web) => resolve(w.state.dataDir, 'prices.json');
-export const usageOf = (w: Web): TurnUsage[] => usageByTurn(w.state, loadPrices(pricesFile(w)));
+/** The usage of the turns that match. */
+export const usageOf = (w: Web, q: PastTurnQuery): TurnUsage[] =>
+  usageByTurn(w.state, loadPrices(pricesFile(w)), turnsOf(w, q));
 
-/** How often a person or group used it, and when last. */
+/** How often a person, group or bot used it in the last 30 days, and when last. */
 export interface Activity {
   count: number;
   last: string;
 }
 
-export function activity(turns: PastTurn[], key: (t: PastTurn) => string, days = 30): Map<string, Activity> {
-  const since = Date.now() - days * DAY;
+/** Who used which bot where, the latest first. */
+export const useOf = (w: Web): PastUse[] => (hasTurns(w) ? pastUse(w.state.db, Date.now() - 30 * DAY) : []);
+
+/** Added up by person, group or bot, the latest first. */
+export function activity(use: PastUse[], key: (u: PastUse) => string): Map<string, Activity> {
   const out = new Map<string, Activity>();
-  for (const t of turns) {
-    const a = out.get(key(t)) ?? { count: 0, last: t.createdAt };
-    if (Date.parse(t.createdAt) > since) a.count++;
-    out.set(key(t), a);
+  for (const u of use) {
+    const a = out.get(key(u)) ?? { count: 0, last: u.last };
+    a.count += u.count;
+    out.set(key(u), a);
   }
   return out;
 }
@@ -131,7 +133,7 @@ export interface Member {
 }
 
 /** People who asked something, have access, or were seen in a group. */
-export function membersOf(w: Web, turns = turnsOf(w)): Member[] {
+export function membersOf(w: Web, use = useOf(w)): Member[] {
   const history = historyOf(w);
   const edges = history.current().filter((e) => e.subject.startsWith('user:'));
   const names = new Map(
@@ -140,7 +142,7 @@ export function membersOf(w: Web, turns = turnsOf(w)): Member[] {
       .filter((k) => !isGroup(k.key) && !isPrivate(k.key) && !/^(bot|job):/.test(k.key))
       .map((k) => [k.key, k.name]),
   );
-  for (const { commander: c } of turns) if (!names.has(keyOf(c))) names.set(keyOf(c), (c as Identity).name);
+  for (const { person, name } of use) if (!names.has(person)) names.set(person, name);
   for (const e of edges) {
     const key = e.subject.slice('user:'.length);
     if (!names.has(key)) names.set(key, key);

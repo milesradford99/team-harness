@@ -102,6 +102,12 @@ function readSeal(p: SealFile, sessionId: string): Seal | undefined {
   return seal?.sessionId === sessionId ? seal : undefined;
 }
 
+/** How much of this transcript was there when the last turn ended; 0 if nothing was noted for it. */
+export function sealedSize(p: SealFile, sessionId: string, file: string): number {
+  const seal = readSeal(p, sessionId);
+  return seal?.file === file ? seal.size : 0;
+}
+
 /** Which session was noted last. */
 export const sealedId = (p: SealFile) => lastSeal(p)?.sessionId;
 

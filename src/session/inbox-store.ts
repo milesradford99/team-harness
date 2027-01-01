@@ -37,6 +37,7 @@ export class InboxStore {
       PRIMARY KEY (person, item)
     );
     CREATE TABLE IF NOT EXISTS inbox_pins (person TEXT NOT NULL, thread_key TEXT NOT NULL, PRIMARY KEY (person, thread_key));
+    CREATE TABLE IF NOT EXISTS inbox_settled (reply_id INTEGER PRIMARY KEY, basis INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS inbox_start (turn INTEGER NOT NULL)`);
     this.enable(on);
   }
@@ -58,19 +59,20 @@ export class InboxStore {
   old = (basis: number): boolean => basis <= this.#from;
 
   /**
-   * Their requests in all threads, newest first. What is said in the main chat belongs to the front and is not a task.
+   * Their requests in all threads or in this one, newest first. What is said in the main chat belongs to the front and
+   * is not a task.
    */
-  asks(who: Identity): Ask[] {
+  asks(who: Identity, threadKey?: string): Ask[] {
     const rows = this.#db
       .prepare(
         `SELECT thread_key, COALESCE(reply_id, id) AS reply, max(id) AS basis,
                 max(COALESCE(ended_at, started_at, created_at)) AS at
          FROM turns WHERE status != 'joined' AND message_id NOT LIKE '${ENDED}%'
            AND json_extract(commander_json, '$.channel') = ? AND json_extract(commander_json, '$.id') = ?
-           AND json_extract(thread_json, '$.thread') != ''
+           AND json_extract(thread_json, '$.thread') != '' ${threadKey === undefined ? '' : 'AND thread_key = ?'}
          GROUP BY thread_key, reply ORDER BY reply DESC`,
       )
-      .all(who.channel, who.id);
+      .all(who.channel, who.id, ...(threadKey === undefined ? [] : [threadKey]));
     return rows.map((r) => ({
       threadKey: String(r.thread_key),
       replyId: Number(r.reply),
@@ -93,6 +95,19 @@ export class InboxStore {
       )
       .all(who.channel, who.id);
     return rows.map((r) => JSON.parse(String(r.thread_json)) as ThreadRef);
+  }
+
+  /**
+   * Requests that were settled when last looked at without anyone clicking, mostly because the pull request was merged,
+   * and the turn that was about. The platform is not asked about them again each time the service starts.
+   */
+  settled(): Map<number, number> {
+    const rows = this.#db.prepare('SELECT reply_id, basis FROM inbox_settled').all();
+    return new Map(rows.map((r) => [Number(r.reply_id), Number(r.basis)]));
+  }
+
+  settle({ replyId, basis }: Ask) {
+    this.#db.prepare('INSERT OR REPLACE INTO inbox_settled VALUES (?, ?)').run(replyId, basis);
   }
 
   pins(person: string): Set<string> {

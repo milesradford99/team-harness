@@ -3,10 +3,11 @@
 // Taken from the result of the last task without asking the model for it; once the login, account or key has changed,
 // earlier failures no longer count.
 import { AUTH_SAID } from '../../../executor/index.ts';
-import { type PastTurn, whyNot } from '../../../session/index.ts';
+import { whyNot } from '../../../session/index.ts';
 import { accountIn, accountOf, renewedAt } from '../accounts.ts';
 import { botsOf } from '../bots.ts';
 import { marks, type Web } from '../context.ts';
+import { turnsOf } from '../data.ts';
 
 export interface LockedOut {
   /** The first bot has no number. */
@@ -21,14 +22,14 @@ export interface LockedOut {
 
 const SAID: string[] = Object.values(AUTH_SAID);
 
-export function lockedOut(w: Web, turns: PastTurn[]): LockedOut[] {
+export function lockedOut(w: Web): LockedOut[] {
   const m = marks(w);
   return botsOf(w).flatMap((b) => {
     const account = accountIn(b.settings);
     // If there was no new task since the settings changed, only the next one can tell.
     const changed = Number(m.get(b.id ? `bot:${b.id}` : 'model-ok') ?? 0);
     const since = Math.max(changed, renewedAt(w, account));
-    const last = turns.find((t) => t.bot === b.id && (t.status === 'done' || t.status === 'failed'));
+    const [last] = turnsOf(w, { bot: b.id ?? '', status: ['done', 'failed'], limit: 1 });
     if (last?.status !== 'failed' || Date.parse(last.createdAt) < since) return [];
     const said = whyNot(w.state.db, [last]).get(last.id);
     if (!said || !SAID.includes(said)) return [];

@@ -8,7 +8,7 @@ import { readPulse } from '../../pulse.ts';
 import { anyOf, hrefOf } from '../bot-edit.ts';
 import { type BotState, botsOf, botTitle, stateOf } from '../bots.ts';
 import { type Part, type Screen, settingsOf, type View, type Web } from '../context.ts';
-import { activity, turnsOf } from '../data.ts';
+import { activity, useOf } from '../data.ts';
 import { officeOf, reportOf } from '../feishu-link.ts';
 import { type Html, html, table, trHtml } from '../html.ts';
 import { icon } from '../icons.ts';
@@ -83,7 +83,7 @@ export const botState: Part = async (w, { q }) => {
 export const botsPage: View = (w, v): Screen => {
   const ready = settingsOf(w)?.channel === 'feishu';
   const line = settingsOf(w)?.line !== undefined;
-  const used = activity(turnsOf(w), (t) => t.bot ?? '');
+  const used = activity(useOf(w), (u) => u.bot ?? '');
   const bots = botsOf(w);
   // With only one there is nothing to change together.
   const many = bots.length > 1;

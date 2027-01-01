@@ -38,7 +38,7 @@ export interface UsageRecord extends Tokens {
 export interface UsageLedger {
   record(r: UsageRecord): void;
   /** All records in insertion order (for tests and queries). */
-  rows(where?: { sessionKey?: string; turnId?: number }): UsageRecord[];
+  rows(where?: { sessionKey?: string; turnIds?: number[] }): UsageRecord[];
 }
 
 export function createUsageLedger(db: DatabaseSync): UsageLedger {
@@ -65,6 +65,8 @@ export function createUsageLedger(db: DatabaseSync): UsageLedger {
     db.exec('ALTER TABLE model_usage ADD COLUMN searches INTEGER NOT NULL DEFAULT 0');
   if (!columns.some((c) => c.name === 'bot')) db.exec('ALTER TABLE model_usage ADD COLUMN bot TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS model_usage_by_turn ON model_usage (session_key, turn_id)');
+  // A session gets a new key when it is renewed, while the turn stays: pages look up by turn.
+  db.exec('CREATE INDEX IF NOT EXISTS model_usage_of_turn ON model_usage (turn_id)');
   const insert = db.prepare(
     `INSERT INTO model_usage (session_key, turn_id, commander, agent_id, model, served_model, path, status,
        input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, ttfb_ms, ms, searches, bot)
@@ -92,12 +94,19 @@ export function createUsageLedger(db: DatabaseSync): UsageLedger {
       );
     },
     rows(where = {}) {
+      // Only the conditions that are given, so that SQLite can use an index for them.
+      const [sql, values] = [['true'], [] as string[]];
+      if (where.sessionKey !== undefined) {
+        sql.push('session_key = ?');
+        values.push(where.sessionKey);
+      }
+      if (where.turnIds) {
+        sql.push('turn_id IN (SELECT value FROM json_each(?))');
+        values.push(JSON.stringify(where.turnIds));
+      }
       const rows = db
-        .prepare(
-          `SELECT * FROM model_usage
-           WHERE (?1 IS NULL OR session_key = ?1) AND (?2 IS NULL OR turn_id = ?2) ORDER BY id`,
-        )
-        .all(where.sessionKey ?? null, where.turnId ?? null) as Record<string, string | number>[];
+        .prepare(`SELECT * FROM model_usage WHERE ${sql.join(' AND ')} ORDER BY id`)
+        .all(...values) as Record<string, string | number>[];
       return rows.map((r) => ({
         sessionKey: String(r.session_key),
         turnId: Number(r.turn_id),

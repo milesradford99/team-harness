@@ -5,7 +5,7 @@ import { type Latest, type Trial, type Version, Versions } from '../../../config
 import { plural, tr } from '../../../lang/index.ts';
 import { backupsIn, type Changed, rollback, type Updating, update } from '../../update.ts';
 import type { Act, Part, Screen, View, Web } from '../context.ts';
-import { turnsOf } from '../data.ts';
+import { countOf } from '../data.ts';
 import { type Part as Content, type Html, html, stamp, table, trHtml, when } from '../html.ts';
 import { outdated } from '../running.ts';
 import { alert, careful, later, poll, press, row, rows, waiting } from '../ui.ts';
@@ -37,7 +37,7 @@ export const trialName = ({ pr, branch }: Omit<Trial, 'from'>) =>
 
 /** What a restart affects. */
 export function effect(w: Web): string {
-  const n = turnsOf(w).filter((t) => t.status === 'running').length;
+  const n = countOf(w, { status: ['running'] });
   return n
     ? tr`${n} ${plural(n, 'task is', 'tasks are')} running and ${plural(n, 'continues', 'continue')} automatically after the restart.`
     : tr`No tasks are running now.`;
