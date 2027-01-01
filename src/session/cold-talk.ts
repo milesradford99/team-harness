@@ -127,10 +127,10 @@ export class ColdTalk {
       withoutAsking(v);
       Object.assign(v, { phase: 'held', quiet: false, waits: [wait, ...v.waits] });
     });
-    // They did not just say something here, so they would not see the card.
-    const { channel: from, id } = turn.commander;
-    if (isOneOf(turn, AUTOMATIC))
-      follow(channel.send(turn.thread, tr`This needs you. See the card above`, [`${from}:${id}`]));
+    // They did not just say something here, so they would not see the card. Once it is there, they are mentioned below.
+    const people = [`${turn.commander.channel}:${turn.commander.id}`];
+    const mention = () => channel.send(turn.thread, tr`This needs you. See the card above`, people);
+    if (isOneOf(turn, AUTOMATIC)) follow(replies.settled(turn.replyId).then(mention));
     return true;
   }
 

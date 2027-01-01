@@ -66,6 +66,8 @@ describe('both channels at once', { concurrency: true }, () => {
           sessions.opened('feishu:oc_team');
           assert.doesNotMatch(said(d, 'a'), /群组已启用/, 'it does not wait for access');
           assert.match(await d.click('a', 'pm-bob', 'talk:new'), /正在继续/);
+          // Feishu has removed the button by then.
+          if (!('mock' in d)) assert.match(await d.click('a', 'pm-bob', 'talk:new'), /该操作已处理/);
           await ended(t, 2);
           await sessions.idle();
           const turn = executor.turns[1] as TurnRequest;
@@ -96,7 +98,7 @@ describe('both channels at once', { concurrency: true }, () => {
 
       it('passed on by the front and sent by another task: both hear that the requester has to choose first; the front can cancel all of it', () =>
         scene(async (t) => {
-          const { d, executor, sessions, idle, held } = t;
+          const { d, db, executor, sessions, idle, held } = t;
           const told: string[] = [];
           executor.play = async (r) => {
             const text = /<message from="[^"]+">\n([\s\S]*)\n<\/message>$/.exec(r.prompt)?.[1];
@@ -129,7 +131,8 @@ describe('both channels at once', { concurrency: true }, () => {
           await until('stopped', () => told.length === 3);
           assert.match(told[2] ?? '', /已停止/);
           assert.equal(held(), 0);
-          if ('mock' in d) assert.doesNotMatch(said(d, 'task1'), /talk:new/, 'nothing left to choose');
+          const asking = db.prepare("SELECT 1 FROM replies WHERE json_extract(view_json, '$.waits[0].id') = 'cold'");
+          assert.equal(asking.all().length, 0, 'nothing is left that could lapse later');
         }));
 
       it('woken by a pull request: asks and mentions the requester; still asked after a restart; lapses after 7 days', () =>
@@ -145,7 +148,7 @@ describe('both channels at once', { concurrency: true }, () => {
           await sessions.idle();
           watcher.now = { ...watcher.now, checks: 'failed' };
           await until('asks', () => said(d, 'a').includes(ASKS));
-          await until('mentions them', () => said(d, 'a').includes('需要你处理，请查看上方卡片'));
+          await until('mentions them', () => /talk:new[\s\S]*需要你处理，请查看上方卡片/.test(said(d, 'a')));
           sessions.stop();
           const again = t.restart();
           await again.recover();
