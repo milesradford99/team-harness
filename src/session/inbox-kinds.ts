@@ -8,7 +8,7 @@ import type { ReplyView } from './reply-view.ts';
 /**
  * What can be clicked on the web page is only the task's own buttons; approvals and changes to notes stay in the chat.
  */
-const OWN = /^(stop|unwait|unfollow|refollow|retry|pick:\d+:\d+)$/;
+const OWN = /^(stop|unwait|unfollow|refollow|retry|pick:\d+:\d+|submit)$/;
 /**
  * On the web page an approval request can only be approved this once or rejected; lasting access is only given on the
  * card in the chat (INV-20).

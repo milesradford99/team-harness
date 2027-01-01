@@ -161,8 +161,8 @@ describe('Antigravity in direct mode', { timeout: 600_000 }, () => {
   it('a question appears on the card, and the choice carries on the original conversation', async () => {
     const b = start(dataDirFor());
     const questions = [{ question: '改哪边？', options: ['前端', '后端'], is_multi_select: false }];
-    lab.scripts.ask = [{ tool: 'ask_question', input: { questions } }, { text: '不该到这里' }];
-    assert.match(await turn(b, 'SCRIPT:ask 改一下'), /⏸ 改哪边？/);
+    lab.scripts.ask = [{ said: '两边都能改。', tool: 'ask_question', input: { questions } }, { text: '不该到这里' }];
+    assert.match(await turn(b, 'SCRIPT:ask 改一下'), /两边都能改。[\s\S]*⏸ 改哪边？/);
     const at = b.output.length;
     b.send('/click reply:1 pick:0:1');
     await b.waitFor(/✓ /, 60_000, at);

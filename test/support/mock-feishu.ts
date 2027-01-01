@@ -15,7 +15,7 @@ import { type WebSocket, WebSocketServer } from 'ws';
 import { MockFeishuAdmin } from './mock-feishu-admin.ts';
 import { MockAnnouncements } from './mock-feishu-announcements.ts';
 import { type App, chats, openIdIn, p2p, plainId, type Quirks, seenBy, unionId } from './mock-feishu-apps.ts';
-import { type CardEntity, cardkit, sentAgain } from './mock-feishu-cards.ts';
+import { type CardEntity, cardkit, type Picked, pressed, sentAgain } from './mock-feishu-cards.ts';
 import { type FileData, MockFeishuFiles } from './mock-feishu-files.ts';
 import { Frame, type FrameData, type Header } from './mock-feishu-frame.ts';
 
@@ -268,20 +268,13 @@ export class MockFeishu {
     });
   }
 
-  /**
-   * Someone clicks a button on a card (the callback value comes from the card's JSON, as with a real click). Returns
-   * the message shown to them.
-   */
-  async clickButton(user: string, cardMessageId: string, button: string): Promise<string> {
+  /** Someone clicks a button on a card, as the card's JSON has it. Returns the message shown to them. */
+  async clickButton(user: string, cardMessageId: string, button: string, picked?: Picked): Promise<string> {
     const card = this.messages.find((m) => m.message_id === cardMessageId);
-    let value: unknown;
-    JSON.parse(card ? this.cardOf(card) : '{}', (k, v) => {
-      if (k === 'value' && v?.th_button === button) value = v;
-      return v;
-    });
-    if (!value) throw new Error(`no button ${button} on card ${cardMessageId}`);
+    const sent = pressed(card && this.cardOf(card), button, picked);
+    if (!sent.value) throw new Error(`no button ${button} on card ${cardMessageId}`);
     const n = this.acks.length;
-    this.click({ user, messageId: cardMessageId, value });
+    this.click({ user, messageId: cardMessageId, ...sent });
     const deadline = Date.now() + 10_000;
     for (;;) {
       const toast = this.acks.slice(n).find((a) => a.result?.toast)?.result?.toast;
@@ -382,7 +375,7 @@ export class MockFeishu {
   }
 
   /** Someone clicked a button on a card. */
-  click(o: { user: string; messageId: string; value: unknown }) {
+  click(o: { user: string; messageId: string; value: unknown; form?: object }) {
     const card = this.messages.find((m) => m.message_id === o.messageId);
     // The callback goes only to the app that sent the card.
     const app = this.#apps.find((a) => a.id === card?.sender.id) ?? (this.#apps[0] as App);
@@ -392,7 +385,7 @@ export class MockFeishu {
       event: {
         operator: { open_id: openIdIn(app.at, o.user), union_id: unionId(o.user) },
         token: 'c-update-token',
-        action: { tag: 'button', value: o.value },
+        action: { tag: 'button', value: o.value, ...(o.form ? { form_value: o.form } : {}) },
         context: { open_message_id: o.messageId, open_chat_id: card?.chat_id },
       },
     };

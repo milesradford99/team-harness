@@ -3,7 +3,7 @@ import type { Card } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import type { ReplyView } from './reply-view.ts';
 
-export type Head = Pick<Card, 'tone' | 'title' | 'lines' | 'buttons'>;
+export type Head = Pick<Card, 'tone' | 'title' | 'lines' | 'buttons' | 'form'>;
 
 /** Waiting for checks, a review or a time. A single one goes in the title, several are listed. */
 export function watchingHead(all: NonNullable<ReplyView['watching']>): Head {

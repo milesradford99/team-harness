@@ -131,6 +131,7 @@ export class Front {
       // In a private chat a new message notifies people anyway.
       if (!thread.private) v.at = [`${commander.channel}:${commander.id}`];
       v.quiet = false;
+      if (notice.questions) v.offers = true;
       end(v, { how: 'ok' }, 0);
     });
     return { how: 'ok' };

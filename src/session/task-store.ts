@@ -158,6 +158,13 @@ export class TaskStore {
     return r?.id == null ? undefined : Number(r.id);
   }
 
+  /** The notice that last told the front about questions in this request of a task. */
+  askedBy(replyId: number): number | undefined {
+    const asked = `SELECT '${ASKED}' || id FROM turns WHERE id = ?1 OR reply_id = ?1`;
+    const r = this.#db.prepare(`SELECT max(id) AS id FROM turns WHERE message_id IN (${asked})`).get(replyId);
+    return r?.id == null ? undefined : Number(r.id);
+  }
+
   seen(frontKey: string): Record<string, SeenRound> {
     const r = this.#db.prepare('SELECT rounds_json FROM front_seen WHERE front_key = ?').get(frontKey);
     return r ? (JSON.parse(String(r.rounds_json)) as Record<string, SeenRound>) : {};

@@ -7,7 +7,8 @@
 // /quote <card> <text>  speaks in the main chat while quoting a card
 // /group <name>     switches the group; names starting with ext- count as groups with people from outside the company
 // /supplement [text]  sets the instructions of the group; without text there are none
-// /click <card> <button>  clicks a button on a card as the current speaker (what to type is listed below the card)
+// /click <card> <button>  clicks a button on a card as the current speaker (what to type is listed below the card);
+//                   a form is submitted with what is chosen in each field, such as q0=1 q1=0,2
 // Each output line is one item: `[thread] Bot: content`, or `[group/thread]` outside the default group, with `chat` for
 // the main chat and `private <name>` for private chats; text that mentions someone starts with `@name`.
 // A request's card only prints what changed: the answer, notes and panels are printed as things the bot says, and the
@@ -22,6 +23,7 @@ import type { Readable, Writable } from 'node:stream';
 import type {
   Card,
   CardButton,
+  CardForm,
   CardTarget,
   CardTone,
   ChannelAdapter,
@@ -70,6 +72,24 @@ const SIGN: Record<CardTone, string> = { working: '⏳', waiting: '⏸', done: '
 /** How to click each button. */
 const hint = (card: Card, b: CardButton) => tr`${b.label}: /click ${card.id} ${b.value}`;
 
+/** Each question with its options, and how to submit them all. */
+const formLines = (card: Card, { fields, submit }: CardForm): string[] => [
+  ...fields.flatMap((f) => [
+    `${f.label}${f.many ? tr` (choose any number)` : ''}`,
+    ...f.options.map((o) => `  ${f.name}=${o.value} ${o.label}${o.description ? ` · ${o.description}` : ''}`),
+  ]),
+  `${hint(card, submit)} ${fields.map((f) => `${f.name}=…`).join(' ')}`,
+];
+
+/** `q0=1 q1=0,2` as what was chosen in each field. */
+const pickedIn = (words: string) =>
+  Object.fromEntries(
+    words.split(/\s+/).map((w) => {
+      const [name = '', values = ''] = w.split('=');
+      return [name, values.split(',')];
+    }),
+  );
+
 /** The content of a card except the title, one item per entry. */
 const contentOf = (card: Card): string[] => [
   ...(card.answer ? [card.answer] : []),
@@ -79,6 +99,7 @@ const contentOf = (card: Card): string[] => [
     [`▸ ${p.title}`, ...p.lines.map((l) => `  ${l}`)].join('\n'),
     ...(p.buttons ?? []).map((b) => hint(card, b)),
   ]),
+  ...(card.form ? formLines(card, card.form) : []),
   ...card.buttons.map((b) => hint(card, b)),
   ...(card.note ? [card.note] : []),
 ];
@@ -129,9 +150,11 @@ class Terminal implements TerminalChannel {
     const id = `t${++this.#seq}-${Date.now()}`;
     const thread = this.#here;
     const by = person(this.#speaker);
-    const click = /^\/click\s+(\S+)\s+(\S+)$/.exec(line);
+    const click = /^\/click\s+(\S+)\s+(\S+)(?:\s+(.+))?$/.exec(line);
     if (click) {
-      const fb = handlers.click({ id, thread, card: click[1] as string, button: click[2] as string, by });
+      const [, card = '', button = '', chosen] = click;
+      const picked = chosen ? { picked: pickedIn(chosen) } : {};
+      const fb = handlers.click({ id, thread, card, button, ...picked, by });
       this.#print(label(thread), tr`Notice (to ${by.name}): ${fb.text}`);
       if (fb.ok && fb.card) this.#printCard(label(thread), fb.card);
       return;

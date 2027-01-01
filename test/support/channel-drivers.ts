@@ -85,6 +85,7 @@ export const stopped = (r: TurnRequest) =>
  * first, then waits for a background job that never ends, and carries on only after reading an addition; a woken turn
  * does not wait again.
  */
+export type Played = string | Question[] | { said: string; questions: Question[] } | undefined;
 class FakeExecutor implements Executor {
   readonly agent = 'fake';
   readonly canReadOnly = true;
@@ -103,7 +104,7 @@ class FakeExecutor implements Executor {
    * Plays the whole turn for the agent: returns its answer or the question it asks back; undefined means follow the
    * words in the command.
    */
-  play: ((req: TurnRequest) => Promise<string | Question[] | undefined>) | undefined;
+  play: ((req: TurnRequest) => Promise<Played>) | undefined;
   /** Files in the notes directory when a task played by play ends. */
   wrote: TextFile[] = [];
   /** Whether a turn played by play reads what is handed in halfway. */
@@ -134,9 +135,9 @@ class FakeExecutor implements Executor {
       this.#accepting.delete(req.sessionKey);
       const added = this.added.filter((x) => x.sessionKey === req.sessionKey);
       if (this.heeds) for (const { a } of added) yield { type: 'heard', id: a.id };
-      yield typeof played === 'string'
-        ? { type: 'reply', text: played, notesRead: [] }
-        : { type: 'asked', questions: played };
+      const text = typeof played === 'string' ? played : 'said' in played ? played.said : undefined;
+      if (text !== undefined) yield { type: 'reply', text, notesRead: [] };
+      if (typeof played !== 'string') yield { type: 'asked', questions: 'said' in played ? played.questions : played };
       if (this.wrote.length && !req.readTools)
         yield { type: 'notes', files: this.wrote, names: this.wrote.map((f) => f.path) };
       yield { type: 'ended', sessionId, outcome: 'ok' };
@@ -241,9 +242,14 @@ export interface Driver {
   redeliverLast?(): void;
   /**
    * user clicks the latest card with this button in where (a thread's name, or the user's own private chat); returns
-   * the feedback the person sees.
+   * the feedback the person sees. picked: what is chosen in the form that the button submits.
    */
-  click(where: string | { dm: string }, user: string, button: string): Promise<string>;
+  click(
+    where: string | { dm: string },
+    user: string,
+    button: string,
+    picked?: Record<string, string[]>,
+  ): Promise<string>;
   /**
    * What the brain said in thread: every printed line in the terminal, and the current state of every message in
    * Feishu.
@@ -294,9 +300,9 @@ function terminalDriver(): Driver {
       go(place, user);
       line(`/quote ${/\/(?:click|quote) (\S+)/.exec(id)?.[1]} ${text}`);
     },
-    async click(where, user, button) {
+    async click(where, user, button, picked = {}) {
       const place = typeof where === 'string' ? labelOf(where) : `私聊 ${where.dm}`;
-      const re = /^\[(.+?)\] .*：\/click (\S+) (\S+)$/;
+      const re = /^\[(.+?)\] .*：\/click (\S+) (\S+)(?: .*)?$/;
       const hit = out
         .split('\n')
         .map((l) => re.exec(l))
@@ -304,7 +310,8 @@ function terminalDriver(): Driver {
       assert.ok(hit, `the button ${button} in ${place}`);
       const from = out.length;
       line(`/as ${user}`);
-      line(`/click ${hit[2]} ${button}`);
+      const chosen = Object.entries(picked).map(([name, values]) => ` ${name}=${values.join(',')}`);
+      line(`/click ${hit[2]} ${button}${chosen.join('')}`);
       const answer = new RegExp(`提示（给 ${user}）: (.*)`);
       await until('the terminal prints the feedback to a card click', () => answer.test(out.slice(from)));
       return (answer.exec(out.slice(from)) as RegExpExecArray)[1] as string;
@@ -408,13 +415,13 @@ export async function feishuDriver(
       };
       mock.push(event, { fragments: 2 });
     },
-    async click(where, user, button) {
+    async click(where, user, button, picked) {
       const place = typeof where === 'string' ? placeOf(where) : mock.dm(ids[where.dm] ?? where.dm);
       const sent = place.findLast(
         (m) => m.msg_type === 'interactive' && mock.cardOf(m).includes(`"th_button":"${button}"`),
       );
       assert.ok(sent, `a card with the button ${button}`);
-      return mock.clickButton(ids[user] ?? user, sent.message_id, button);
+      return mock.clickButton(ids[user] ?? user, sent.message_id, button, picked);
     },
     dm: (user) => {
       const m = mock.dm(ids[user] ?? user).at(-1);

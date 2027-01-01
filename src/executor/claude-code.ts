@@ -250,7 +250,7 @@ async function* run(job: TurnJob): AsyncGenerator<TurnEvent, Ended> {
   if (req.signal?.aborted) return { type: 'ended', sessionId, outcome: 'stopped' };
   if (questions) {
     // Stopping at a question is our own interruption; the SDK takes it for an abnormal end.
-    yield { type: 'asked', questions };
+    yield* progress.asked(questions, notesRead);
     return { type: 'ended', sessionId, outcome: 'ok' };
   }
   return failed

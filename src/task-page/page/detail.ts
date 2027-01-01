@@ -1,5 +1,5 @@
 // A task: what was asked, the answer and notes, and below them what can be done.
-import type { CardPanel, InboxItem } from '../../contracts/index.ts';
+import type { CardForm, CardPanel, InboxItem } from '../../contracts/index.ts';
 import { tr } from '../../lang/index.ts';
 import type { Detail } from '../protocol.ts';
 import { now } from './api.ts';
@@ -7,7 +7,7 @@ import { type Icon, icon } from './icons.ts';
 import { onKey } from './keys.ts';
 import { buttonsOf, colorOf, lineOf, rest, signOf } from './list.ts';
 import { pillOf, runsPart } from './schedule.ts';
-import { canPin, find, isMine, isSchedule, S } from './state.ts';
+import { canPin, find, isMine, isSchedule, pickedOf, S } from './state.ts';
 import { ago, esc, placeOf } from './text.ts';
 
 const word = ({ name, text, own }: Detail['words'][number]) =>
@@ -63,6 +63,25 @@ function picks(i: InboxItem, lines: string[]): { html: string; rest: string[] } 
   };
 }
 
+/** Several questions, or one where more than one can be chosen: choose first, then submit them all. */
+function formPart(i: InboxItem, { fields, submit }: CardForm): string {
+  const { picked = {} } = pickedOf(i);
+  const title = lineOf(i);
+  const all = fields.map((f) => {
+    const rows = f.options.map(({ label, value, description }) => {
+      const on = !!picked[f.name]?.includes(value);
+      const more = description ? `<small>${esc(description)}</small>` : '';
+      const data = `data-choose="${esc(value)}" data-field="${esc(f.name)}" data-id="${i.id}" ${f.many ? 'data-many' : ''}`;
+      return `<button class="pick" role="${f.many ? 'checkbox' : 'radio'}" aria-checked="${on}" ${data}><span class="grow"><b>${esc(label)}</b>${more}</span><i>${on ? icon('check') : ''}</i></button>`;
+    });
+    const name = f.label === title ? '' : `<p>${esc(f.label)}</p>`;
+    const many = f.many ? `<small class="soft">${tr`More than one can be chosen`}</small>` : '';
+    return `<div class="ask" role="${f.many ? 'group' : 'radiogroup'}" aria-label="${esc(f.label)}">${name}${many}<div class="picks">${rows.join('')}</div></div>`;
+  });
+  const ready = fields.every((f) => picked[f.name]?.length);
+  return `${all.join('')}<button class="b go" data-press="${esc(submit.value)}" data-id="${i.id}" ${ready ? '' : 'disabled'}>${esc(submit.label)}</button>`;
+}
+
 /** If the first sentence of an answer is short, it is the conclusion and shown larger. */
 const lede = (html: string) => html.replace(/^(<div class="md">)?<p>(?=[^<]{1,40}<\/p>)/, '$1<p class="lede">');
 
@@ -74,7 +93,9 @@ function talk(i: InboxItem, d: Detail | undefined): string {
   const { html, rest: others } = picks(i, d.lines);
   // The sentence that needs a decision and the choices are together on a colored background.
   const asks = i.kind === 'answer' || (i.kind === 'failed' && !d.html);
-  const key = asks ? `<div class="key ${colorOf(i)}"><p>${esc(lineOf(i))}</p>${html}</div>` : html;
+  const key = asks
+    ? `<div class="key ${colorOf(i)}"><p>${esc(lineOf(i))}</p>${html}${d.form ? formPart(i, d.form) : ''}</div>`
+    : html;
   const doing = i.kind === 'working' ? d.panels.find((p) => p.title === PROCESS) : undefined;
   const said = d.html ? lede(d.html) : asks || doing || i.kind === 'approve' ? '' : `<p>${esc(lineOf(i))}</p>`;
   const answer = `<div id="answer">${said}${key}</div>`;

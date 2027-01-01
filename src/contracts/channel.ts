@@ -70,6 +70,20 @@ export type CardButton = {
   /** confirm: asks for confirmation after the click (Feishu buttons have a dialog built in). */
 } & ({ style?: 'primary' | 'quiet'; confirm?: string } | { style: 'danger'; confirm: string });
 
+/** One question of a form. options are in the order to show; many: any number can be chosen, otherwise one. */
+export interface CardField {
+  name: string;
+  label: string;
+  options: { label: string; value: string; description?: string }[];
+  many?: true;
+}
+
+/** Questions answered together: nothing happens until submit is clicked, and every field needs a choice (D-132). */
+export interface CardForm {
+  fields: CardField[];
+  submit: CardButton;
+}
+
 /** A collapsible panel, closed by default with only its title showing. On running cards nothing is collapsed. */
 export interface CardPanel {
   title: string;
@@ -120,6 +134,7 @@ export interface Card {
   lines: string[];
   panels: CardPanel[];
   buttons: CardButton[];
+  form?: CardForm;
   /**
    * A card that stopped here halfway and is no longer updated (D-70): drawn like a running one, its content kept for
    * reading, nothing clickable.
@@ -198,6 +213,8 @@ export interface CardClick {
   thread: ThreadRef | undefined;
   card: string;
   button: string;
+  /** For the submit button of a form: what was chosen in each field, by name. Not checked by the adapter. */
+  picked?: Record<string, string[]>;
   by: Identity;
 }
 

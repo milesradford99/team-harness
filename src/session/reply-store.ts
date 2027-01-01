@@ -55,6 +55,15 @@ export class ReplyStore {
     this.#db.prepare('INSERT OR REPLACE INTO past_replies VALUES (?, ?, ?)').run(ref, id, said);
   }
 
+  asking(threadKey: string): number[] {
+    const sql = `SELECT r.id FROM replies r JOIN turns t ON t.id = r.id
+                 WHERE t.thread_key = ? AND view_json -> '$.asking' IS NOT NULL`;
+    return this.#db
+      .prepare(sql)
+      .all(threadKey)
+      .map((r) => Number(r.id));
+  }
+
   /** Those waiting for someone. */
   withWaits = (): number[] => this.#ids(`json_array_length(view_json, '$.waits') > 0`);
 

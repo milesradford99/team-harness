@@ -84,7 +84,13 @@ for (const agent of ['claude-code', 'pi'] as const) {
           task('start_task', { title: '修复翻页', note: '起点多加了 1' }),
           { text: '翻页正在修，改好后告诉你。', ms: 600 },
         ],
-        page: [{ tool: a.ask, input: { questions: [{ ...QUESTION, options: OPTIONS }] } }],
+        page: [
+          {
+            said: '起点多加了 1，顺手要定每页条数。',
+            tool: a.ask,
+            input: { questions: [{ ...QUESTION, options: OPTIONS }] },
+          },
+        ],
         'front-asked': [task('answer_task', { answer: '50 条', basis: 'qa-amy 说过' }), { text: 'NO_REPLY' }],
         'front-look': [a.list, { text: '看到：{{result}}' }],
         'front-clone': [task('start_task', { title: '看支付代码' }), { text: 'NO_REPLY' }],
@@ -148,6 +154,12 @@ for (const agent of ['claude-code', 'pi'] as const) {
         assert.match(r.raw ?? '', /No Harness repository is configured, so there are no team rules/);
         assert.doesNotMatch(r.raw ?? '', /team-harness-local/);
       }
+      const question = front.find((r) => r.script === 'front-asked')?.raw ?? '';
+      assert.match(
+        question,
+        /The task's answer:\\n起点多加了 1，顺手要定每页条数。/,
+        'what it found comes with the question',
+      );
       const task = asked.find((r) => r.script === 'page');
       assert.ok(
         toolsOf(task?.raw).includes(a.bash) && toolsOf(task?.raw).includes(a.ask),

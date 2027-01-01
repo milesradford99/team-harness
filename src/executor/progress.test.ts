@@ -103,3 +103,26 @@ test('the English interface still recognizes outages of the line, and shows step
     r.stderr,
   );
 });
+
+test('the answer written before asking goes with the questions, unless work was done in between (D-132)', () => {
+  const ask = call('q', 'AskUserQuestion', { questions: [] });
+  const text = (words: string) =>
+    ({
+      type: 'stream_event',
+      parent_tool_use_id: null,
+      event: { type: 'content_block_delta', delta: { type: 'text_delta', text: words } },
+    }) as unknown as SDKMessage;
+  const fresh = { type: 'stream_event', parent_tool_use_id: null, event: { type: 'message_start' } } as never;
+  const replied = (messages: SDKMessage[]) => {
+    const p = new Progress();
+    for (const m of messages) readMessage(p, m);
+    return p.asked([], []).flatMap((e) => (e.type === 'reply' ? [e.text] : []));
+  };
+  assert.deepEqual(replied([text('原因找到了。'), ask]), ['原因找到了。']);
+  const plan = call('t', 'TodoWrite', { todos: [] });
+  const look = call('s', 'ToolSearch', { query: 'select:AskUserQuestion' });
+  assert.deepEqual(replied([text('原因找到了。'), plan, fresh, look, fresh, ask]), ['原因找到了。']);
+  const work = call('b', 'Bash', { command: 'ls' });
+  assert.deepEqual(replied([text('先看看。'), work, fresh, ask]), []);
+  assert.deepEqual(replied([text('先看看。'), work, fresh, text('看完了。'), ask]), ['看完了。']);
+});

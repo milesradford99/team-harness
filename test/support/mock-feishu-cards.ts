@@ -9,6 +9,26 @@ export interface CardEntity {
   uuids: Set<string>;
 }
 
+/** What is chosen in a form, by the name of each field. */
+export type Picked = Record<string, string[]>;
+
+/**
+ * What the client sends for a button: its callback value, and what was chosen in the form around it. The real client
+ * gives a string for a single choice and a list where several are possible.
+ */
+export function pressed(json: string | undefined, button: string, picked?: Picked) {
+  let value: unknown;
+  const form: Record<string, unknown> = {};
+  JSON.parse(json ?? '{}', (k, v) => {
+    if (k === 'value' && v?.th_button === button) value = v;
+    const chosen = picked?.[v?.name];
+    if (chosen && v.tag === 'select_static') form[v.name] = chosen[0];
+    if (chosen && v.tag === 'multi_select_static') form[v.name] = chosen;
+    return v;
+  });
+  return { value, ...(picked ? { form } : {}) };
+}
+
 export function cardkit(
   cards: Map<string, CardEntity>,
   newId: () => string,

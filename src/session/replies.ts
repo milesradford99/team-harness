@@ -80,6 +80,9 @@ export class Replies {
     return this.#rows.withWaits().filter((id) => this.view(id).phase === 'ended');
   }
 
+  /** The requests in this thread with questions nobody has answered. */
+  asking = (threadKey: string): number[] => this.#rows.asking(threadKey);
+
   /** Changes the state, then updates the card. soon: a change while running that should be visible at once. */
   update(id: number, change: Partial<ReplyView> | ((v: ReplyView) => void), soon = false) {
     const r = this.#open(id);
@@ -101,8 +104,10 @@ export class Replies {
     const r = this.#open(id);
     ended?.(r.view);
     const turn = this.#o.store.turn(id);
+    // An answer given together with questions is a result of its own: continuing on the same card would erase it.
+    const separate = turn && (this.#o.isTask(turn.threadKey) || (r.view.asking && r.view.answer));
     // One that was never sent leaves nothing behind.
-    if (turn && r.view.phase !== 'working' && !r.view.quiet && this.#o.isTask(turn.threadKey)) {
+    if (separate && r.view.phase !== 'working' && !r.view.quiet) {
       const { past, kept } = passOn(r.view);
       r.past.push(asPast(this.#render(id, past)));
       r.view = { ...newView(), ...kept };

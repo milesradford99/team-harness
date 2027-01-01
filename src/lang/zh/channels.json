@@ -119,5 +119,8 @@
   "Cannot read the announcement of group {0}; tasks go on without it: {1}": "无法读取群组 {0} 的群公告，任务照常进行，但不带群公告：{1}",
   "Feishu did not return the version of the announcement.": "飞书未返回群公告的版本。",
   "Read the group announcement": "读取群公告",
-  "The agent does not follow what is in the group announcement": "智能体不会按群公告中的约定工作"
+  "The agent does not follow what is in the group announcement": "智能体不会按群公告中的约定工作",
+  "Choose one or more": "请选择（可多选）",
+  "Choose one": "请选择",
+  " (choose any number)": "（可多选）"
 }

@@ -4,6 +4,7 @@
 import type { Card, CardButton, CardPanel, CardTone, ThreadRef } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import { buttonRow, type FeishuButton, opens, withPrimary } from './feishu-buttons.ts';
+import { formOf } from './feishu-form.ts';
 import { safeMarkdown } from './feishu-markdown.ts';
 import { isPlain } from './feishu-places.ts';
 
@@ -135,10 +136,11 @@ export function renderCard(card: Card, o: CardPlace) {
   const working = card.tone === 'working';
   // The callback value carries the card id and the thread, so clicks are still recognized after the service restarts.
   const thread = o.thread === undefined ? {} : { th_thread: o.thread };
-  const button = (b: CardButton): FeishuButton => ({
-    ...b,
-    does: { type: 'callback', value: { th_card: card.id, th_button: b.value, ...thread } },
+  const callback = (b: CardButton) => ({
+    type: 'callback',
+    value: { th_card: card.id, th_button: b.value, ...thread },
   });
+  const button = (b: CardButton): FeishuButton => ({ ...b, does: callback(b) });
   const body = (p: CardPanel) => clip(p.lines.join('\n'));
   const spread = flat(card);
   const panel = (p: CardPanel): object[] =>
@@ -175,6 +177,7 @@ export function renderCard(card: Card, o: CardPlace) {
     ...(answer ? [{ ...answer, element_id: ANSWER_ID }] : []),
     ...outcome(card),
     ...card.lines.map(text),
+    ...(card.form ? [formOf(card, card.form, callback(card.form.submit))] : []),
     ...buttonRow(withPrimary(main)),
     ...(spread ? [] : card.panels.flatMap(panel)),
     ...(card.note ? [small(card.note)] : []),

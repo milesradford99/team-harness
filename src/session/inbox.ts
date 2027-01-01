@@ -144,17 +144,17 @@ class TaskInbox implements Inbox {
     if (!item) return undefined;
     if (item.guarded) return { ...item, ...NONE, buttons: item.buttons, words: [], answer: '', open: false };
     const { store, replies } = this.#o;
-    const { lines, panels, link } = replies.card(ask.replyId);
+    const { title, lines, panels, form, link } = replies.card(ask.replyId);
     const words = store.words(ask.threadKey, MAX_WORDS).map((t) => ({
       ...{ name: t.commander.name, text: t.prompt || tr`(attachment)` },
       own: keyOf(t.commander) === keyOf(who),
     }));
     return {
       ...{ ...item, words, open: true },
-      lines: lines.filter((l) => !isHowTo(l)),
+      lines: lines.filter((l) => !isHowTo(l, title)),
       answer: replies.concluded(ask.replyId) ?? '',
       panels: panels.map(({ title, lines }) => ({ title, lines })),
-      ...(link ? { change: link } : {}),
+      ...{ ...(link && { change: link }), ...(form && { form }) },
     };
   }
 
@@ -165,7 +165,7 @@ class TaskInbox implements Inbox {
   #talks = async (who: Identity, home: ThreadRef): Promise<boolean> =>
     !!home.private || (await this.rooms(who)).some(({ thread: t }) => t.space === home.space && t.bot === home.bot);
 
-  async press(who: Identity, id: string, button: string, { op, basis }: InboxOp): Promise<CardFeedback> {
+  async press(who: Identity, id: string, button: string, { op, basis, ...chosen }: InboxOp): Promise<CardFeedback> {
     const { marks, acks, handlers } = this.#o;
     const item = await this.open(who, id);
     if (!item) return GONE;
@@ -192,9 +192,9 @@ class TaskInbox implements Inbox {
     const reply = Number(/^reply:(\d+)$/.exec(id)?.[1]);
     if (reply && button === SEEN) return acks.press(reply, who);
     if (reply && button === 'unseen') return acks.undo(reply, who);
-    if (!item.buttons.some((b) => b.value === button)) return GONE;
+    if (![...item.buttons, item.form?.submit].some((b) => b?.value === button)) return GONE;
     const card = reply ? id : id.slice('card:'.length);
-    const { ok, text } = handlers.click({ id: op, thread: undefined, card, button, by: who });
+    const { ok, text } = handlers.click({ id: op, thread: undefined, card, button, by: who, ...chosen });
     return { ok, text };
   }
 

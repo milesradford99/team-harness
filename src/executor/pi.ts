@@ -236,6 +236,8 @@ class Listener {
     });
   }
 
+  questions = (asked: Question[]): TurnEvent[] => this.#progress.asked(asked, this.notesRead);
+
   failure(): { error: string; said: string } | undefined {
     const { last, refused } = this;
     const ok = last && last.stopReason !== 'error' && last.stopReason !== 'aborted';
@@ -282,7 +284,7 @@ async function* run(job: TurnJob): AsyncGenerator<TurnEvent, Ended> {
   recordSpent(p.sdkUsage, req.turnId, heard.spent);
   if (req.signal?.aborted) return { type: 'ended', sessionId, outcome: 'stopped' };
   if (heard.asked) {
-    yield { type: 'asked', questions: heard.asked };
+    yield* heard.questions(heard.asked);
     return { type: 'ended', sessionId, outcome: 'ok' };
   }
   const failed = heard.failure();

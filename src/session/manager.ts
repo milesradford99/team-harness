@@ -17,6 +17,7 @@ import { TopicAccess } from './access.ts';
 import { Acks } from './acks.ts';
 import { Attachments } from './attachments.ts';
 import { Bots } from './bots.ts';
+import { Choices } from './choices.ts';
 import { Expiry } from './expiry.ts';
 import { FollowUps } from './follow-ups.ts';
 import { Front, type FrontOptions } from './front.ts';
@@ -66,6 +67,7 @@ export class SessionManager {
   readonly #marks: InboxStore;
   readonly #replies: Replies;
   readonly #buttons: ReplyButtons;
+  readonly #choices: Choices;
   readonly #attachments: Attachments;
   readonly #log: (msg: string, level?: 'warn' | 'info') => void;
   readonly #queue: TurnQueue;
@@ -92,8 +94,8 @@ export class SessionManager {
     const { channel } = late;
     const replies = new Replies({
       ...{ db, store, channel, log },
-      changed: (id) => void [tasks, scheduling.runs].map((x) => x.changed(id)),
-      dress: (id, v, card) => (this.#now.taskPage ? acks.dress(id, v, card) : card),
+      changed: (id) => void [tasks, scheduling.runs, choices].map((x) => x.changed(id)),
+      dress: (id, v, card) => choices.dress(id, v, this.#now.taskPage ? acks.dress(id, v, card) : card),
       isTask: (key) => !!book.at(key) || isRun(key),
       entrySaid: (message) => (book.byMessage(message) ? '' : scheduling.entrySaid(message)),
     });
@@ -101,6 +103,7 @@ export class SessionManager {
     const busy = (key: string) => this.#queue.busy(key);
     const follow = this.#followUps.add;
     const acks = new Acks({ store, replies, follow });
+    const choices = new Choices({ store, tasks: book, replies, kick, follow });
     const remind = (id: number) => this.#remind(id);
     const cards = new PrivateCards({ db, channel, log });
     const computers = new MyComputers(bots, book, () => channel.botName?.());
@@ -153,10 +156,9 @@ export class SessionManager {
     });
     const notes = () => this.#now.book;
     this.#instant = new Instant({ channel, access, book: notes, taskPage: () => this.#now.taskPage });
-    this.#running = running;
-    this.#attachments = attachments;
+    [this.#running, this.#attachments, this.#choices] = [running, attachments, choices];
     this.#buttons = new ReplyButtons({
-      ...{ store, replies, access, acks, waits, kick, follow, book: notes },
+      ...{ store, replies, access, acks, choices, waits, kick, follow, book: notes },
       abort: (id, by) => running.abort(id, by),
     });
     this.#marks = new InboxStore(db, !!o.taskPage);
@@ -164,9 +166,7 @@ export class SessionManager {
     this.inbox = createInbox({ ...shown, desk, watcher: o.watcher, marks: this.#marks, tasks: book });
     this.#store = store;
     this.#scheduling = scheduling;
-    this.#replies = replies;
-    this.#access = access;
-    this.#cards = cards;
+    [this.#replies, this.#access, this.#cards] = [replies, access, cards];
     this.#notes = this.#openNotes(o.book);
   }
 
@@ -227,6 +227,7 @@ export class SessionManager {
       const more = { attachments, ...(quotes ? { brief: { quoted: quotes } } : {}) };
       const id = this.#store.enqueue(key, msg.id, msg.thread, msg.sender, msg.text, more);
       if (id === undefined) return;
+      this.#choices.passed(key, msg.sender);
       if (this.#queue.busy(key)) this.#running.arrived(key, id);
       this.#queue.kick(key);
     },

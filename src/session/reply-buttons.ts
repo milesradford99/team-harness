@@ -1,14 +1,15 @@
-// The buttons on a request's card (D-61): stop, retry, answer a question, undo what was remembered, and the approval
+// The buttons on a request's card (D-61): stop, retry, answer a question (choices.ts), undo what was remembered, and the approval
 // buttons placed here when private messages do not arrive.
 import type { CardClick, CardFeedback, Identity, NoteBook } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import type { TopicAccess } from './access.ts';
 import { type Acks, SEEN } from './acks.ts';
-import { answerPrompt, pickedOption } from './questions.ts';
+import type { Choices } from './choices.ts';
+import { isAnswer } from './questions.ts';
 import type { Replies } from './replies.ts';
 import { askedOf, end } from './reply-view.ts';
 import type { SessionStore } from './store.ts';
-import { ANSWER, RETRY } from './turn-kinds.ts';
+import { RETRY } from './turn-kinds.ts';
 import type { Waits } from './waits.ts';
 
 export interface ReplyButtonsOptions {
@@ -16,6 +17,7 @@ export interface ReplyButtonsOptions {
   replies: Replies;
   access: TopicAccess;
   acks: Acks;
+  choices: Choices;
   book: () => NoteBook | undefined;
   /** Stops the running turn of this request; returns false if none is running. */
   abort: (replyId: number, by: Identity) => boolean;
@@ -35,7 +37,8 @@ export class ReplyButtons {
     this.#o = o;
   }
 
-  press(replyId: number, { button, by }: CardClick): CardFeedback {
+  press(replyId: number, click: CardClick): CardFeedback {
+    const { button, by } = click;
     if (button === 'stop') return this.#unhang(replyId, by) ?? this.stop(replyId, by);
     if (button === 'unwait')
       return this.#o.waits.cancel(replyId, by) ? yes(tr`No longer waiting`) : no(tr`It is no longer waiting`);
@@ -51,7 +54,7 @@ export class ReplyButtons {
     }
     if (button === SEEN) return this.#o.acks.press(replyId, by);
     if (button === 'retry') return this.#retry(replyId, by);
-    if (button.startsWith('pick:')) return this.#pick(replyId, button, by);
+    if (isAnswer(button)) return this.#o.choices.press(replyId, click);
     const asked = askedOf(button);
     if (asked) {
       // The outcome is written on this request's card, which is not replaced as a whole.
@@ -116,29 +119,6 @@ export class ReplyButtons {
     replies.proceed(replyId, tr`Continuing`);
     kick(first.threadKey);
     return yes(tr`Continuing`);
-  }
-
-  /** An option is the requester's next command, so again only they can click it (INV-03). */
-  #pick(replyId: number, button: string, by: Identity): CardFeedback {
-    const { store, replies, kick } = this.#o;
-    const first = store.turn(replyId);
-    const last = store.latest(replyId);
-    const { asking } = replies.view(replyId);
-    const option = asking && pickedOption(asking, button);
-    if (!first || !last || !option) return no(tr`This question has been answered`);
-    if (first.commander.id !== by.id)
-      return no(tr`Only ${first.commander.name} can answer this. Others can reply in the thread and mention the bot`);
-    const next = { ...asking, picked: [...asking.picked, option] };
-    if (next.picked.length < next.questions.length) {
-      replies.update(replyId, { asking: next });
-      return yes(tr`Chose ${option}`);
-    }
-    if (store.follow(first, `${ANSWER}${last.id}`, answerPrompt(next)) === undefined)
-      return no(tr`This question has been answered`);
-    replies.proceed(replyId, tr`Answer received; continuing`);
-    replies.update(replyId, (v) => void v.facts.push(tr`${by.name} chose: ${next.picked.join(tr`, `)}.`));
-    kick(first.threadKey);
-    return yes(tr`Chose ${option}`);
   }
 
   /**
