@@ -2927,5 +2927,13 @@
   "What is still there": "仍然保留的内容",
   "Run team-harness vm uninstall on the computer itself.": "请在这台电脑的终端中运行 team-harness vm uninstall。",
   "The service runs directly in a terminal. Press Ctrl-C there to stop it, then uninstall.": "服务直接在终端中运行。请先在该终端按 Ctrl-C 停止服务，再卸载。",
-  "Nothing was deleted. Type {0} to confirm.": "未删除任何内容。请输入 {0} 确认。"
+  "Nothing was deleted. Type {0} to confirm.": "未删除任何内容。请输入 {0} 确认。",
+  "{0}, same as this machine": "{0}，与本机相同",
+  "Time zone": "时区",
+  "Time zone: {0}": "时区：{0}",
+  "Existing scheduled tasks keep running at the same moments as before, in the time zone they were arranged in.": "已有的定时任务仍按安排时的时区运行，实际运行时刻不变。",
+  "For messages, the admin console, the task page, new scheduled tasks and the time agents see. Current time: {0}.": "用于消息、管理后台、任务页、新安排的定时任务，以及智能体看到的时间。当前时间：{0}。",
+  "Change the time zone": "更换时区",
+  "The settings cannot be read, so nothing was saved.": "无法读取配置，未保存。",
+  "time clock hours UTC daylight saving": "时间 时钟 小时 UTC 夏令时 timezone"
 }

@@ -4,6 +4,7 @@
 import { tr } from '../../lang/index.ts';
 import type { Ask, Reply } from '../protocol.ts';
 import { answered, asked, hex, ID_BYTES, join, KEY_BYTES, open, random, seal, unhex } from '../seal.ts';
+import { useZone } from './text.ts';
 
 interface Login {
   id: string;
@@ -50,6 +51,7 @@ async function talk(login: Login, ask: Ask): Promise<Reply> {
     const sealed = seal(key, asked(login.id), { op, at: now(), ask });
     const reply = open(key, answered(login.id, op), await post(join(id, sealed))) as Reply;
     skew = reply.now - Date.now();
+    useZone(reply.zone);
     if (reply.ok || reply.why !== 'clock' || !left) return reply;
   }
 }

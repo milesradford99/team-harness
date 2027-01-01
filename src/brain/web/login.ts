@@ -149,7 +149,7 @@ const describe = (a: SignedIn) =>
   [
     a.plan && (PLANS[a.plan] ?? a.plan),
     a.organization,
-    a.expires && tr`Signed in until ${a.expires.toISOString().slice(0, 10)}`,
+    a.expires && tr`Signed in until ${a.expires.toLocaleDateString('sv-SE')}`,
   ]
     .filter(Boolean)
     .join(tr`; `);

@@ -45,7 +45,9 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /** Days until it expires: 0 is today, negative means expired; undefined if no date is given. */
 export function daysLeft(k: KeyInfo, now = Date.now()): number | undefined {
-  return k.expires === undefined ? undefined : Date.parse(k.expires) / DAY - Math.floor(now / DAY);
+  if (k.expires === undefined) return undefined;
+  const today = new Date(now).toLocaleDateString('sv-SE');
+  return (Date.parse(k.expires) - Date.parse(today)) / DAY;
 }
 
 function parseEntry(name: string, v: unknown): Entry {

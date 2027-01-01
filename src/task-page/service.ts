@@ -31,6 +31,8 @@ export interface TaskPageOptions {
   channel: ChannelAdapter;
   /** Only there once the session layer is ready. */
   inbox: () => Inbox;
+  /** The time zone the page writes times in; without one it uses that of the device. */
+  zone?: () => string | undefined;
   /** Turns the Markdown an agent wrote into a web page; all text in it has to be escaped. */
   render: (markdown: string) => string;
   /** The arguments for running a file in bubblewrap. */
@@ -112,10 +114,12 @@ class TaskPageService implements TaskPage {
     const reply = await this.#reply(from, !!link, request).catch((e: Error): Reply => {
       if (!(e instanceof Refused)) this.#o.log(tr`Error handling a request of the task page: ${e.message}`);
       const refused = e instanceof Refused ? { why: e.why, text: e.message } : { why: 'no' as const, text: FAILED };
-      return { now: this.#now(), ok: false, ...refused };
+      return { ...this.#clock(), ok: false, ...refused };
     });
     return seal(from.key, answered(id, String(request.op)), reply);
   }
+
+  #clock = () => ({ now: this.#now(), zone: this.#o.zone?.() });
 
   async #reply(from: Device, fromLink: boolean, { op, at, ask }: Request): Promise<Reply> {
     this.#once(`${from.id}:${op}`, at);
@@ -123,7 +127,7 @@ class TaskPageService implements TaskPage {
     if (fromLink !== (ask.do === 'enroll')) throw new Refused('no', FAILED);
     const value =
       ask.do === 'enroll' ? await this.#enroll(from, ask) : await this.#do(from, ask, `task-page:${from.id}:${op}`);
-    return { now: this.#now(), ok: true, value };
+    return { ...this.#clock(), ok: true, value };
   }
 
   #once(op: string, at: number) {

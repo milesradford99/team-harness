@@ -12,7 +12,7 @@ Just say it in a private chat, a group or the thread of a task, for example:
 
 The bot sends a card with the time, the next 3 runs, what to do and the access it uses. **It only takes effect after you check it and click "Confirm".** Only you can confirm, within 24 hours. "Confirm and run once first" lets you see a result right away.
 
-- **Time zone**: that of the machine the service runs on, unless you say otherwise.
+- **Time zone**: the [time zone](install.en.md#time-zone) of the service, unless you say otherwise. Changing that later does not affect existing tasks: they keep running at the same moments, with their time zone written after the time.
 - **Interval**: at least 15 minutes. A run has no time limit; the admins (or you, if there are none) get a private message after every full hour, with a button to stop that run.
 - **Sending results**: every time, or only when there is something new.
 
@@ -74,4 +74,4 @@ With many scheduled tasks, admins can send all results to one team group:
 - Moving only affects later runs, and you can move it back at any time.
 - Adding people and bots to the group needs the Feishu permission `im:chat.members:write_only`; without it, add them yourself. See [Connect Feishu](feishu.en.md).
 
-<!-- English version of docs/guides/schedules.md at da353132df2c -->
+<!-- English version of docs/guides/schedules.md at 9c09a5a62ed4 -->

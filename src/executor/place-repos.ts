@@ -37,7 +37,7 @@ async function place(ws: string, r: SessionRepo) {
 function lastSync(mirror: string): string {
   try {
     const at = new Date(Number(readFileSync(join(mirror, 'last-sync'), 'utf8')) * 1000);
-    return `${at.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+    return `${at.toLocaleString('sv-SE').slice(0, 16)} ${Intl.DateTimeFormat().resolvedOptions().timeZone}`;
   } catch {
     return 'unknown';
   }

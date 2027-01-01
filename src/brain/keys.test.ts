@@ -5,7 +5,7 @@ import { it } from 'node:test';
 import { expiryWarning } from './keys.ts';
 
 const DAY = 24 * 3600_000;
-const on = (days: number) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
+const on = (days: number) => new Date(Date.now() + days * DAY).toLocaleDateString('sv-SE');
 
 it('no reminder without an expiry date or when it is far off; within 14 days it says how many are left, after the date it says expired, with the owner', () => {
   assert.equal(expiryWarning({ name: 'gl' }), undefined);

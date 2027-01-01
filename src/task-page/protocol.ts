@@ -35,7 +35,11 @@ export interface Request {
  */
 export type Refusal = 'clock' | 'repeat' | 'no';
 
-export type Reply = { now: number } & ({ ok: true; value: unknown } | { ok: false; why: Refusal; text: string });
+/** zone: the time zone chosen for the service; without one, the page uses that of the device. */
+export type Reply = { now: number; zone?: string | undefined } & (
+  | { ok: true; value: unknown }
+  | { ok: false; why: Refusal; text: string }
+);
 
 export interface List {
   name: string;

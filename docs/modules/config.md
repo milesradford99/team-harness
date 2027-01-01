@@ -11,7 +11,7 @@
 | 存放位置 | 内容 | 原因 |
 |---|---|---|
 | Harness 仓库文件 | 规则、技能、笔记；接入配置的草稿 | 有 diff，可审查，可回滚；草稿要管理员本人确认才生效，因为服务自己能改仓库（[D-57](../decisions/permissions.md)） |
-| 数据目录的 `config.json` | 账号的名称和地址（`accounts`）、哪个智能体、用哪个账号和模型、是否直连、渠道、Harness 仓库地址、网络线路、成员电脑和任务页的入口、界面的语言（`language`，[lang.md](lang.md)）；其余机器人在 `bots`（[D-88](../decisions/bots.md)） | 启动时就要，不含密钥；[改了自己换上](reload.md) |
+| 数据目录的 `config.json` | 账号的名称和地址（`accounts`）、哪个智能体、用哪个账号和模型、是否直连、渠道、Harness 仓库、网络线路、成员电脑和任务页的入口、语言（`language`，[lang.md](lang.md)）、时区（`timezone`，D-129）；其余机器人在 `bots`（[D-88](../decisions/bots.md)） | 启动时就要，不含密钥；[改了自己换上](reload.md) |
 | 数据目录的 `secrets.json`（只有服务的系统账号能读，不加密，[D-62](../decisions/security.md)） | 飞书密钥、各账号的 API Key、各系统 token，可带负责人和到期日；登录授权在 `logins/`（D-97） | 密钥不进仓库；每次现读，换了不用重启 |
 | SQLite | 角色组、资源和全部授权（[D-55](../decisions/permissions.md)），生效的接入配置（[D-54](../decisions/permissions.md)），审批单，审计日志，会话索引 | 只有服务能写；改长期权限只认管理员本人（INV-12） |
 

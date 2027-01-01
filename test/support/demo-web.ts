@@ -92,7 +92,7 @@ if (fresh) {
   });
   state.secrets.set({ name: 'feishu' }, APP_SECRET);
   state.secrets.set({ name: 'model' }, model.key);
-  const soon = new Date(Date.now() + 8 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const soon = new Date(Date.now() + 8 * 24 * 60 * 60 * 1000).toLocaleDateString('sv-SE');
   state.secrets.set({ name: 'github', owner: say`周明`, expires: soon }, 'demo');
   state.secrets.set({ name: 'gitlab' }, 'demo');
   for (const name of ['orders-db', 'aliyun', 'aws', 'grafana', 'feishu-docs']) state.secrets.set({ name }, 'demo');

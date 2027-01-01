@@ -36,6 +36,7 @@ const THINGS: Found[] = [
   },
   { title: tr`Change the general settings`, href: 'system', also: tr`basic configuration data directory config file` },
   { title: tr`Switch the language`, href: 'system', also: tr`Chinese English translation` },
+  { title: tr`Change the time zone`, href: 'system', also: tr`time clock hours UTC daylight saving` },
   { title: tr`Harness repository`, href: 'guide/harness', also: tr`rules skills notes AGENTS.md` },
   { title: tr`Show answers as they are written`, href: 'system', also: tr`Feishu messages streaming API calls` },
   { title: tr`Connect members' computers`, href: 'computers', also: tr`devices pairing Mac Windows` },

@@ -39,6 +39,7 @@ const make = (o: Partial<TaskPageOptions> = {}) =>
   createTaskPage({
     ...{ db: t.db, host: HOST, port: PORT, channel: t.d.adapter, inbox: () => t.sessions.inbox, inside: isInside },
     ...{ render: (m) => m, box: (child) => boxed(child, DATA), now: () => Date.now() + ahead },
+    zone: () => 'Asia/Shanghai',
     log: (m) => process.env.TH_TEST_LOG && console.error(m),
     ...o,
   });
@@ -111,6 +112,7 @@ describe('the task page', { timeout: 60_000 }, () => {
     const p = new FakeDevice(await link('pm-bob'));
     assert.equal((await p.ask({ do: 'list' }))?.ok, false);
     assert.equal(await p.enroll(), true);
+    assert.equal((await p.ask({ do: 'list' }))?.zone, 'Asia/Shanghai', 'the page learns the time zone (D-129)');
   });
 
   it("INV-20: the key decides who acts: others' tasks cannot be seen, clicked or spoken in, even with their ID", async () => {

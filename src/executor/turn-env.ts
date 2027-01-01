@@ -50,6 +50,7 @@ export function sandboxEnv(p: SessionPaths, commander: Identity): Record<string,
     ...(process.env.NODE_EXTRA_CA_CERTS ? { NODE_EXTRA_CA_CERTS: process.env.NODE_EXTRA_CA_CERTS } : {}),
     PATH: [p.bin, ...toolPath()].join(delimiter),
     LANG: process.env.LANG ?? 'C.UTF-8',
+    ...(process.env.TZ ? { TZ: process.env.TZ } : {}),
     HOME: p.home,
     // It is the runner's TMPDIR too: srt puts the proxy's bridge socket and the CA trust bundle here, and the sandbox
     // has to see them, so it cannot be /tmp (executor.md).

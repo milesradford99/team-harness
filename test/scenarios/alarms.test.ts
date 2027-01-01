@@ -27,7 +27,7 @@ const hidden = (body: string, name: string) =>
   new RegExp(`do/account-key[\\s\\S]*?name="${name}" value="([^"]*)"`).exec(body)?.[1] ?? '';
 const DAY = 24 * 3600_000;
 const count = (b: BrainProcess, re: RegExp) => b.output.match(re)?.length ?? 0;
-const day = (n: number) => new Date(Date.now() + n * DAY).toISOString().slice(0, 10);
+const day = (n: number) => new Date(Date.now() + n * DAY).toLocaleDateString('sv-SE');
 
 describe('failures are reported to admins', { timeout: 240_000 }, () => {
   it('sandbox mode, the key stops working: stops after one retry instead of three minutes; admins are told once, and a new key needs no restart', async () => {
