@@ -100,8 +100,15 @@ before(async () => {
       `echo ${Buffer.from(NOTE).toString('base64')} | base64 -d > "$(ls -dt ${lab.dir('x-')}/../dm-*/s/*/notes/global | head -1)/refund.md"`,
       '记住了。',
     ),
+    // Asks after working without a word; the question waits for its answer.
+    mute: [
+      { tool: 'Bash', input: { command: 'true', description: '改好起点' } },
+      { tool: 'AskUserQuestion', input: RELEASE },
+      { text: '起点已改好，还没有发布。' },
+    ],
     ask: [
       {
+        said: '两边都能改：后端改一处，前端要改三处。',
         tool: 'AskUserQuestion',
         input: {
           questions: [
@@ -136,6 +143,20 @@ before(async () => {
 });
 
 after(() => lab.close(forge));
+
+const RELEASE = {
+  questions: [
+    {
+      question: '现在发布吗？',
+      header: '发布',
+      multiSelect: false,
+      options: [
+        { label: '发布', description: '马上' },
+        { label: '先不发', description: '再看看' },
+      ],
+    },
+  ],
+};
 
 describe('direct mode', { timeout: 600_000 }, () => {
   it("--direct opens the web page: asks for no key, really has the machine's claude answer; the same steps as sandbox mode, and the code platform can use the machine's git sign-in; no approvals in the admin console", async () => {
@@ -263,21 +284,26 @@ describe('direct mode', { timeout: 600_000 }, () => {
   it('INV-03: when the agent asks, the options are on the card and only the person who asked can choose; after all are chosen it carries on the original conversation', async () => {
     const b = start(dataDirFor());
     const from = b.output.length;
-    assert.match(await turn(b, 'SCRIPT:ask 改一下'), /⏸ （1\/2）改哪边？/);
+    const asked = await turn(b, 'SCRIPT:ask 改一下');
+    assert.match(asked, /两边都能改：后端改一处，前端要改三处。[\s\S]*⏸ 需要确认 2 个问题/, 'the answer comes with it');
     b.send('/as pm-bob');
-    b.send('/click reply:1 pick:0:1');
+    b.send('/click reply:1 submit q0=1 q1=0');
     await b.waitFor(/提示（给 pm-bob）: 仅 alice 可以回答/, 10_000, from);
     b.send('/as alice');
-    b.send('/click reply:1 pick:0:1');
-    await b.waitFor(/（2\/2）要不要测试？/, 10_000, from);
+    b.send('/click reply:1 submit q0=1');
+    await b.waitFor(/请先回答全部问题再提交/, 10_000, from);
     const at = b.output.length;
-    b.send('/click reply:1 pick:1:0');
+    b.send('/click reply:1 submit q0=1 q1=0');
     await b.waitFor(/✓ /, 60_000, at);
-    assert.match(b.output.slice(at), /alice 选择了：后端、要。/);
-    assert.match(sent(), /The answer to the question you just asked:\\n- 改哪边？ 后端\\n- 要不要测试？ 要/);
+    assert.match(b.output.slice(at), /alice 选择了：后端；要。/);
+    assert.match(sent(), /The answer to the questions you just asked:\\n- 改哪边？ 后端\\n- 要不要测试？ 要/);
     assert.match(sent(), /SCRIPT:ask 改一下/, 'carries on the original conversation');
-    b.send('/click reply:1 pick:1:1');
+    b.send('/click reply:1 submit q0=0 q1=0');
     await b.waitFor(/该问题已回答/, 10_000, at);
+    // It worked and asks without having written an answer: the question waits for it, and the card has both (D-132).
+    const waited = await turn(b, 'SCRIPT:mute 改一下起点');
+    assert.match(waited, /起点已改好，还没有发布。[\s\S]*现在发布吗？/);
+    assert.match(sent(), /will appear below your final answer/);
     await stop(b);
   });
 

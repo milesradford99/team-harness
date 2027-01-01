@@ -254,7 +254,7 @@ describe('both channels at once', { concurrency: true }, () => {
           },
           async ({ d, fronts, tasks, sessions }) => {
             await d.say('chat', 'pm-bob', '修翻页', true);
-            await until('asks the requester', () => /需要确认：默认每页几条？（20 条、50 条）/.test(said(d, 'chat')));
+            await until('asks the requester', () => /需要你确认后才能继续。[\s\S]*50 条/.test(said(d, 'chat')));
             await sessions.idle();
             assert.equal(tasks().length, 4);
             assert.equal(fronts().length, 5);

@@ -27,6 +27,10 @@ export type CardEvent = {
    */
   event_id?: string;
   operator?: UserId;
-  action?: { value?: { th_card?: string; th_button?: string; th_thread?: string } };
+  action?: {
+    value?: { th_card?: string; th_button?: string; th_thread?: string };
+    /** What was chosen in a form, by the name of each element. */
+    form_value?: Record<string, unknown>;
+  };
   context?: { open_chat_id?: string; open_message_id?: string };
 };

@@ -25,6 +25,7 @@ import { FeishuCards } from './feishu-cards.ts';
 import { FeishuEnds } from './feishu-ends.ts';
 import type { CardEvent, ReceiveEvent, UserId } from './feishu-events.ts';
 import { attachmentsOf, download, sendFile } from './feishu-files.ts';
+import { pickedIn } from './feishu-form.ts';
 import { mentionContent, parseContent, postContent } from './feishu-format.ts';
 import { feishuEarlier, feishuHistory, type HistoryDeps, quotedMessage } from './feishu-history.ts';
 import { type ApiTuning, DEFAULT_TUNING, FeishuHttp, SILENT, tokenCache } from './feishu-http.ts';
@@ -293,6 +294,7 @@ class FeishuChannel implements ChannelAdapter {
       thread: at === undefined ? undefined : { space: chat, thread: at, ...(this.#o.bot ? { bot: this.#o.bot } : {}) },
       card: v.th_card,
       button: v.th_button,
+      ...pickedIn(e.action?.form_value),
       by,
     });
     if (!fb.ok) return { toast: { type: 'error', content: fb.text } };

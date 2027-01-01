@@ -22,8 +22,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { gunzipSync, inflateSync } from 'node:zlib';
 import { say } from './demo-words.ts';
 
-/** text with ms: written slowly in ten parts, to see streaming. fail: this request returns this HTTP status. */
-export type Step = { tool: string; input: Record<string, unknown> } | { text: string; ms?: number } | { fail: number };
+/** said: what it writes in the same message before the tool call. text with ms: written slowly in ten parts, to see streaming. fail: this request returns this HTTP status. */
+export type Step =
+  { tool: string; input: Record<string, unknown>; said?: string } | { text: string; ms?: number } | { fail: number };
 type Answer = Exclude<Step, { fail: number }>;
 
 export interface RecordedRequest {
@@ -102,23 +103,36 @@ function events(step: Answer, n: number, used = 100): [string, unknown][] {
       usage,
     },
   };
-  const block =
-    'tool' in step
-      ? { type: 'tool_use', id: `toolu_${n}_${Date.now()}`, name: step.tool, input: {} }
-      : { type: 'text', text: '' };
   const size = 'ms' in step ? Math.ceil(step.text.length / 10) : Number.POSITIVE_INFINITY;
-  const deltas =
-    'tool' in step
-      ? [{ type: 'input_json_delta', partial_json: JSON.stringify(step.input) }]
-      : pieces(step.text, size).map((text) => ({ type: 'text_delta', text }));
+  const words = 'tool' in step ? step.said : step.text;
+  const blocks = [
+    ...(words === undefined
+      ? []
+      : [
+          {
+            block: { type: 'text', text: '' },
+            deltas: pieces(words, size).map((text) => ({ type: 'text_delta', text })),
+          },
+        ]),
+    ...('tool' in step
+      ? [
+          {
+            block: { type: 'tool_use', id: `toolu_${n}_${Date.now()}`, name: step.tool, input: {} },
+            deltas: [{ type: 'input_json_delta', partial_json: JSON.stringify(step.input) }],
+          },
+        ]
+      : []),
+  ];
   return [
     ['message_start', start],
-    ['content_block_start', { type: 'content_block_start', index: 0, content_block: block }],
-    ...deltas.map((delta): [string, unknown] => [
-      'content_block_delta',
-      { type: 'content_block_delta', index: 0, delta },
+    ...blocks.flatMap(({ block, deltas }, index): [string, unknown][] => [
+      ['content_block_start', { type: 'content_block_start', index, content_block: block }],
+      ...deltas.map((delta): [string, unknown] => [
+        'content_block_delta',
+        { type: 'content_block_delta', index, delta },
+      ]),
+      ['content_block_stop', { type: 'content_block_stop', index }],
     ]),
-    ['content_block_stop', { type: 'content_block_stop', index: 0 }],
     [
       'message_delta',
       {
@@ -362,7 +376,10 @@ export class MockModel {
     if (!body.stream) {
       const content =
         'tool' in step
-          ? [{ type: 'tool_use', id: `toolu_${results.length}`, name: step.tool, input: step.input }]
+          ? [
+              ...(step.said ? [{ type: 'text', text: step.said }] : []),
+              { type: 'tool_use', id: `toolu_${results.length}`, name: step.tool, input: step.input },
+            ]
           : [{ type: 'text', text: step.text }];
       return json({
         id: 'msg',

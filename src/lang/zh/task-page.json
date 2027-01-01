@@ -149,5 +149,6 @@
   "Schedule was paused": "定时任务已自动暂停",
   "Failed, your decision": "未完成，待你决定",
   "Mark all as seen": "全部知道了",
-  "Approving and rejecting have no shortcuts, to avoid pressing them by mistake.": "批准和拒绝没有快捷键，避免误按。"
+  "Approving and rejecting have no shortcuts, to avoid pressing them by mistake.": "批准和拒绝没有快捷键，避免误按。",
+  "More than one can be chosen": "可多选"
 }

@@ -14,7 +14,17 @@ import type {
   ThreadRef,
   TurnRequest,
 } from '../../src/contracts/index.ts';
-import { APPROVER, type Driver, drivers, OPEN, REPO, removeDirs, setup, until } from '../support/channel-drivers.ts';
+import {
+  APPROVER,
+  type Driver,
+  drivers,
+  OPEN,
+  type Played,
+  REPO,
+  removeDirs,
+  setup,
+  until,
+} from '../support/channel-drivers.ts';
 
 after(removeDirs);
 
@@ -28,6 +38,10 @@ const ASK: Question[] = [
       { label: '不兼容', description: '' },
     ],
   },
+];
+const MORE: Question[] = [
+  { question: '到哪一版？', options: [{ label: 'v1' }, { label: 'v2' }] },
+  { question: '还要什么？', options: [{ label: '测试' }, { label: '文档' }], multiSelect: true },
 ];
 const said = (d: Driver, place: string) => d.brainTexts(place).join('\n');
 /** The IDs of these people in the mock Feishu. */
@@ -49,7 +63,7 @@ for (const [name, make] of drivers) {
   describe(`D-96, Needs you: ${name}`, { timeout: 60_000, concurrency: true }, () => {
     /** play decides how the task answers; pr is what the pull request looks like on the code platform. */
     const scene = async (
-      play: ((r: TurnRequest) => Promise<string> | string | Question[] | undefined) | undefined,
+      play: ((r: TurnRequest) => Promise<string> | Played) | undefined,
       f: (t: Awaited<ReturnType<typeof setup>> & ReturnType<typeof hands>) => Promise<void>,
       pr?: ChangeState,
       more: Parameters<typeof setup>[1] = {},
@@ -85,8 +99,11 @@ for (const [name, make] of drivers) {
       return {
         ...{ taskPage, who, list, only },
         kinds: async (n: string) => (await list(n)).map((i) => i.kind).join(),
-        press: (n: string, i: InboxItem, button: string) =>
-          t.sessions.inbox.press(who(n), i.id, button, { op: `task-page:${++ops}`, basis: i.basis }),
+        press: (n: string, i: InboxItem, button: string, picked?: Record<string, string[]>) =>
+          t.sessions.inbox.press(who(n), i.id, button, {
+            ...{ op: `task-page:${++ops}`, basis: i.basis },
+            ...(picked && { picked }),
+          }),
         ask: async (n: string, text: string, turns: number) => {
           await t.d.say('a', n, text, true);
           await until(`turn ${turns}`, () => !!t.executor.turns[turns - 1]?.end);
@@ -137,8 +154,13 @@ for (const [name, make] of drivers) {
 
     it('INV-20: only the person asked can answer on the page; the task then carries on, and the chat says what was chosen', () =>
       scene(
-        (r) => (r.prompt.includes('The answer to the question you just asked') ? '已兼容' : ASK),
-        async ({ d, ask, only, press, executor, sessions }) => {
+        (r) => {
+          if (r.prompt.includes('The answer to the questions you just asked')) return '已兼容';
+          return r.prompt.includes('The answer to the question you just asked')
+            ? { said: '能兼容', questions: MORE }
+            : ASK;
+        },
+        async ({ d, who, ask, only, press, executor, sessions }) => {
           await ask('pm-bob', '修翻页', 1);
           const item = await only('pm-bob');
           assert.deepEqual([item.kind, item.line], ['answer', '要不要兼容旧接口？']);
@@ -152,6 +174,19 @@ for (const [name, make] of drivers) {
           await sessions.idle();
           assert.equal(executor.turns[1]?.commander.id, item && executor.turns[0]?.commander.id);
           assert.match(said(d, 'a'), /选择了：兼容/);
+
+          const next = await only('pm-bob');
+          const detail = await sessions.inbox.open(who('pm-bob'), next.id);
+          assert.equal(detail?.answer, '能兼容', 'the answer given with the questions');
+          assert.deepEqual(
+            [detail?.form?.fields.map((f) => f.label), next.buttons],
+            [['到哪一版？', '还要什么？'], []],
+          );
+          assert.equal((await press('pm-bob', next, 'submit', { q0: ['0'] })).ok, false);
+          assert.equal((await press('pm-bob', next, 'submit', { q0: ['0'], q1: ['0', '1'] })).ok, true);
+          await until('carries on', () => !!executor.turns[2]?.end);
+          await sessions.idle();
+          assert.match(executor.turns[2]?.prompt ?? '', /- 到哪一版？ v1\n- 还要什么？ 测试、文档/);
           assert.equal((await only('pm-bob')).kind, 'result');
         },
       ));

@@ -113,7 +113,7 @@ export class TurnProgress {
         if (turn.thread.thread) update({ plan: planLine(ev.windows) });
         break;
       case 'asked':
-        update({ asking: { questions: ev.questions, picked: [] } });
+        update({ asking: { questions: ev.questions } });
         break;
       case 'notes': {
         const notes = this.#o.notes();

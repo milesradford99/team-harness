@@ -111,7 +111,7 @@ export interface Event {
 
 const HANDLE = [
   'Handle changes to a pull request you follow within what the requester originally asked for:',
-  '- Review comments: verify each one. If it is right, make the change and push; if not, reply on the pull request and explain why. If it would change the approach or go beyond the original request, leave it and ask the requester to decide in your final answer.',
+  '- Review comments: verify each one. If it is right, make the change and push; if not, reply on the pull request and explain why. If it would change the approach or go beyond the original request, leave it and ask the requester to decide.',
   '- Failed checks: read the log, fix the problem and push. If it has nothing to do with this change, explain why.',
   '- Conflicts: pull the target branch first, then resolve them, keeping the changes of others. Never force-push.',
   'Leave merging and closing to people. End the round once you are done. The service keeps following the pull request, so there is no wait to register.',

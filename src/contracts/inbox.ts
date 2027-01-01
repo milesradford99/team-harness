@@ -2,7 +2,7 @@
 // state or using a model; how the page shows them and recognizes people belongs to another module.
 // Only channel-independent identities are used here, so any channel works. Every action goes through the same two
 // entries that handle card clicks and messages, with no separate permissions.
-import type { CardButton, CardFeedback, CardPanel, Identity, ThreadRef } from './channel.ts';
+import type { CardButton, CardFeedback, CardForm, CardPanel, Identity, ThreadRef } from './channel.ts';
 
 /**
  * The first five need the person: approve is waiting for their approval; answer asked them something; failed did not
@@ -91,6 +91,7 @@ export interface InboxDetail extends InboxItem {
   answer: string;
   lines: string[];
   panels: CardPanel[];
+  form?: CardForm;
   change?: { label: string; url: string };
   /** Whether they can go on with it. */
   open: boolean;
@@ -102,6 +103,8 @@ export interface InboxDetail extends InboxItem {
 export interface InboxOp {
   op: string;
   basis: number;
+  /** What was chosen in a form, see CardClick. */
+  picked?: Record<string, string[]>;
 }
 
 export interface Inbox {

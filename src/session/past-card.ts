@@ -3,6 +3,7 @@
 import type { Card } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import { DONE } from './headline.ts';
+import { isHowTo } from './questions.ts';
 import { type ReplyView, render } from './reply-view.ts';
 import { leaveDone } from './step-view.ts';
 
@@ -24,7 +25,10 @@ export function wordsOf({ title, answer, tone }: Card): string {
 
 /** It stopped and now continues: the old card loses its buttons, which move to the new one. */
 export function asPast(c: Card): PastCard {
-  const card = { ...c, buttons: [], panels: c.panels.map(({ buttons: _, ...p }) => p) };
+  const { form, ...rest } = c;
+  // What was asked stays readable next to what was chosen.
+  const lines = [...c.lines.filter((l) => !isHowTo(l)), ...(form?.fields ?? []).map((f) => f.label)];
+  const card: Card = { ...rest, lines, buttons: [], panels: c.panels.map(({ buttons: _, ...p }) => p) };
   return { card, said: wordsOf(card) };
 }
 

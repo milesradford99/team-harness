@@ -3,6 +3,7 @@
 import type { Card, Question } from '../contracts/index.ts';
 import { plural, tr } from '../lang/index.ts';
 import type { TaskLine } from './front-prompt.ts';
+import { choosable } from './questions.ts';
 import { choosing, type ReplyView, render } from './reply-view.ts';
 
 /** How many days finished tasks stay in the list. */
@@ -99,13 +100,16 @@ export function detailsOf(v: ReplyView): string[] {
   return [...v.facts, ...waits, ...watching, ...following, ...serving, ...paused, ...lapsed];
 }
 
-/** A task's question as the service asks it directly. */
-export function askPlainly(questions: Question[], isPrivate: boolean): string {
+/** A task's question as the service asks it directly. Options that can be chosen are already below it. */
+export function askPlainly(v: ReplyView, questions: Question[], isPrivate: boolean): string {
+  const said = v.answer.trim();
+  if (choosable({ questions })) return said || tr`Your decision is needed to continue.`;
   const lines = questions.map((q) => {
     const options = q.options.map((o) => o.label).join(tr`, `);
     return options ? tr`${q.question} (${options})` : q.question;
   });
-  return tr`Please confirm: ${lines.join(tr` / `)}\n\n${isPrivate ? tr`Just reply here.` : tr`Mention the bot to reply.`}`;
+  const ask = tr`Please confirm: ${lines.join(tr` / `)}\n\n${isPrivate ? tr`Just reply here.` : tr`Mention the bot to reply.`}`;
+  return [said, ask].filter(Boolean).join('\n\n');
 }
 
 /** A task's result as the service tells it directly: even if the front cannot pass it on, the result has to arrive. */

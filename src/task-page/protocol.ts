@@ -10,7 +10,7 @@ export type Ask =
   | { do: 'enroll'; id: string; key: string; name: string }
   | { do: 'list' }
   | { do: 'open'; id: string }
-  | { do: 'press'; id: string; button: string; basis: number }
+  | { do: 'press'; id: string; button: string; basis: number; picked?: Record<string, string[]> }
   | { do: 'say'; id: string; text: string }
   /** Searches all their tasks, however old. */
   | { do: 'search'; text: string }

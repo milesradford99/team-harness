@@ -21,6 +21,9 @@ const MAX_NAME = 40;
 /** A group can have several bots, each on its own (D-88). */
 const roomId = ({ space, bot }: ThreadRef) => `${bot ?? ''}|${space}`;
 const FAILED = tr`It did not work. Try again later`;
+/** Comes from the page, so only its shape is made sure of here; whether the choices exist is checked by the core. */
+const pickedOf = (raw: object): Record<string, string[]> =>
+  Object.fromEntries(Object.entries(raw).map(([name, v]) => [name, [v].flat().map(String)]));
 
 export interface TaskPageOptions {
   db: DatabaseSync;
@@ -163,8 +166,10 @@ class TaskPageService implements TaskPage {
     const inbox = this.#o.inbox();
     if (ask.do === 'list') return { name: who.name, ...(await inbox.list(who)) };
     if (ask.do === 'open') return this.#detail(await inbox.open(who, String(ask.id)));
-    if (ask.do === 'press')
-      return inbox.press(who, String(ask.id), String(ask.button), { op, basis: Number(ask.basis) });
+    if (ask.do === 'press') {
+      const picked = ask.picked ? { picked: pickedOf(ask.picked) } : {};
+      return inbox.press(who, String(ask.id), String(ask.button), { op, basis: Number(ask.basis), ...picked });
+    }
     if (ask.do === 'say') return inbox.say(who, String(ask.id), String(ask.text), op);
     if (ask.do === 'search') return inbox.search(who, String(ask.text));
     if (ask.do === 'rooms')

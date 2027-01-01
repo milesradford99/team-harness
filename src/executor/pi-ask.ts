@@ -7,7 +7,7 @@ export const ASK = 'ask_user';
 export const ASK_TOOL = {
   name: ASK,
   description:
-    "Asks the requester a question. Use this for something only a person can decide and that the code, the documents and the conversation do not answer, such as which of two reasonable behaviors the product should have, or whether to do something that is hard to undo. Look up first what you can find out yourself. If there is a sensible default, go with it and say so in your answer instead of asking. The round ends as soon as you ask and continues in the same conversation when the answer arrives, so ask all related questions at once, in the requester's language.",
+    "Asks the requester a question. Use this for what only a person can decide, such as which of two reasonable behaviors the product should have, whether to do something that is hard to undo, or which next step to take once the work is done. Look up first what you can find out yourself. For small details, go with a sensible default and say so in your answer. The round ends as soon as you ask and continues in the same conversation when the answer arrives, so ask all related questions at once, in the requester's language.",
   parameters: {
     type: 'object',
     properties: {
@@ -47,6 +47,8 @@ export const ASK_TOOL = {
     required: ['questions'],
   },
 };
+
+export const NO_QUESTION = 'There is no question to show. Check the format of questions.';
 
 type Raw = { question?: unknown; options?: unknown; multiSelect?: unknown };
 

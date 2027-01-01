@@ -1,14 +1,13 @@
 // Shared contract for connections (D-79): every built-in vendor must have a category, setup steps and a way to verify
 // the connection; a new one that lacks any of these fails here.
-// Two rules are about security: verifying a connection carries the credential, so it can only read, and only from the
-// system's own address (INV-01, INV-08).
+// Verifying a connection carries the credential, so it can only read (INV-08). That it only goes to the system's own
+// address, and the rules of each form, are in src/gateway/templates.test.ts.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Connector, ConnectorField, ToolProcess } from '../../src/contracts/index.ts';
-import { need, parseSystem, probe, TEMPLATES } from '../../src/gateway/index.ts';
+import { TEMPLATES } from '../../src/gateway/index.ts';
 import { BUILTINS, parseTool, Runs } from '../../src/tools/index.ts';
 
-const VALUES = { appId: 'cli_x', url: 'https://ops.corp/base', address: '10.0.0.6:443', secret: 'x' };
 const all: [string, Connector & { fields: ConnectorField[] }][] = Object.entries({ ...TEMPLATES, ...BUILTINS });
 const tool = (m: object) => parseTool('x', [{ path: 'tool.json', content: JSON.stringify(m) }]);
 
@@ -39,53 +38,6 @@ describe('shared contract for connections', { concurrency: true }, () => {
         for (const c of [...(b.cli?.read ?? []), ...(b.cli?.write ?? [])])
           assert.ok(Object.hasOwn(b.sites ?? {}, c.split(' ')[0] as string), c);
       }
-  });
-
-  it('vendors connected by form: every endpoint matches a resource, malformed addresses are all blocked, and leaving out the internal address works too', () => {
-    for (const [id, t] of Object.entries(TEMPLATES)) {
-      const s = t.make(VALUES, false);
-      assert.deepEqual([s.name, s.category], [id, t.category]);
-      assert.deepEqual(probe(s), [], id);
-      const closed = t.make({ ...VALUES, address: '' }, true);
-      assert.deepEqual([closed.resources, closed.sensitive], [[], s.resources], id);
-    }
-  });
-
-  it('monitoring is read-only: queries by POST count as reads, and write endpoints are not on the list', () => {
-    const [p, g] = [TEMPLATES.prometheus?.make(VALUES, false), TEMPLATES.grafana?.make(VALUES, false)];
-    assert.ok(p && g);
-    const at = 'https://ops.corp/base/api';
-    assert.equal(need(p, 'POST', `${at}/v1/query`)?.access, 'read');
-    assert.equal(need(g, 'POST', `${at}/ds/query`)?.access, 'read');
-    for (const s of [p, g]) assert.ok(s.routes.every((r) => !r.method || r.access === 'read'));
-    assert.equal(need(g, 'POST', `${at}/dashboards/db`), undefined);
-    assert.equal(need(p, 'POST', `${at}/v1/admin/tsdb/delete_series`), undefined);
-  });
-
-  it('INV-01: credentials never travel over plain HTTP; a wrong address is explained', () => {
-    const make = (url: string, secret = '') => TEMPLATES.prometheus?.make({ ...VALUES, url, secret }, false);
-    assert.throws(() => make('http://prometheus.corp:9090', 'x'), /明文 HTTP/);
-    assert.equal(make('http://prometheus.corp:9090')?.keys, undefined);
-    for (const bad of ['prometheus.corp', 'ftp://x.corp', 'https://a:b@x.corp', 'https://x.corp/?a=1'])
-      assert.throws(() => make(bad), /地址应为完整的网址/, bad);
-  });
-
-  it("INV-01: verifying a connection can only go to the system's own listed read addresses", () => {
-    const base = { name: 'a', hosts: ['a.corp'], api: '/api', resources: ['a'], keys: { read: 'a' } };
-    const routes = [
-      { path: '/ok', resource: 'a' },
-      { path: '/ok', method: ['POST'], resource: 'a' },
-    ];
-    assert.equal(parseSystem({ ...base, routes, check: 'https://a.corp/api/ok' }).check, 'https://a.corp/api/ok');
-    for (const check of [
-      'https://evil.com/api/ok',
-      'https://a.corp:8443/api/ok',
-      'https://a.corp/api/other',
-      'https://a.corp/api/../api/ok',
-      'file:///etc/passwd',
-      '/api/ok',
-    ])
-      assert.throws(() => parseSystem({ ...base, routes, check }), /check 应为/, check);
   });
 
   it('INV-22: the token from signing in to Notion goes to the tool process as an access token and nothing else does; it knows who signed in', async () => {

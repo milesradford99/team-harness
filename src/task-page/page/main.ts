@@ -6,7 +6,7 @@ import { call, enroll, SignedOut, signedIn, signOut } from './api.ts';
 import { loadRooms, search } from './find.ts';
 import { keys } from './keys.ts';
 import { $, draw, goBack, grow, hooks, redraw, say, undone } from './screen.ts';
-import { canLeave, close, find, isMine, isSchedule, items, mine, rows, S } from './state.ts';
+import { canLeave, close, find, isMine, isSchedule, items, mine, pick, pickedOf, rows, S } from './state.ts';
 import { swipes } from './swipe.ts';
 import { zoneNow } from './text.ts';
 
@@ -111,7 +111,7 @@ async function after(i: InboxItem) {
 
 async function press(i: InboxItem, button: string) {
   if (button === 'seen') S.ticked.add(i.id);
-  const ok = await send({ do: 'press', id: i.id, button, basis: i.basis });
+  const ok = await send({ do: 'press', id: i.id, button, basis: i.basis, ...pickedOf(i) });
   S.ticked.delete(i.id);
   if (!ok) {
     await fresh();
@@ -166,6 +166,10 @@ const TAPS: Record<string, (value: string, d: DOMStringMap) => void> = {
     S.sheet = undefined;
   },
   press: (button, d) => tap(d.id ?? '', button, 'sure' in d),
+  choose: (value, d) => {
+    const i = find(d.id ?? '');
+    if (i) pick(i, d.field ?? '', value, 'many' in d);
+  },
   tab: (tab) => {
     S.tab = tab as typeof S.tab;
     $('#main')?.replaceChildren();

@@ -43,6 +43,8 @@ interface State {
   folded: Set<string>;
   sheet: Sheet | undefined;
   drafts: Map<string, string>;
+  /** What is chosen in the forms but not submitted: by task and result, then the values by field. */
+  picked: Map<string, Record<string, string[]>>;
   /** Just handled, remembered as they were: not shown until the service has caught up. */
   handled: Map<string, string>;
   /** "Got it" was just clicked, so it is ticked right away. */
@@ -62,8 +64,22 @@ export const S: State = {
     flow: undefined,
   },
   ...{ filter: 'all', by: 'state', query: '', folded: new Set(['state:done']), sheet: undefined },
-  ...{ drafts: new Map(), handled: new Map(), ticked: new Set() },
+  ...{ drafts: new Map(), picked: new Map(), handled: new Map(), ticked: new Set() },
 };
+
+/** A new result has new questions, so choices made for the previous one do not carry over. */
+const pickKey = (i: InboxItem) => `${i.id}@${i.basis}`;
+/** What is chosen so far, as it is submitted; empty if nothing is. */
+export function pickedOf(i: InboxItem): { picked?: Record<string, string[]> } {
+  const picked = S.picked.get(pickKey(i));
+  return picked ? { picked } : {};
+}
+export function pick(i: InboxItem, name: string, value: string, many: boolean) {
+  const { picked: now = {} } = pickedOf(i);
+  const had = now[name] ?? [];
+  const next = !many ? [value] : had.includes(value) ? had.filter((v) => v !== value) : [...had, value];
+  S.picked.set(pickKey(i), { ...now, [name]: next });
+}
 
 export function close() {
   S.from = undefined;

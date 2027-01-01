@@ -73,8 +73,9 @@ export interface ReplyView {
   broke?: string;
   /** The title when the limit of continuing by itself is reached and the requester has to click "Continue". */
   paused?: string;
-  /** The agent asked something and waits for the requester's answer. */
-  asking?: Asking;
+  /** The agent asked something and waits for an answer; offers: a message in the main chat passes that on (choices.ts). */
+  asking?: Asking | undefined;
+  offers?: true | undefined;
   /** The title when approval was not given. */
   denied?: string;
   /** The title when nobody handled the approval request and it lapsed; the requester can click "Retry" to ask again. */
@@ -179,14 +180,14 @@ function waiting(waits: Wait[]): Head {
   };
 }
 
-function ended(v: ReplyView, done: string): Head {
+function ended(v: ReplyView, done: string, titled: boolean): Head {
   const e = v.ending;
   if (e.how === 'stopped')
     return { tone: 'info', title: tr`Stopped`, lines: [tr`Stopped by ${e.by}.`], buttons: [RETRY(tr`Continue`)] };
   if (e.how === 'failed') return { tone: 'failed', title: e.said, lines: [], buttons: [RETRY(tr`Retry`)] };
   if (v.asking) {
-    const { title, lines, buttons } = askingHead(v.asking);
-    return { tone: 'waiting', title, lines: [...lines, ...v.waits.flatMap((w) => w.lines)], buttons };
+    const head = askingHead(v.asking, titled);
+    return { tone: 'waiting', ...head, lines: [...head.lines, ...v.waits.flatMap((w) => w.lines)] };
   }
   const watching = v.watching?.length ? watchingHead(v.watching) : undefined;
   if (v.waits.length) {
@@ -242,7 +243,7 @@ function doing({ now, waits, unread, background }: ReplyView): Head {
   return { tone: 'waiting', title, lines: [...lines, what], buttons: [{ label: tr`Stop waiting`, value: 'stop' }] };
 }
 
-function headOf(v: ReplyView, done: string): Head {
+function headOf(v: ReplyView, done: string, titled: boolean): Head {
   switch (v.phase) {
     case 'queued':
       return {
@@ -258,7 +259,7 @@ function headOf(v: ReplyView, done: string): Head {
     case 'held':
       return waiting(v.waits);
     case 'ended':
-      return withFollowing(v, ended(v, done));
+      return withFollowing(v, ended(v, done, titled));
   }
 }
 
@@ -280,7 +281,7 @@ export function render(id: number, v: ReplyView, chat = false, whole = false): C
   const told = (!whole && v.told) || { facts: 0, answer: 0 };
   const said = v.answer.slice(told.answer).trim();
   const { title, rest } = headline(said);
-  const head = headOf(v, chat ? (firstLine(said) ?? DONE) : title);
+  const head = headOf(v, chat ? (firstLine(said) ?? DONE) : title, !chat && !!said);
   // If the title is something else, the answer stays as it is.
   const answer = head.tone === 'done' && !chat ? rest : v.phase === 'working' && v.writing ? v.writing : said;
   const link = head.tone === 'working' ? undefined : changeLink(v.answer);

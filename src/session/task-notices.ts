@@ -139,7 +139,7 @@ export class TaskNotices {
         store.countSinceHuman(task.threadKey, PROXY) >= MAX_PROXY
           ? 'you have already answered several questions of this task in a row'
           : names.unheard(turn, about),
-      plain: questions ? askPlainly(questions, !!about.thread.private) : tellPlainly(v),
+      plain: questions ? askPlainly(v, questions, !!about.thread.private) : tellPlainly(v),
     };
   }
 }

@@ -22,7 +22,7 @@ import { UNSEEN, withoutImages } from './no-images.ts';
 import { trackNoteReads } from './note-reads.ts';
 import { computerEnv } from './on-computer.ts';
 import { bundledClaude, needProgram } from './programs.ts';
-import { AUTH_SAID, Progress } from './progress.ts';
+import { AUTH_SAID, Progress, QUESTION_SENT } from './progress.ts';
 import { rehearsedClaude } from './rehearsal.ts';
 import { recordSdkUsage } from './sdk-usage.ts';
 import { CLAUDE_NO_TELEMETRY, claudeEnv, machineEnv, ownClaudeEnv, ownClaudeSettings } from './turn-env.ts';
@@ -154,14 +154,16 @@ function hooks({ run, req, denials }: TurnJob, notesRead: Set<string>, onHidden:
  * model AskUserQuestion.
  */
 const askInChat =
-  (asked: (q: Question[]) => void): CanUseTool =>
+  (progress: Progress, asked: (q: Question[]) => void): CanUseTool =>
   async (tool, input) => {
     if (tool !== 'AskUserQuestion') return { behavior: 'allow', updatedInput: input };
-    asked(input.questions as Question[]);
+    const questions = input.questions as Question[];
+    const message = progress.hold(questions);
+    if (message) return { behavior: 'deny', message };
+    asked(questions);
     return {
       behavior: 'deny',
-      message:
-        '(Team Harness) The question was sent to the group. Stop here for now; you will continue once it is answered.',
+      message: QUESTION_SENT,
       interrupt: true,
     };
   };
@@ -204,7 +206,7 @@ async function* run(job: TurnJob): AsyncGenerator<TurnEvent, Ended> {
       abortController: abort,
       permissionMode: 'bypassPermissions',
       allowDangerouslySkipPermissions: true,
-      canUseTool: askInChat((q) => {
+      canUseTool: askInChat(progress, (q) => {
         questions = q;
         // Stop and wait for the answer; anything unread is left for the next turn.
         input.end();
@@ -252,12 +254,12 @@ async function* run(job: TurnJob): AsyncGenerator<TurnEvent, Ended> {
   if (req.signal?.aborted) return { type: 'ended', sessionId, outcome: 'stopped' };
   if (questions) {
     // Stopping at a question is our own interruption; the SDK takes it for an abnormal end.
-    yield { type: 'asked', questions };
+    yield* progress.asked(questions, notesRead);
     return { type: 'ended', sessionId, outcome: 'ok' };
   }
-  return failed
-    ? { type: 'ended', sessionId, outcome: 'error', ...failed }
-    : { type: 'ended', sessionId, outcome: 'ok' };
+  if (failed) return { type: 'ended', sessionId, outcome: 'error', ...failed };
+  yield* progress.kept();
+  return { type: 'ended', sessionId, outcome: 'ok' };
 }
 
 export const claudeCode: Agent = {

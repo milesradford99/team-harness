@@ -63,6 +63,15 @@ export class ReplyStore {
     this.#db.prepare('INSERT OR REPLACE INTO past_replies VALUES (?, ?, ?)').run(ref, id, said);
   }
 
+  asking(threadKey: string): number[] {
+    const sql = `SELECT r.id FROM replies r JOIN turns t ON t.id = r.id
+                 WHERE t.thread_key = ? AND view_json -> '$.asking' IS NOT NULL`;
+    return this.#db
+      .prepare(sql)
+      .all(threadKey)
+      .map((r) => Number(r.id));
+  }
+
   /** Those that are not settled, and whether they are running or waiting. Read from the index alone. */
   unsettled(): Map<number, boolean> {
     const sql = `SELECT id, (${BUSY}) AS busy FROM replies WHERE (${SETTLED}) IS NOT TRUE`;

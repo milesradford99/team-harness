@@ -196,6 +196,8 @@ export class Listener {
     this.spent.push({ model: this.model, input, output, ...cached, searches: 0, costUsd: 0 });
   }
 
+  questions = (asked: Question[]): TurnEvent[] => this.#progress.asked(asked, this.notesRead);
+
   /** The message has been answered, so the total starts over. */
   answered() {
     this.#used = NONE;
