@@ -101,7 +101,7 @@ export function extras(w: Web): { id: 'code' | 'harness'; name: string; without:
  * again.
  */
 export function adoptOld(w: Web) {
-  const worked = marks(w).size ? undefined : turnsOf(w).find((t) => t.status === 'done');
+  const worked = marks(w).size ? undefined : turnsOf(w, { status: ['done'], limit: 1 })[0];
   if (!worked) return;
   // The model last worked at the time of that task; later failures still count, and the overview has to mention them.
   mark(w, 'model-ok', String(Date.parse(worked.createdAt)));

@@ -5,7 +5,20 @@ export type { Crew, Seat } from './bots.ts';
 export { busy } from './busy.ts';
 export { shortClock } from './clock.ts';
 export { SILENT } from './front-guide.ts';
-export { answerTo, type PastTask, type PastTurn, pastTasks, pastTurns, waitOf, whyNot } from './history.ts';
+export {
+  answerTo,
+  countTurns,
+  type PastTask,
+  type PastTurn,
+  type PastTurnQuery,
+  type PastUse,
+  pastSessions,
+  pastTasks,
+  pastTurns,
+  pastUse,
+  waitOf,
+  whyNot,
+} from './history.ts';
 export { TopicLocks } from './lock.ts';
 export { SessionManager } from './manager.ts';
 export type { Changeable, SessionManagerOptions } from './options.ts';

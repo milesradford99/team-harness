@@ -4,7 +4,7 @@
 import { tr } from '../../../lang/index.ts';
 import type { AccessChange } from '../../../policy/index.ts';
 import type { Screen, View } from '../context.ts';
-import { DAY, historyOf, keyOf, turnsOf } from '../data.ts';
+import { DAY, historyOf, keyOf, latelyOf } from '../data.ts';
 import { day, type Html, html, stamp, table, trHtml } from '../html.ts';
 import { rows } from '../ui.ts';
 import { block, chip, empty, filters, Names, pageOf, pager, pickOne } from './parts.ts';
@@ -13,8 +13,7 @@ import { decision } from './turns.ts';
 
 export const approvalsPage: View = (w, { q }): Screen => {
   const history = historyOf(w);
-  const turns = turnsOf(w);
-  const names = new Names(w, turns);
+  const names = new Names(w);
   const all = history.tickets();
   const waiting = history.waiting().reverse();
   const show = q.get('show') === 'all' || (!q.has('show') && !waiting.length) ? 'all' : 'waiting';
@@ -28,7 +27,7 @@ export const approvalsPage: View = (w, { q }): Screen => {
     decision(names, t),
     html`<a class="keep" href="turns/${t.turnId}">${tr`View the task`}</a>`,
   ]);
-  const items = pendingOf(w, turns).filter((x) => x.kind === 'ticket');
+  const items = pendingOf(w, latelyOf(w)).filter((x) => x.kind === 'ticket');
   const heads = [tr`Time`, tr`Requested by`, tr`Write access to`, tr`Triggered by the request`, tr`Result`, ''];
   const body =
     show === 'waiting' && items.length
@@ -76,7 +75,7 @@ function changed(names: Names, c: AccessChange): Html {
 }
 
 export const changesPage: View = (w, { q }): Screen => {
-  const names = new Names(w, turnsOf(w));
+  const names = new Names(w);
   const all = historyOf(w).changes(5000);
   const { list, at } = pageOf(all, q);
   const lines = list.map((c) => [

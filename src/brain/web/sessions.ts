@@ -1,6 +1,6 @@
 // Sessions: a thread, or the main chat of a private chat or ordinary group, with many turns one after the other. Splits
 // the agent's own conversation record by turn for the session page.
-import { type AgentName, type RecordEntry, readRecord, type SessionRecord } from '../../executor/index.ts';
+import { type AgentName, type RecordEntry, readRecord, readRunning, type SessionRecord } from '../../executor/index.ts';
 import type { PastTurn } from '../../session/index.ts';
 import { homesOf, sessionRunOf } from '../direct.ts';
 import { settingsOf, type Web } from './context.ts';
@@ -62,18 +62,23 @@ export function sectionsOf(turns: PastTurn[], entries: RecordEntry[]): Section[]
   return all.sort((a, b) => a.at - b.at).map((x) => x.section);
 }
 
-/** The main chat starts a new session every day (D-69); past also reads the earlier ones that were kept. */
-export function recordOf(w: Web, { key, turns }: Session, past: boolean): SessionRecord {
+const runOf = (w: Web, key: string, last: PastTurn | undefined) => ({
+  dataDir: w.state.dataDir,
+  agent: (last?.agent ?? 'claude-code') as AgentName,
+  direct: sessionRunOf(w.state, settingsOf(w), last?.bot, key),
+});
+
+/** The main chat starts a new session every day (D-69); the earlier ones that were kept are read too. */
+export function recordOf(w: Web, { key, turns }: Session): SessionRecord {
   const last = turns.at(-1);
-  const o = {
-    dataDir: w.state.dataDir,
-    agent: (last?.agent ?? 'claude-code') as AgentName,
-    direct: sessionRunOf(w.state, settingsOf(w), last?.bot, key),
-  };
-  return readRecord(o, {
+  return readRecord(runOf(w, key, last), {
     key,
     sessionId: last?.agentSessionId,
     earlier: { ids: last?.past.map((p) => p.id) ?? [], homes: homesOf(w.state.dataDir, settingsOf(w), last?.bot) },
-    threadKey: past && last?.front ? last.threadKey : undefined,
+    threadKey: last?.front ? last.threadKey : undefined,
   });
 }
+
+/** What the running turn has done so far. */
+export const runningOf = (w: Web, { key, turns }: Session): RecordEntry[] =>
+  readRunning(runOf(w, key, turns.at(-1)), { key, sessionId: turns.at(-1)?.agentSessionId });

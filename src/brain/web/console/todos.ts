@@ -284,7 +284,7 @@ function steps(w: Web): { now: Html[]; later: Html[] } {
 }
 
 export function todosOf(w: Web, turns: PastTurn[], names: Names): Todos {
-  const locked = lockedOut(w, turns);
+  const locked = lockedOut(w);
   const running = service(w);
   const stopped = line(w);
   const setup = steps(w);

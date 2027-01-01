@@ -128,7 +128,7 @@ export const canSee = (i: InboxItem) => i.kind === 'result' || i.kind === 'faile
 
 const settled = (all: InboxItem[]) =>
   all
-    .filter((i) => S.handled.get(i.id) !== JSON.stringify(i))
+    .filter((i) => !S.handled.has(i.id) || S.handled.get(i.id) !== JSON.stringify(i))
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.at - a.at);
 export const items = (): InboxItem[] => settled(S.list?.items ?? []);
 /** The ones in the list and the ones found. */

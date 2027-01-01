@@ -146,7 +146,7 @@ export const turnPage: View = (w, { rest = '' }): Screen | undefined => {
   const d = turnData(w, Number(rest));
   if (!d) return undefined;
   const { turn: t, usage: u } = d;
-  const names = new Names(w, [d.turn]);
+  const names = new Names(w);
   const about = facts([
     [tr`Requester`, names.person(keyOf(t.commander))],
     ...(d.before.length ? [[tr`Earlier requesters`, before(d.before, names)] as [string, Html]] : []),

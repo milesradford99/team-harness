@@ -101,8 +101,7 @@ const placed = (names: Names, s: Schedule) => {
 export const schedulesPage: View = (w, v): Screen => {
   const { q } = v;
   const store = schedulesOf(w);
-  const turns = turnsOf(w);
-  const names = new Names(w, turns);
+  const names = new Names(w);
   const wishes = store.wishes();
   const all = store.all();
   const get = (k: string) => q.get(k)?.trim() ?? '';
@@ -117,9 +116,11 @@ export const schedulesPage: View = (w, v): Screen => {
     )
     .sort((a, b) => urgent(a) - urgent(b) || soonest(a) - soonest(b));
   const { list, at } = pageOf(found, q);
+  const runsOf = new Map(list.map((s) => [s.id, store.runs(s.id, 7)]));
+  const turns = turnsOf(w, { ids: [...runsOf.values()].flatMap((runs) => runs[0]?.turnId ?? []) });
   const rows = list.map((s) => {
     const spec = specOf(s);
-    const runs = store.runs(s.id, 7);
+    const runs = runsOf.get(s.id) ?? [];
     const held = wishes.find((x) => x.scheduleId === s.id && x.trouble);
     const now = moving(w, s, runs[0]) ?? (held ? tr`Not done yet: ${DOING[held.what]}: ${held.trouble}` : s.why);
     return [

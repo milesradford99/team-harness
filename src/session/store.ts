@@ -5,7 +5,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Attachment, Identity, SessionRepo, ThreadRef } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import { type Brief, type Extras, type PastTalk, type Topic, type Turn, type TurnStatus, topicOf } from './records.ts';
-import { migrate } from './schema.ts';
+import { migrate, prepared } from './schema.ts';
 import { sessionKeyOf } from './thread-key.ts';
 import { ANSWER, ASKED, AUTOMATIC, ENDED, FORWARD, RESTART, RETRY, TASK } from './turn-kinds.ts';
 
@@ -22,10 +22,12 @@ export const like = (kinds: string[], table = '') => kinds.map((k) => `${table}m
 
 export class SessionStore {
   readonly #db: DatabaseSync;
+  readonly #prepared: ReturnType<typeof prepared>;
 
   constructor(db: DatabaseSync) {
     this.#db = db;
     migrate(db);
+    this.#prepared = prepared(db);
   }
 
   /**
@@ -312,14 +314,11 @@ export class SessionStore {
   }
 
   #turns(where: string, ...params: (string | number)[]): Turn[] {
-    const rows = this.#db
-      .prepare(
-        `SELECT t.id, t.thread_key, p.session_key, t.message_id, t.thread_json, t.commander_json, t.prompt, t.status, t.error,
-                t.attachments_json, t.brief_json,
-                COALESCE(t.reply_id, t.id) AS reply_id, t.created_at
-         FROM turns t JOIN topics p ON p.thread_key = t.thread_key ${where}`,
-      )
-      .all(...params) as Record<string, string | number>[];
+    const rows = this.#prepared(
+      `SELECT t.id, t.thread_key, p.session_key, t.message_id, t.thread_json, t.commander_json, t.prompt, t.status, t.error,
+              t.attachments_json, t.brief_json, COALESCE(t.reply_id, t.id) AS reply_id, t.created_at
+       FROM turns t JOIN topics p ON p.thread_key = t.thread_key ${where}`,
+    ).all(...params) as Record<string, string | number>[];
     return rows.map((r) => ({
       id: Number(r.id),
       threadKey: String(r.thread_key),

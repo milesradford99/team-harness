@@ -3,9 +3,9 @@
 
 import { tr } from '../../../lang/index.ts';
 import { isPrivate } from '../../../policy/index.ts';
-import type { PastTurn } from '../../../session/index.ts';
+import type { PastTurn, PastUse } from '../../../session/index.ts';
 import type { Web } from '../context.ts';
-import { historyOf, isGroup, keyOf } from '../data.ts';
+import { historyOf, isGroup, useOf } from '../data.ts';
 import { type Html, html, type Part, trHtml } from '../html.ts';
 import { icon } from '../icons.ts';
 import { button, face } from '../ui.ts';
@@ -104,12 +104,17 @@ export const whyLink = (who?: string) =>
  */
 export class Names {
   readonly #of: (key: string) => string;
-  constructor(w: Web, turns: PastTurn[] = []) {
+  /** use: who gave commands, if the page has looked it up already. */
+  constructor(w: Web, use?: PastUse[]) {
     const { nameOf } = historyOf(w);
-    const seen = new Map(turns.map((t) => [keyOf(t.commander), t.commander.name]));
+    // Only needed for someone whose name was never remembered.
+    let seen: Map<string, string> | undefined;
     this.#of = (key) => {
       const name = nameOf(key);
-      return name === key ? (seen.get(key) ?? key) : name;
+      if (name !== key) return name;
+      // Newest first, and the newest name counts.
+      seen ??= new Map((use ?? useOf(w)).map((u) => [u.person, u.name] as const).reverse());
+      return seen.get(key) ?? key;
     };
   }
   of = (key: string) => this.#of(key);

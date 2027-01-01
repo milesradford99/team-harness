@@ -159,4 +159,6 @@ function migrate(db: DatabaseSync) {
   if (!cols.has('credential')) db.exec(`ALTER TABLE egress_log ADD COLUMN credential TEXT NOT NULL DEFAULT ''`);
   if (!cols.has('ticket')) db.exec(`ALTER TABLE egress_log ADD COLUMN ticket TEXT NOT NULL DEFAULT ''`);
   if (!cols.has('granted_by')) db.exec(`ALTER TABLE egress_log ADD COLUMN granted_by TEXT NOT NULL DEFAULT ''`);
+  // The largest table, as every request adds a row; pages look up the requests of a turn.
+  db.exec('CREATE INDEX IF NOT EXISTS egress_log_by_turn ON egress_log (turn_id)');
 }
