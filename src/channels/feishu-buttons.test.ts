@@ -22,24 +22,24 @@ function drawn(card: Partial<Card>): string[] {
   return found;
 }
 
-it('the next step comes first and housekeeping last, smaller and without a border', () => {
+it('the next step comes first and housekeeping last and smaller', () => {
   assert.deepEqual(drawn({ buttons: [seen, stop, undo, retry] }), [
     'Retry primary small',
     'Stop default small',
     'Undo danger small',
-    'Got it text tiny',
+    'Got it default tiny',
   ]);
 });
 
 it('a link is the next step only when no button is', () => {
-  assert.deepEqual(drawn({ link: PR, buttons: [seen] }), ['View PR primary small', 'Got it text tiny']);
+  assert.deepEqual(drawn({ link: PR, buttons: [seen] }), ['View PR primary small', 'Got it default tiny']);
   assert.deepEqual(drawn({ link: PR, buttons: [retry] }), ['Retry primary small', 'View PR default small']);
 });
 
 it('going to the thread is housekeeping, also when it is the only button', () => {
   const about = { channel: 'feishu', space: 's', thread: 'x' };
-  assert.deepEqual(drawn({ about, buttons: [stop] }), ['Stop default small', '查看话题 text tiny']);
-  assert.deepEqual(drawn({ about }), ['查看话题 text tiny']);
+  assert.deepEqual(drawn({ about, buttons: [stop] }), ['Stop default small', '查看话题 default tiny']);
+  assert.deepEqual(drawn({ about }), ['查看话题 default tiny']);
 });
 
 it('buttons inside a panel are small, whatever they are for', () => {

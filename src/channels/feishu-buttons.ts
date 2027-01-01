@@ -21,7 +21,7 @@ const LOOK: Record<Style | 'plain', { type: string; size: Size; place: number }>
   primary: { type: 'primary', size: 'small', place: 0 },
   plain: { type: 'default', size: 'small', place: 1 },
   danger: { type: 'danger', size: 'small', place: 1 },
-  quiet: { type: 'text', size: 'tiny', place: 2 },
+  quiet: { type: 'default', size: 'tiny', place: 2 },
 };
 const lookOf = (b: FeishuButton) => LOOK[b.style ?? 'plain'];
 
