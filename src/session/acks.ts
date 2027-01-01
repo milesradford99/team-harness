@@ -10,7 +10,7 @@ import type { SessionStore } from './store.ts';
 import { ENDED, numberOf } from './turn-kinds.ts';
 
 export const SEEN = 'seen';
-const BUTTON: CardButton = { label: tr`Got it`, value: SEEN };
+const BUTTON: CardButton = { label: tr`Got it`, value: SEEN, style: 'quiet' };
 
 /** It stopped, not by the requester, and it is not waiting for an approval or for checks. */
 export const settled = (v: ReplyView): boolean =>

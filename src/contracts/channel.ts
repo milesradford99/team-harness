@@ -56,15 +56,19 @@ export interface InboundMessage {
   quotes?: HistoryMessage;
 }
 
-/** A button on a card. */
-export interface CardButton {
+/**
+ * A button on a card. The style says what the button is for (D-131), and the channel decides how that looks:
+ * - primary: the recommended next step; several that are equally good have none.
+ * - none: another choice, or something that changes the task at hand, such as rejecting or stopping.
+ * - quiet: housekeeping after a result; leaving it alone holds nothing up.
+ * - danger: takes back or removes something in effect, or grants something risky, so it always asks for confirmation.
+ */
+export type CardButton = {
   label: string;
   /** Returned unchanged when clicked, such as `once` or `stop`. Contains no spaces. */
   value: string;
-  style?: 'primary' | 'danger';
-  /** Asks for confirmation after the click (Feishu buttons have a dialog built in). */
-  confirm?: string;
-}
+  /** confirm: asks for confirmation after the click (Feishu buttons have a dialog built in). */
+} & ({ style?: 'primary' | 'quiet'; confirm?: string } | { style: 'danger'; confirm: string });
 
 /** A collapsible panel, closed by default with only its title showing. On running cards nothing is collapsed. */
 export interface CardPanel {

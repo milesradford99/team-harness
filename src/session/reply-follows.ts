@@ -33,9 +33,9 @@ export function withFollowing(v: Pick<ReplyView, 'following' | 'serving' | 'rest
     lines: [...head.lines, ...(names ? [line] : []), ...serving.map((s) => tr`Running: ${s.title}.`)],
     buttons: [
       ...head.buttons,
-      ...(names ? [{ label: tr`Stop following`, value: 'unfollow' }] : []),
-      ...(serving.length ? [{ label: tr`Stop the service`, value: 'unserve' }] : []),
-      ...(v.rested?.length ? [{ label: tr`Follow again`, value: 'refollow' }] : []),
+      ...(names ? [{ label: tr`Stop following`, value: 'unfollow', style: 'quiet' as const }] : []),
+      ...(serving.length ? [{ label: tr`Stop the service`, value: 'unserve', style: 'quiet' as const }] : []),
+      ...(v.rested?.length ? [{ label: tr`Follow again`, value: 'refollow', style: 'quiet' as const }] : []),
     ],
   };
 }
