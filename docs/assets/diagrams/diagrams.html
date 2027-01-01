@@ -326,78 +326,72 @@
   };
 
   const model = () => {
-    frame(24, 24, 912, 92, t('Shared across groups', '全队共用'), t('read-only or collected by the service', '只读或由服务收取'));
+    frame(24, 24, 912, 92, t('The whole team', '全队共用'), t('prepared by the service', '由服务准备好'));
     row(44, 60, 276, 'book', t('Rules, skills, global notes', '规则、技能、全局笔记'), t('Put into every new thread', '放入每个新话题'));
-    row(348, 60, 276, 'lock', t('Shared environment base', '共用环境底层'), t('Read-only; changes per thread', '只读，改动各存各的'));
-    row(652, 60, 268, 'repos', t('Repository mirrors', '仓库镜像'), t('Read-only for allowed groups', '有读权限的群组只读'));
+    row(348, 60, 276, 'lock', t('Shared environment', '共用环境'), t('Read-only; changes per thread', '底层只读，改动各存各的'));
+    row(652, 60, 268, 'repos', t('Repository mirrors', '仓库镜像'), t('Read-only, if the group may', '只读，限本群能读的'));
 
-    frame(24, 134, 912, 344, t('Group', '群组'), t('Feishu group or chat: readable repos, members, group notes', '飞书群或私聊：决定能读的仓库、谁在场、群组笔记'));
-    box(40, 174, 212, 134, head('book', 'violet', t('Shared in group', '群组内共用'))
-      + chip('book', 'violet', t('Group notes', '群组笔记'))
-      + text(t('Added instructions and readable repositories', '补充提示词、能读的仓库列表')));
-    box(40, 324, 212, 138, head('chat', 'gray', t('Front desk', '前台'), t('main chat', '主聊天'))
-      + text(t('Also a session, replaced daily', '也是一个会话，每天更换'), t('Hands work that changes files to threads', '需要动手的工作交给各自的话题')));
-
-    frame(272, 174, 648, 288, t('Thread', '话题'), t('one piece of work, the task boundary', '一次具体的工作，任务的边界'), '');
-    frame(288, 212, 616, 234, t('Session', '会话'), t("one bot's directory and conversation (INV-19)", '一个机器人在本话题的目录和对话（INV-19）'));
-    box(304, 250, 284, 180, head('lock', 'green', t('Private to this session', '本会话独享'))
-      + chip('folder', 'green', t('Working dir, home, software', '工作目录、主目录、安装的软件'))
-      + chip('chat', 'blue', t('Conversation & attachments', '对话记录、收发附件'))
-      + text(t('Other threads in the group cannot read these (INV-06)', '同群其他话题也读不到（INV-06）')));
-    box(604, 250, 284, 180, head('bot', 'blue', t('Turn', '轮次'), t('one command', '一次命令'))
-      + text(t('Decides requester, write access, one-time approvals and audit (INV-03, INV-08)', '决定发起人、写权限、临时批准和审计归属（INV-03、INV-08）'))
-      + chip('people', 'amber', t('Personal notes: requester only', '个人笔记：仅本人轮次出现'))
-      + text(t('New requester: same files, new write access', '换人发起：目录照旧，写权限切换')), 'key');
-    return 502;
+    frame(24, 134, 912, 354, t('Group', '群组'), t('decides which repositories can be read', '决定能读哪些仓库'));
+    box(40, 208, 160, 118, head('chat', 'violet', t('Front desk', '前台')) + text(t('Answers the main chat, a new session every day', '回答主聊天，每天换新会话')));
+    box(40, 342, 160, 130, head('book', 'violet', t('Notes', '笔记')) + text(t("Group: all its threads", '群组的：本群话题都有'), t('Personal: only in turns of that person', '个人的：只在本人发起的轮次')));
+    frame(252, 172, 436, 300, t('Thread A', '话题 A'), t('one piece of work', '一次具体的工作'), '');
+    const own = chip('folder', 'green', t('Own files, software', '自己的文件和软件')) + chip('chat', 'green', t('Own conversation', '自己的对话'));
+    box(266, 208, 268, 250, head('bot', 'green', t('Session', '会话'), t('bot 1', '机器人 1')) + own);
+    const turn = (x, n, who) => box(x, 336, 114, 108, `<b>${t(`Turn ${n}`, `第 ${n} 轮`)}</b>` + text(t(`${who[0]} asks`, `${who[1]}发起`), t(`${who[0]}'s access`, `用${who[1]}的权限`)), 'key');
+    turn(278, 1, ['Mia', '周明']); turn(408, 2, ['Leo', '李青']);
+    wire([[392, 390], [408, 390]]);
+    box(550, 208, 124, 250, head('bot', 'green', t('Session', '会话'), t('bot 2', '<br>机器人 2')) + text(t('Files and conversation separate from bot 1', '文件和对话与机器人 1 分开')));
+    frame(744, 172, 176, 300, t('Thread B', '话题 B'), t('in parallel', '同时进行'), '');
+    box(756, 208, 152, 250, head('bot', 'green', t('Session', '会话'), t('bot 1', '机器人 1')) + own);
+    wire([[200, 266], [252, 266]]); label(226, 248, t('starts', '派出'), 'bare');
+    label(716, 310, `<span class="tile amber" style="margin:0 auto 4px">${icon('lock')}</span>${t('cannot<br>read', '互相<br>读不到')}`, 'bare');
+    return 512;
   };
 
   const storage = () => {
-    frame(24, 24, 912, 562, '<code>~/.team-harness</code>', t('all data in one directory (inside the VM on Mac and Windows)', '全部数据在一个目录（Mac / Windows 在虚拟机里）'));
+    frame(24, 24, 912, 464, '<code>~/.team-harness</code>', t('all data in one directory (inside the VM on Mac and Windows)', '全部数据在一个目录（Mac、Windows 在虚拟机里）'));
 
-    frame(40, 62, 282, 508, t('Core data & secrets', '核心数据与凭据'), t('invisible to sandbox', '沙箱不可见'), '');
-    box(54, 98, 254, 206, head('server', 'green', t('Backed up', '进入完整备份'))
-      + chip('ok', 'green', t('In <code>team-harness backup</code>', '包含在完整备份中'))
+    frame(40, 62, 282, 410, t('Service only', '只有服务能碰'), t('not visible in the sandbox', '沙箱看不到'), '');
+    box(54, 98, 254, 173, head('server', 'green', t('Core data', '核心数据'))
+      + chip('ok', 'green', t('In <code>team-harness backup</code>', '<code>team-harness backup</code> 会备份'))
       + text(
-        t('<b>brain.db</b> — tasks, access, audit, usage', '<b>brain.db</b> — 会话、权限、审计、用量'),
-        t('<b>config.json</b> — models, channels, settings', '<b>config.json</b> — 账号、模型、渠道配置'),
-        t('<b>local/</b> — local projects & Harness repo', '<b>local/</b> — 本机项目与本机 Harness 仓库')));
-    box(54, 318, 254, 238, head('key', 'amber', t('Secrets & local state', '凭据与本机状态'))
-      + chip('lock', 'amber', t('Not backed up: re-enter on restore', '不进备份：恢复时重填或重登'))
+        t('<b>brain.db</b> — tasks, access, audit', '<b>brain.db</b> — 任务、权限、审计'),
+        t('<b>config.json</b> — settings', '<b>config.json</b> — 账号、模型等配置'),
+        t('<b>local/</b> — projects stored here', '<b>local/</b> — 存在本机的项目')));
+    box(54, 285, 254, 173, head('key', 'amber', t('Credentials and logins', '凭据和登录'))
+      + chip('lock', 'amber', t('Not backed up: sign in again', '不备份：重新填写或登录'))
       + text(
-        t('<b>secrets.json</b>, <b>logins/</b> — credentials', '<b>secrets.json</b>, <b>logins/</b> — 凭据与授权'),
-        t('<b>claude*/</b>, <b>antigravity*/</b> — direct accounts', '<b>claude*/</b>, <b>antigravity*/</b> — 直连账号与对话'),
-        t('<b>browser/</b>, <b>computers/</b> — tools & pairing', '<b>browser/</b>, <b>computers/</b> — 浏览器、成员电脑'),
-        t('<b>backups/</b> — auto-backups (keeps 3)', '<b>backups/</b> — 更新前自动备份（留 3 份）')));
+        t('<b>secrets.json</b>, <b>logins/</b>', '<b>secrets.json</b>、<b>logins/</b>'),
+        t('<b>claude*/</b>, <b>antigravity*/</b>', '<b>claude*/</b>、<b>antigravity*/</b>'),
+        t('<b>browser/</b>, <b>computers/</b>', '<b>browser/</b>、<b>computers/</b>')));
 
-    frame(338, 62, 266, 508, t('Rebuildable caches', '可重建缓存'), t('not backed up', '不进备份，自动重建'), '');
-    box(352, 98, 238, 132, head('repos', 'teal', '<code>mirrors/</code>', t('repos', '仓库镜像'))
-      + text(t('Business repo mirrors, fetched on demand', '业务仓库镜像，用到时取出'))
-      + chip('lock', 'teal', t('Sandbox: group read-only', '沙箱：按群组只读')));
-    box(352, 244, 238, 132, head('server', 'teal', '<code>env/</code>', t('shared env', '共用环境'))
-      + text(t('Read-only snapshots; old ones removed when unused', '只读快照，无会话使用时删旧版'))
-      + chip('lock', 'teal', t('Sandbox: read-only base', '沙箱：作为只读底层')));
-    box(352, 390, 238, 166, head('folder', 'gray', t('Other caches', '其他缓存与日志'))
+    frame(338, 62, 266, 410, t('Caches and history', '缓存和历史'), t('not backed up', '不备份'), '');
+    box(352, 98, 238, 197, head('repos', 'teal', t('Rebuilt by itself', '自动重建'))
+      + text(t('<b>mirrors/</b> — repositories', '<b>mirrors/</b> — 仓库镜像'))
+      + chip('lock', 'teal', t('Read-only, by group', '沙箱按群组只读'))
+      + text(t('<b>env/</b> — shared environment', '<b>env/</b> — 共用环境'))
+      + chip('lock', 'teal', t('Sandbox: read-only base', '沙箱的只读底层'))
+      + text(t('<b>harness.git</b>, <b>programs/</b>', '<b>harness.git</b>、<b>programs/</b>')));
+    box(352, 309, 238, 149, head('clock', 'gray', t('Gone when it expires', '到期删除，无法重建'))
       + text(
-        t('<b>harness.git</b> — remote Harness copy', '<b>harness.git</b> — 远程 Harness 副本'),
-        t('<b>programs/</b> — tool binaries (30d idle)', '<b>programs/</b> — 工具程序（30 天未用删）'),
-        t('<b>past/</b> — old front desk (30d)', '<b>past/</b> — 前台旧对话（30 天）'),
-        t('<b>bg/</b> — direct background logs (7d)', '<b>bg/</b> — 直连后台日志（7 天）')));
+        t('<b>past/</b> — old front desk: 30 days', '<b>past/</b> — 前台旧对话，30 天'),
+        t('<b>bg/</b> — background logs: 7 days', '<b>bg/</b> — 后台任务日志，7 天'),
+        t('<b>backups/</b> — before updates: last 3', '<b>backups/</b> — 更新前备份，3 份')));
 
-    frame(620, 62, 300, 508, t('<code>s/&lt;session&gt;/</code>', '<code>s/&lt;会话&gt;/</code> 会话目录'), t('own only, not backed up', '仅本会话可见，不进备份'), '');
-    box(634, 98, 272, 164, head('warn', 'amber', t('Recycled after 30 days', '30 天闲置回收'))
-      + chip('branch', 'amber', t('Kept if code is not pushed', '有未推送代码时不回收'))
+    frame(620, 62, 300, 410, t('<code>s/&lt;session&gt;/</code>', '<code>s/&lt;会话&gt;/</code>'), t('own only, not backed up', '只有本会话看得到，不备份'), '');
+    box(634, 98, 272, 129, head('warn', 'amber', t('Recycled after 30 idle days', '闲置 30 天回收'))
+      + chip('branch', 'amber', t('Not if code is not pushed', '有未推送的代码时不回收'))
       + text(
-        t('<b>ws/</b> — working dir (rules & skills read-only)', '<b>ws/</b> — 工作目录（规则、技能只读）'),
-        t('<b>sys/</b>, <b>home/</b>, <b>tmp/</b> — thread layer & temp', '<b>sys/</b>, <b>home/</b>, <b>tmp/</b> — 话题层、主目录与临时')));
-    box(634, 276, 272, 100, head('clock', 'gray', t('Deleted after 7 days', '7 天清理'))
-      + chip('folder', 'gray', t('<b>in/</b>, <b>out/</b> — attachments', '<b>in/</b>, <b>out/</b> — 收发的附件'))
-      + text(t('Re-send from Feishu if needed', '丢失可从飞书重新发送')));
-    box(634, 390, 272, 166, head('ok', 'green', t('Kept throughout', '始终保留'))
+        t('<b>ws/</b> — working directory', '<b>ws/</b> — 工作目录'),
+        t('<b>sys/</b>, <b>home/</b>, <b>tmp/</b> — software, home', '<b>sys/</b>、<b>home/</b>、<b>tmp/</b> — 软件、主目录')));
+    box(634, 241, 272, 80, head('clock', 'gray', t('Deleted after 7 idle days', '闲置 7 天删除'))
+      + text(t('<b>in/</b>, <b>out/</b> — attachments, also in Feishu', '<b>in/</b>、<b>out/</b> — 附件，飞书里还有')));
+    box(634, 335, 272, 123, head('ok', 'green', t('Kept', '一直保留'))
       + text(
-        t('<b>cfg/</b> — agent config & conversation', '<b>cfg/</b> — 智能体配置与对话记录'),
-        t('<b>notes/</b> — notes (collected to Harness repo)', '<b>notes/</b> — 笔记（已收取的在仓库中）'),
-        t('Run logs, hashes, usage (invisible to sandbox)', '运行日志、哈希、用量（沙箱不可见）')));
-    return 610;
+        t('<b>cfg/</b> — conversation', '<b>cfg/</b> — 对话记录'),
+        t('<b>notes/</b> — also in the Harness repository', '<b>notes/</b> — 笔记，Harness 仓库里也有'),
+        t('Run logs (not visible in the sandbox)', '运行日志（沙箱看不到）')));
+    return 512;
   };
 
   const height = { how, architecture, modules, security, isolation, commands, model, lifecycle, layers, storage }[name]();

@@ -4,18 +4,18 @@
 > How each part is implemented is described in [session](../modules/session.md), [executor](../modules/executor.md), [environment](../modules/environment.md) and [config](../modules/config.md) (in Chinese). The steps are in the [installation guide](../guides/install.en.md#back-up-and-restore). How the isolation is enforced and what it protects against is in [sandbox and gateway](security.en.md) and not repeated here.
 > Except for [Differences between the two modes](#differences-between-the-two-modes), this page is about sandbox mode.
 
-**A thread is a session, with its own directory and conversation. Processes only exist while a task runs; between two turns, everything is on disk. What can be prepared again is deleted when its time is up, and what cannot be rebuilt stays.**
+**Every thread has a session of its own: its own directory and conversation. Processes only exist while a task runs; between two turns, everything is on disk. What can be prepared again is deleted when its time is up, and what cannot be rebuilt stays.**
 
 ## The session model
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/model-en-dark.png">
-  <img src="../assets/diagrams/model-en-light.png" width="960" alt="Session hierarchy and sharing boundaries. Shared across groups (read-only or collected by the service): rules, skills and global notes; the read-only base of the shared environment; and repository mirrors read-only for allowed groups. A group is a Feishu group or chat, deciding readable repositories, who is listening, group notes and added instructions; the main chat is handled by the front desk, replaced daily, which hands work that changes files to threads. Inside a group, each thread is one piece of work; each bot in a thread has its own session (INV-19) with a private working directory, home, installed software, conversation and attachments that other threads in the group cannot read (INV-06). Inside a session, each command is a turn, deciding the requester, write access, one-time approvals and audit (INV-03, INV-08); personal notes appear only in the requester's turns, and a new requester keeps the files while write access switches.">
+  <img src="../assets/diagrams/model-en-light.png" width="960" alt="The session model. For the whole team, prepared by the service: rules, skills and global notes, put into every new thread; the shared environment, read-only, with changes per thread; and repository mirrors, read-only, if the group may read them. The group decides which repositories can be read. The front desk answers the main chat with a new session every day and starts threads. Group notes are in all its threads, personal notes only in turns of that person. Thread A is one piece of work. In it, the session of bot 1 has its own files, software and conversation; Mia asks for turn 1, which has Mia's access, and Leo asks for turn 2, which has Leo's access. Bot 2 has another session, with files and a conversation separate from bot 1. Thread B runs in parallel with a session of its own; the two threads cannot read each other.">
 </picture>
 
-- **The front desk is a session too**: the [front desk](../modules/front.md) handles messages in the main chat, but is replaced every day (or at once when the service version or readable repositories change), and hands work that changes files to threads of their own.
-- **Multiple bots in one thread**: a thread has as many sessions as it has bots (INV-19), with separate directories and conversations.
-- **Another requester in the same thread**: the working directory and conversation stay, while write access switches to the new requester; see [accepted risks](security.en.md#accepted-risks). Groups may also set [added instructions](../decisions/sessions.md).
+- **Access belongs to the turn**: write access, one-time approvals and the audit belong to whoever asked for the turn (INV-03, INV-08). When someone else asks next, files and conversation stay; the risks of this are in [accepted risks](security.en.md#accepted-risks).
+- **Files belong to the session**: other threads of the same group cannot read them either (INV-06). A thread has as many sessions as it has bots (INV-19).
+- **The [front desk](../modules/front.md) is a session too**: after a day, or when the service version, the readable repositories or the like have changed, the next message starts a new one.
 
 ## The life of a thread
 
@@ -24,13 +24,13 @@
   <img src="../assets/diagrams/lifecycle-en-light.png" width="960" alt="The life of a thread. New thread: it gets a directory of its own, rules, skills and notes are put in, and the latest shared environment is chosen. Then a turn runs: one process, which ends with the turn; one turn at a time in a thread, threads side by side; after a restart of the service it continues by itself. When the turn ends the thread is idle: no process, everything is on disk. A new message starts another turn. After 7 days attachments are deleted. After 30 days it is recycled: working files and installed software are deleted, but not if code is not pushed. When used again, it gets the latest code and environment and continues the same conversation. The conversation, notes and records in the database are kept throughout and not deleted by recycling.">
 </picture>
 
-Key rules behind the diagram:
+Rules the diagram does not show:
 
-- **Repositories on demand**: a new thread only gets the list of repositories and takes them out from mirrors when needed ([D-127](../decisions/environment.md)). Group and global notes and the chosen shared environment stay fixed for the thread; readable repositories are worked out again each turn from current access.
-- **Durable queue and follow-ups**: a command is written to the database before it runs, so stopping the service does not lose it. A thread runs one turn at a time; additions by the requester can join the running turn, while those of others become a turn of their own (INV-14).
-- **Process lifetime and hash check**: all processes exit when a turn ends, including local services started by the agent. The next turn checks the conversation record against the hash from the previous turn; if changed or lost, a new conversation starts and the service provides the thread history again.
-- **Restarts**: an interrupted turn continues automatically with the same requester and card, without one-time approvals. After a crash it continues automatically only once.
-- **Used again after recycling**: the card says so, and the agent is told its earlier files are gone. Front desk sessions skip idling and recycling: when replaced, the old directory is deleted at once and the conversation moves to `past/` for 30 days.
+- **Preparing**: a new thread only gets the list of repositories and takes one out when needed ([D-127](../decisions/environment.md)). Readable repositories are worked out again each turn; the group and global notes put in and the chosen environment stay the same.
+- **Queue**: a command is written to the database before it runs. Additions by the requester can join the running turn; those of others become a turn of their own (INV-14).
+- **Continuing**: the next turn first checks the conversation record against its hash. If it was changed or lost, a new conversation starts and the service provides the content of the thread again.
+- **Restarts**: a turn that continues by itself keeps its requester but not one-time approvals. After a crash it continues by itself only once.
+- **The front desk does not idle and is not recycled**: when it is replaced, the old directory is deleted at once and the conversation moves to `past/`.
 
 ## Underneath a session: the shared environment
 
@@ -41,9 +41,23 @@ The sandbox is not shared: each turn gets a new one for its thread. What is shar
   <img src="../assets/diagrams/layers-en-light.png" width="960" alt="Layers and updates of the shared environment. Threads A and B each see a complete system. Its base is the same read-only shared snapshot, stored once, with Ubuntu, Node.js and what the team installs. On top is a layer of their own. Thread A installed dig; changes and deletions stay in its layer. Thread B has no changes and does not have dig. If every thread needs it, it is added to env/setup.sh in the Harness repository with a PR, which is reviewed and then merged. The environment is then built from scratch, in isolation and without credentials; if that fails, the old one stays. New threads use the latest snapshot, and threads in progress keep theirs.">
 </picture>
 
-- **Three layers (overlayfs)**: the base (Ubuntu 24.04, a fixed Node.js version and tools the sandbox needs) and what `env/setup.sh` installs form one read-only snapshot in `env/<number>/`. Each thread adds its own writable layer in `s/<session>/sys/` (storing only differences, including `/root`). Working directory, notes, attachments and mirrors are mounted separately each turn. A thread can only write to `/usr`, `/etc`, `/var`, `/opt`, `/root` and `/srv`, and `/tmp` is emptied every turn. The service and sandbox setup always use this machine's own binaries (INV-13).
-- **Rebuilt from scratch in the background**: the service syncs the Harness repository every 5 minutes and when a new thread starts. If `env/setup.sh` changes or the last snapshot is 7 days old, it installs from scratch in an isolated namespace (no credentials, public websites only), so the script stays a complete specification. Failures keep the old snapshot and retry after 1 hour; an empty file disables the shared environment. If no snapshot is ready yet, a thread uses this machine's system directories until recycled.
-- **How the team adds to it and shares**: a thread's layer cannot be promoted directly because nobody could tell what changed or reinstall it if broken ([D-75](../decisions/environment.md)). When everyone needs a tool, ask the agent to update `env/setup.sh`, test the new lines in its thread and open a PR (or get an admin to approve a push for a local Harness repository). Updates to the default script keep the team's edits.
+**A thread's layer only stores differences**
+
+- The layers are combined with overlayfs: a file is copied to the thread's own layer before it is changed, and a deletion only leaves a mark there. The shared base does not change.
+- A thread can only write to `/usr`, `/etc`, `/var`, `/opt`, `/root` and `/srv`, and `/tmp` is emptied every turn. The working directory, notes, attachments and mirrors are added separately and are not part of these layers.
+- The service and the programs that set up the sandbox are always those of this machine, which a thread cannot change (INV-13).
+
+**Built from scratch every time**
+
+- Nothing is added to the previous snapshot, so the script is the complete description of the environment.
+- When the script changes or the last snapshot is 7 days old, a new one is built in the background. A failed build is tried again after 1 hour, or at once when the script changes.
+- Threads do not wait for a build and do not switch environments midway. If none is ready yet, a thread uses the system directories of this machine until it is recycled.
+
+**Additions go through a person**
+
+- A thread's layer cannot become the shared one directly: nobody could tell what was added, or install it again if it broke ([D-75](../decisions/environment.md)).
+- Ask in a thread, and the agent changes `env/setup.sh`, tries the installation and opens a PR. A Harness repository stored on this machine has no PRs; an admin approves the push instead.
+- When Team Harness updates the default script, what the team changed is kept.
 
 The environment only holds tools and system configuration; other shared content has its own place:
 
@@ -60,24 +74,16 @@ The environment only holds tools and system configuration; other shared content 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/storage-en-dark.png">
-  <img src="../assets/diagrams/storage-en-light.png" width="960" alt="Storage overview. All data is in ~/.team-harness (inside the VM on Mac and Windows), in three groups. Left, core data and secrets, invisible to the sandbox: brain.db, config.json and local/ are included in team-harness backup; secrets.json, logins/, direct account directories, browser/, computers/ and backups/ are not backed up and are re-entered on restore. Middle, rebuildable caches, not backed up: mirrors/ is group read-only in the sandbox, env/ is the read-only base, and harness.git, programs/, past/ and bg/ are rebuilt or expire. Right, s/<session>/, visible only to its own session and not backed up: ws/, sys/, home/ and tmp/ are recycled after 30 idle days (kept if code is not pushed); in/ and out/ are deleted after 7 days; cfg/, notes/, run logs, hashes and usage are kept throughout.">
+  <img src="../assets/diagrams/storage-en-light.png" width="960" alt="Storage at a glance. All data is in ~/.team-harness, inside the VM on Mac and Windows, in three parts. The first is for the service only and not visible in the sandbox: the core data brain.db, config.json and local/, which team-harness backup includes; and the credentials and logins secrets.json, logins/, claude*/, antigravity*/, browser/ and computers/, which are not backed up, so you sign in again. The second is caches and history, not backed up: mirrors/ (read-only in the sandbox, by group), env/ (the read-only base of the sandbox), harness.git and programs/ are rebuilt by themselves; old front desk conversations in past/ for 30 days, background logs in bg/ for 7 days and the last 3 backups before updates in backups/ are gone when they expire. The third is s/<session>/, visible to its own session only and not backed up: ws/, sys/, home/ and tmp/ are recycled after 30 idle days, but not if code is not pushed; in/ and out/ are deleted after 7 idle days; cfg/, notes/ and run logs are kept.">
 </picture>
 
-- **Visibility and housekeeping**: the service account can read and write all directories; an agent in the sandbox only sees what the diagram marks (`local/` only through the service, by access). Deleted items in `local/` stay for 30 more days; the trial `local-model/` is removed by hand; `gone/`, `t/`, `line/`, `locks/`, `direct/` and `git-ca.pem` are managed automatically. The program itself is not in the data directory.
-- **Timing**: the 7-day attachment limit and 30-day recycling period count from the end of the last turn. Because the service checks on a schedule, deletion happens up to about 1 day later for attachments and 6 hours later for recycling.
+- **`local/`**: the agent reads and writes it through the service, by access. Deleted projects stay for 30 more days.
+- **`claude*/`, `antigravity*/`**: accounts signed in separately for direct mode. Conversations that use them are also in there and cannot be rebuilt when lost.
+- **`programs/`**: programs not used for 30 days are deleted automatically.
+- **Periods** count from the end of the last turn. The service checks on a schedule, so attachments are deleted up to about 1 day later and threads recycled up to about 6 hours later.
+- **Not in the diagram**: `local-model/`, the small model to try out in the setup wizard, is deleted by hand. The service creates and cleans up the rest by itself.
 
-### The database
-
-`brain.db` is a single-machine SQLite file. For access, audit and usage only the database counts; the conversation record, which the agent can change, is not used (INV-05).
-
-| Purpose | Content | Kept |
-|---|---|---|
-| Sessions and tasks | Threads, turns, original messages, answers and cards, waits, scheduled tasks, messages between tasks | Always |
-| Access and connections | Access, approval requests, access configurations, server-side tools | Always (withdrawn access stays in the change log) |
-| Audit and usage | Decisions of the gateway, tool calls, changes to access and configuration, model usage | Always |
-| Notes | Where each note came from, who taught it and the set a thread uses | Always |
-| Task page | Device logins, read state and pins | Logins deleted on sign-out |
-| Current state | Service online state, account quota, network line state | Only the current value |
+**The database** is one SQLite file with tasks and scheduled tasks, access and approvals, audit and usage, where notes came from, and logins of the task page. Except for those logins and the current state of the service, its records are always kept. For access, audit and usage only the database counts, not the conversation record, which the agent can change (INV-05).
 
 ## Recycling and what stays
 
@@ -140,4 +146,4 @@ For tasks on a member's computer, files and conversations stay on that computer 
 - **No limit on running side by side**: too many threads running at the same time can use up memory.
 - **Data directory path is at most 50 bytes and cannot be under `/tmp`**: the sandbox proxy uses a Unix socket whose path length is limited by the system.
 
-<!-- English version of docs/architecture/sessions.md at 5a3ecd0e2999 -->
+<!-- English version of docs/architecture/sessions.md at 351db9021b49 -->
