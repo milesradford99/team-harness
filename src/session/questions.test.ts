@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Question } from '../contracts/index.ts';
-import { type Answer, answerLine, answerPrompt, answersOf, askingHead } from './questions.ts';
+import { type Answer, answerLine, answerPrompt, answersOf, askingHead, moreOf } from './questions.ts';
 
 const options = (...labels: string[]) => labels.map((label) => ({ label }));
 const one = { question: '哪边？', options: options('前端', '后端') };
@@ -61,6 +61,19 @@ test('the agent can tell words from options and a note from an answer; the card 
   );
   assert.deepEqual(answers.map(answerLine), ['后端', '测试（「还有日志」）', '「小明」']);
   assert.equal(answerLine({ chosen: [], words: '长'.repeat(101) }), `「${'长'.repeat(100)}…」`);
+});
+
+test('what is said besides the questions reaches the agent apart from the answers, and does not stand in for one', () => {
+  const click = { button: 'submit', picked: { q0: ['0'] }, typed: { more: ' 顺便改标题 ' } };
+  const answers = answersOf({ questions: [one] }, click);
+  assert.deepEqual(answers, [chose('前端')]);
+  const prompt = answerPrompt({ questions: [one] }, answers as Answer[], moreOf(click));
+  assert.match(prompt, /- 哪边？ 前端\nBesides the questions, they said: 顺便改标题\n/);
+  assert.doesNotMatch(
+    answerPrompt({ questions: [one] }, answers as Answer[], moreOf({ typed: { more: ' ' } })),
+    /Besides/,
+  );
+  assert.equal(answersOf({ questions: [one, one] }, { ...click, typed: { more: '都行' } }), undefined);
 });
 
 test('nothing the agent put into its question is lost: labels, several choices, drawings, questions without options', () => {

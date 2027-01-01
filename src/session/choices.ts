@@ -2,7 +2,7 @@
 // counting. A task's questions are asked in the main chat as well, and answering in either place settles both.
 import type { Card, CardClick, CardFeedback, Identity } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
-import { answerLine, answerPrompt, answersOf, choicesOf } from './questions.ts';
+import { answerLine, answerPrompt, answersOf, choicesOf, moreOf, quoted } from './questions.ts';
 import type { Replies } from './replies.ts';
 import type { ReplyView } from './reply-view.ts';
 import { sameOne } from './running.ts';
@@ -64,11 +64,13 @@ export class Choices {
     if (!sameOne(first.commander, by))
       return no(tr`Only ${first.commander.name} can answer this. Others can reply in the thread and mention the bot`);
     const answers = answersOf(asking, click);
+    const more = moreOf(click);
     if (!answers) return no(tr`Answer every question before submitting`);
-    if (store.follow(first, `${ANSWER}${last.id}`, answerPrompt(asking, answers)) === undefined)
+    if (store.follow(first, `${ANSWER}${last.id}`, answerPrompt(asking, answers, more)) === undefined)
       return no(tr`This question has been answered`);
     const lines = answers.map(answerLine);
-    const chose = tr`${by.name} answered: ${lines.join(tr` / `)}.`;
+    const added = more ? tr` Also: ${quoted(more)}.` : '';
+    const chose = tr`${by.name} answered: ${lines.join(tr` / `)}.${added}`;
     this.#withdraw(replyId, chose);
     replies.proceed(replyId, tr`Answer received; continuing`);
     replies.update(replyId, (v) => void v.facts.push(chose));

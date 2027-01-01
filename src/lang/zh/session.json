@@ -596,11 +596,14 @@
   "{0} days": "{0} 天",
   "{0} hours": "{0} 小时",
   "an hour": "1 小时",
-  "{0} answered: {1}.": "{0} 回答了：{1}。",
   "Another answer": "填写其他回答",
   "Type your answer": "填写你的回答",
   "Another answer, or a note on your choice (optional)": "其他回答，或对所选内容的补充（选填）",
   "Preview: {0}": "预览：{0}",
   "{0} (\"{1}\")": "{0}（「{1}」）",
-  "\"{0}\"": "「{0}」"
+  "\"{0}\"": "「{0}」",
+  "Anything else": "其他补充",
+  "Thoughts or requests besides the questions (optional)": "问题之外的想法或要求（选填）",
+  " Also: {0}.": "另外补充：{0}。",
+  "{0} answered: {1}.{2}": "{0} 回答了：{1}。{2}"
 }

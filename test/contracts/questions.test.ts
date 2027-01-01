@@ -70,14 +70,17 @@ describe('both channels at once', { concurrency: true }, () => {
             assert.match(said(d, 'a'), /pm-bob 回答了：50 条；测试、示例。/);
             assert.match(said(d, 'a'), /起点多加了 1/, 'the answer given with the questions is still there');
             assert.match(await d.click('a', 'pm-bob', 'submit', { q0: ['1'] }), /请先回答全部问题/);
-            assert.match(await d.click('a', 'pm-bob', 'submit', { q0: '30 条', q1: 'page_size' }), /已提交/);
+            assert.match(
+              await d.click('a', 'pm-bob', 'submit', { q0: '30 条', q1: 'page_size', more: '顺便改标题' }),
+              /已提交/,
+            );
             await until('asks a single one', () => tasks().length === 3);
             await sessions.idle();
             assert.match(
               tasks()[2]?.prompt ?? '',
-              /- 每页几条？ \(in their own words\) 30 条\n- 叫什么名字？ .*page_size\n/,
+              /- 每页几条？ \(in their own words\) 30 条\n- 叫什么名字？ .*page_size\nBesides the questions, they said: 顺便改标题\n/,
             );
-            assert.match(said(d, 'a'), /pm-bob 回答了：「30 条」；「page_size」。/);
+            assert.match(said(d, 'a'), /pm-bob 回答了：「30 条」；「page_size」。另外补充：「顺便改标题」。/);
             assert.match(await d.click('a', 'qa-amy', 'submit', { q0: '都行' }), /仅 pm-bob 可以回答/);
             assert.match(await d.click('a', 'pm-bob', 'submit', { q0: ' ' }), /请先回答全部问题/);
             assert.match(await d.click('a', 'pm-bob', 'submit', { q0: '看屏幕高度' }), /已提交/);

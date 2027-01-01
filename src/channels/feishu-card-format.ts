@@ -7,7 +7,7 @@ import { buttonRow, type FeishuButton, opens, withPrimary } from './feishu-butto
 import { boxOf, formOf } from './feishu-form.ts';
 import { safeMarkdown } from './feishu-markdown.ts';
 import { isPlain } from './feishu-places.ts';
-import { literal, plain, small, strong, text } from './feishu-text.ts';
+import { literal, plain, small, smallText, strong, text } from './feishu-text.ts';
 
 export { safeMarkdown } from './feishu-markdown.ts';
 
@@ -28,7 +28,7 @@ const TEMPLATE: Record<CardTone, string> = {
 };
 
 const QUIET = { style: 'quiet' } as const;
-const ARROW = { tag: 'standard_icon', token: 'down-small-ccm_outlined' };
+const ARROW = { tag: 'standard_icon', token: 'down-small-ccm_outlined', color: 'grey' };
 /** The most characters in one collapsible panel. */
 const MAX_PANEL = 2000;
 const clip = (s: string) => (s.length > MAX_PANEL ? `${s.slice(0, MAX_PANEL)}…` : s);
@@ -175,7 +175,7 @@ export function renderCard(card: Card, o: CardPlace) {
           {
             tag: 'collapsible_panel',
             expanded: false,
-            header: { title: plain(p.title), icon: ARROW, icon_position: 'right', icon_expanded_angle: -180 },
+            header: { title: smallText(p.title), icon: ARROW, icon_position: 'right', icon_expanded_angle: -180 },
             elements: [
               ...(p.lines.length ? [p.code ? drawing(p, share) : small(body(p))] : []),
               ...buttonRow((p.buttons ?? []).map(button)),

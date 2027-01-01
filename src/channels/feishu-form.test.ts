@@ -27,13 +27,14 @@ const card: Card = {
       { name: 'q1', label: '补什么？', options: [{ label: '测试', value: '0' }], many: true, hint: '其他' },
       { name: 'q2', label: '叫什么？', options: [], hint: '填写' },
     ],
+    more: { name: 'more', label: '其他补充', hint: '选填' },
     submit: { label: '提交', value: 'submit', style: 'primary' },
   },
 };
 const place = { thread: 't', appLink: 'https://x', end: () => 0, stream: false };
 const elementsOf = (c: Card) => (renderCard(c, place).body as { elements: Element[] }).elements;
 
-test('the form is directly in the body below the answer; every question has a text box, which alone is enough', () => {
+test('the form is directly in the body below the answer; every question has a text box, which alone is enough; the one below them can stay empty', () => {
   const all = elementsOf(card);
   const at = all.findIndex((e) => e.tag === 'form');
   assert.ok(at > all.findIndex((e) => e.tag === 'markdown'));
@@ -46,6 +47,7 @@ test('the form is directly in the body below the answer; every question has a te
       ['multi_select_static', 'q1', false],
       ['input', 'q1_typed', false],
       ['input', 'q2_typed', true],
+      ['input', 'more_typed', false],
       ['button', 'submit', undefined],
     ],
   );

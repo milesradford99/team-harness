@@ -74,12 +74,13 @@ const SIGN: Record<CardTone, string> = { working: '⏳', waiting: '⏸', done: '
 const hint = (card: Card, b: CardButton) => tr`${b.label}: /click ${card.id} ${b.value}`;
 
 /** Each question with its options, and how to submit them all. */
-const formLines = (card: Card, { fields, submit }: CardForm): string[] => [
+const formLines = (card: Card, { fields, more, submit }: CardForm): string[] => [
   ...fields.flatMap((f) => [
     `${f.label}${f.many ? tr` (choose any number)` : ''}`,
     ...f.options.map((o) => `  ${f.name}=${o.value} ${o.label}${o.description ? ` · ${o.description}` : ''}`),
   ]),
-  `${hint(card, submit)} ${fields.map((f) => `${f.name}=… ${f.name}="…"`).join(' ')}`,
+  `${more.label}: ${more.name}="…"`,
+  `${hint(card, submit)} ${fields.map((f) => `${f.name}=… ${f.name}="…"`).join(' ')} ${more.name}="…"`,
 ];
 
 /** `q0=1 q1=0,2 q1="and this"` as what was chosen and typed in each field. */

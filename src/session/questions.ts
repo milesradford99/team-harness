@@ -21,6 +21,10 @@ const optionLine = (o: Question['options'][number]) => (o.description ? tr`${o.l
 const SUBMIT = 'submit';
 export const isAnswer = (button: string) => button === SUBMIT || /^pick:\d+:\d+$/.test(button);
 
+/** What is typed below all questions of a form. */
+const MORE = 'more';
+export const moreOf = ({ typed }: Pick<CardClick, 'typed'>): string => (typed?.[MORE] ?? '').trim();
+
 const nameOf = (i: number) => `q${i}`;
 const typeHint = (q: Question) => (q.options.length ? tr`Another answer` : tr`Type your answer`);
 
@@ -55,8 +59,13 @@ export function choicesOf({ questions }: Asking): Pick<Card, 'lines' | 'buttons'
       box: { name: nameOf(0), hint: typeHint(first), submit: SUBMIT },
       panels,
     };
+  const more = {
+    name: MORE,
+    label: tr`Anything else`,
+    hint: tr`Thoughts or requests besides the questions (optional)`,
+  };
   const submit = { label: tr`Submit`, value: SUBMIT, style: 'primary' as const };
-  return { lines: [], buttons: [], form: { fields: questions.map(fieldOf), submit }, panels };
+  return { lines: [], buttons: [], form: { fields: questions.map(fieldOf), more, submit }, panels };
 }
 
 /** titled: the title is at the very top with an answer in between, so a question with buttons is repeated next to them. */
@@ -89,22 +98,24 @@ export function answersOf(
 
 /** On the card, words are only a reminder of what was said, and four long ones would fill a screen. */
 const MAX_WORDS = 100;
+const short = (words: string) => (words.length > MAX_WORDS ? `${words.slice(0, MAX_WORDS)}…` : words);
 /** One answer as the card shows it; words are in quotation marks, so they do not look like an option. */
 export function answerLine({ chosen, words }: Answer): string {
-  const short = words.length > MAX_WORDS ? `${words.slice(0, MAX_WORDS)}…` : words;
   const all = chosen.join(tr`, `);
   if (!words) return all;
-  return all ? tr`${all} ("${short}")` : tr`"${short}"`;
+  return all ? tr`${all} ("${short(words)}")` : quoted(words);
 }
+export const quoted = (words: string): string => tr`"${short(words)}"`;
 
 const told = ({ chosen, words }: Answer) =>
   [chosen.join(tr`, `), words && `${chosen.length ? '(they added)' : '(in their own words)'} ${words}`]
     .filter(Boolean)
     .join(' ');
 
-export const answerPrompt = ({ questions }: Asking, answers: Answer[]): string =>
+export const answerPrompt = ({ questions }: Asking, answers: Answer[], more = ''): string =>
   [
     `The answer to the question${questions.length > 1 ? 's' : ''} you just asked:`,
     ...questions.map((q, i) => `- ${q.question} ${told(answers[i] as Answer)}`),
+    ...(more ? [`Besides the questions, they said: ${more}`] : []),
     'Continue with the original task.',
   ].join('\n');

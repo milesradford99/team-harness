@@ -4,10 +4,9 @@ export const plain = (content: string) => ({ tag: 'plain_text', content });
 
 export const text = (content: string) => ({ tag: 'div', text: plain(content) });
 
-export const small = (content: string) => ({
-  tag: 'div',
-  text: { ...plain(content), text_size: 'notation', text_color: 'grey' },
-});
+/** As the text of an element, such as the title of a panel. */
+export const smallText = (content: string) => ({ ...plain(content), text_size: 'notation', text_color: 'grey' });
+export const small = (content: string) => ({ tag: 'div', text: smallText(content) });
 
 /**
  * When text from the service goes into Markdown, characters that would turn into formatting, links or mentions are

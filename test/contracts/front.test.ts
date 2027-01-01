@@ -270,7 +270,7 @@ describe('both channels at once', { concurrency: true }, () => {
               async (r) => {
                 assert.match(
                   r.prompt,
-                  /<task_update>[\s\S]*查对账慢，查完就修[\s\S]*Status: 已完成\n笔记未能保存：暂时无法写入[^\n]*\nThe task's answer:\n没有索引\n<\/task_update>$/,
+                  /<task_update>[\s\S]*查对账慢，查完就修[\s\S]*Status: 已完成\n⚠️ 笔记未能保存：暂时无法写入[^\n]*\nThe task's answer:\n没有索引\n<\/task_update>$/,
                 );
                 await use(r, 'start_task', { title: '修对账慢', note: '原因是没有索引' });
                 return '原因是缺少索引，正在修。';

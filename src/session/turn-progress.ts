@@ -2,6 +2,7 @@
 import type { TurnEvent } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import type { TopicAccess } from './access.ts';
+import { warning } from './asides.ts';
 import type { Bots } from './bots.ts';
 import type { TopicNotes, TurnOutput } from './notes.ts';
 import { planLine } from './plan-line.ts';
@@ -42,11 +43,13 @@ export class TurnProgress {
 
   output(turn: Turn): TurnOutput {
     const set = (change: Parameters<Replies['update']>[1]) => this.#o.replies.update(turn.replyId, change);
+    const fact = (text: string) => set((v) => void (v.facts.includes(text) || v.facts.push(text)));
     return {
       now: (text) => set({ now: text }),
       answer: (text) => set({ answer: text }),
       fold: (panel) => set((v) => void v.folds.push(panel)),
-      fact: (text) => set((v) => void (v.facts.includes(text) || v.facts.push(text))),
+      fact,
+      warn: (text) => fact(warning(text)),
     };
   }
 
@@ -83,7 +86,7 @@ export class TurnProgress {
         side.mail.heard(ev.id);
         break;
       case 'notice':
-        out.fact(ev.text);
+        out.warn(ev.text);
         break;
       case 'progress':
         update((v) => {

@@ -44,6 +44,8 @@ export interface TurnOutput {
   answer(text: string): void;
   fold(panel: CardPanel): void;
   fact(text: string): void;
+  /** A fact saying that something did not work (asides.ts). */
+  warn(text: string): void;
 }
 
 /** How many characters of each answer the comparison shows at most. */
@@ -135,7 +137,7 @@ export class TopicNotes {
       const s = await book.open(this.#scope(turn));
       if (s.problem) {
         log(tr`Cannot connect to the Harness repository: ${s.problem}`);
-        out.fact(tr`Could not get the latest team rules and notes; using the version from the last sync.`);
+        out.warn(tr`Could not get the latest team rules and notes; using the version from the last sync.`);
       }
       this.#store.open(turn.threadKey, s.workspace, s.notes, prompt);
       state = this.#store.get(turn.threadKey) as TopicNoteState;
@@ -179,7 +181,7 @@ export class TopicNotes {
       this.#o.log(tr`Cannot save the notes: ${r.problem}`);
       // When the agent answers "noted", it has not been pushed yet; writing it as a fact lets the front read it as
       // well.
-      out.fact(
+      out.warn(
         tr`The note was not saved: the Harness repository cannot be written right now. This is retried the next time the bot is mentioned in this thread.`,
       );
     }
@@ -197,7 +199,7 @@ export class TopicNotes {
     );
     if (!wrote || this.#told.has(turn.threadKey)) return [];
     this.#told.add(turn.threadKey);
-    out.fact(
+    out.warn(
       tr`The note was not saved: this group can read sensitive repositories, and notes are not kept there so that nothing leaks.`,
     );
     return [];

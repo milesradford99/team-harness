@@ -37,13 +37,27 @@ function field(card: Card, f: CardField): object[] {
   ];
 }
 
-export const formOf = (card: Card, { fields, submit }: CardForm, callback: object): object => ({
+/** Longer than the others: what goes here is not an answer of a few words. */
+const more = ({ name, label, hint }: CardForm['more']) => [
+  strong(label),
+  {
+    ...input(hint),
+    name: `${name}${TYPED}`,
+    required: false,
+    input_type: 'multiline_text',
+    rows: 2,
+    auto_resize: true,
+  },
+];
+
+export const formOf = (card: Card, form: CardForm, callback: object): object => ({
   tag: 'form',
   name: 'form',
   vertical_spacing: '8px',
   elements: [
-    ...fields.flatMap((f) => field(card, f)),
-    { ...buttonOf({ ...submit, does: callback }), name: submit.value, form_action_type: 'submit' },
+    ...form.fields.flatMap((f) => field(card, f)),
+    ...more(form.more),
+    { ...buttonOf({ ...form.submit, does: callback }), name: form.submit.value, form_action_type: 'submit' },
   ],
 });
 

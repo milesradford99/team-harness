@@ -16,11 +16,13 @@ const card: Card = {
   },
 };
 
-/** Every text on the card with its size, in order; titles of panels are drawn by Feishu. */
+/** Every text on the card with its size, in order. */
 function sizes(c: Card): string[] {
   const found: string[] = [];
   JSON.stringify(renderCard(c, place).body, (_k, v) => {
     if (v?.tag === 'div') found.push(`${v.text.content} ${v.text.text_size ?? 'normal'}`);
+    const title = v?.tag === 'collapsible_panel' && v.header.title;
+    if (title) found.push(`${title.content} ${title.text_size ?? 'normal'}`);
     if (v?.tag === 'markdown') found.push(`${v.content} normal`);
     return v;
   });
@@ -32,6 +34,7 @@ it('what has to be read is normal, its heading bold; steps and what the service 
     'Done so far normal',
     '**Stopped** normal',
     'Read this normal',
+    'Progress notation',
     'step notation',
     'Stopped by Amy.\nResumed.\nQuota notation',
   ]);

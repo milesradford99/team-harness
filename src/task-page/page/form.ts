@@ -14,9 +14,11 @@ function isFilled(i: InboxItem, { fields }: CardForm): boolean {
 }
 /** Several questions, or one where more than one can be chosen: answer first, then submit them all. */
 export function formPart(i: InboxItem, form: CardForm): string {
-  const { fields, submit } = form;
+  const { fields, more, submit } = form;
   const { picked = {}, typed = {} } = filledOf(i);
   const title = lineOf(i);
+  const box = ({ name, hint }: { name: string; hint: string }) =>
+    `<textarea class="own" rows="1" data-own="${esc(name)}" data-id="${i.id}" placeholder="${esc(hint)}" aria-label="${esc(hint)}">${esc(typed[name] ?? '')}</textarea>`;
   const all = fields.map((f) => {
     const rows = f.options.map(({ label, value, description }) => {
       const on = !!picked[f.name]?.includes(value);
@@ -26,9 +28,9 @@ export function formPart(i: InboxItem, form: CardForm): string {
     });
     const name = f.label === title ? '' : `<p>${esc(f.label)}</p>`;
     const many = f.many ? `<small class="soft">${tr`More than one can be chosen`}</small>` : '';
-    return `<div class="ask" role="${f.many ? 'group' : 'radiogroup'}" aria-label="${esc(f.label)}">${name}${many}${rows.length ? `<div class="picks">${rows.join('')}</div>` : ''}<textarea class="own" rows="1" data-own="${esc(f.name)}" data-id="${i.id}" placeholder="${esc(f.hint)}" aria-label="${esc(f.hint)}">${esc(typed[f.name] ?? '')}</textarea></div>`;
+    return `<div class="ask" role="${f.many ? 'group' : 'radiogroup'}" aria-label="${esc(f.label)}">${name}${many}${rows.length ? `<div class="picks">${rows.join('')}</div>` : ''}${box(f)}</div>`;
   });
-  return `${all.join('')}<button class="b go" data-press="${esc(submit.value)}" data-id="${i.id}" ${isFilled(i, form) ? '' : 'disabled'}>${esc(submit.label)}</button>`;
+  return `${all.join('')}<div class="ask"><p>${esc(more.label)}</p>${box(more)}</div><button class="b go" data-press="${esc(submit.value)}" data-id="${i.id}" ${isFilled(i, form) ? '' : 'disabled'}>${esc(submit.label)}</button>`;
 }
 
 /** Words for a question. Redrawing would close the keyboard, so only the button next to it changes. */

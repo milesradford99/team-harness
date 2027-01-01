@@ -2,6 +2,7 @@
 // worked out from it. All pure functions.
 import type { Card, CardButton, CardPanel, PlanLimit, ThreadRef, TicketNotice } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
+import { warningsFirst } from './asides.ts';
 import { changeLink, DONE, firstLine, headline } from './headline.ts';
 import { type Asking, askingHead } from './questions.ts';
 import { doing, queuedLines } from './reply-busy.ts';
@@ -262,7 +263,7 @@ export function render(id: number, v: ReplyView, chat = false, whole = false): C
     ...(v.topics ? { topics: v.topics.filter((t) => t.thread.thread !== v.about?.thread.thread) } : {}),
     ...head,
     ...(answer ? { answer } : {}),
-    asides: [...(v.phase === 'refused' ? [] : v.facts.slice(told.facts)), ...asides],
+    asides: warningsFirst([...(v.phase === 'refused' ? [] : v.facts.slice(told.facts)), ...asides]),
     panels: [...panels, ...here, ...stepPanel(v, whole), ...v.folds],
     ...(link ? { link } : {}),
     ...noteOf(v, head),

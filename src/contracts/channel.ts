@@ -86,6 +86,8 @@ export interface CardField {
 /** Questions answered together: nothing happens until submit is clicked, and every field needs an answer (D-132). */
 export interface CardForm {
   fields: CardField[];
+  /** A text box below the questions for anything besides them; it can stay empty. */
+  more: { name: string; label: string; hint: string };
   submit: CardButton;
 }
 

@@ -84,7 +84,7 @@ export class TurnRunner {
     if (result.how === 'ok' && !signal.aborted) {
       // For one handed over by the front, the finished files are also sent in the main chat, so nobody has to look in
       // the thread.
-      for (const fact of await attachments.send(turn, signal, chatOf(turn))) out.fact(fact);
+      for (const fact of await attachments.send(turn, signal, chatOf(turn))) out.warn(fact);
     }
     if (topic?.recycled) store.setRecycled(turn.threadKey, undefined);
     return result;
@@ -104,14 +104,14 @@ export class TurnRunner {
     const executor = this.#o.bots.of(turn);
     const id = topic?.agentSessionId;
     if (id && topic.agent !== executor.agent) {
-      out.fact(tr`The agent was changed, so the earlier conversation cannot be continued; this is a new session.`);
+      out.warn(tr`The agent was changed, so the earlier conversation cannot be continued; this is a new session.`);
       return undefined;
     }
     const state = id && executor.transcript(turn.sessionKey, id);
     if (!id || state === 'ok') return id;
     if (state === 'changed')
       this.#o.log(tr`The history of session ${turn.sessionKey} was modified and is not used any more (${id})`);
-    out.fact(
+    out.warn(
       state === 'changed'
         ? tr`The record of the earlier conversation was modified. To be safe it is not used any more, and this is a new session.`
         : tr`The record of the earlier conversation was not found; this is a new session.`,

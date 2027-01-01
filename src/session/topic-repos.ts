@@ -2,6 +2,7 @@
 // it needs; the front gets the latest of all of them every turn.
 import type { AccessDesk, GroupKey, ResourceRef, SessionRepo } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
+import { warning } from './asides.ts';
 import type { Bots } from './bots.ts';
 import type { Replies } from './replies.ts';
 import type { SessionStore, Turn } from './store.ts';
@@ -56,7 +57,7 @@ export class TopicRepos {
     log(tr`Cannot fetch these repositories, so they were not prepared: ${failed.map(keyOf).join(tr`, `)}`);
     const names = failed.map((ref) => desk.nameOf(ref)).join(tr`, `);
     replies.update(turn.replyId, (v) =>
-      v.facts.push(tr`${names} cannot be read right now, so the answer may not include what is there.`),
+      v.facts.push(warning(tr`${names} cannot be read right now, so the answer may not include what is there.`)),
     );
   }
 

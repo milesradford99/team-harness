@@ -2,6 +2,7 @@
 // requester can ask again; the approvers' cards are replaced too.
 
 import { tr } from '../lang/index.ts';
+import { warning } from './asides.ts';
 import type { PrivateCards } from './private-cards.ts';
 import type { Replies } from './replies.ts';
 import type { Wait } from './reply-view.ts';
@@ -51,7 +52,7 @@ export class Expiry {
       if (!late.length) continue;
       replies.update(id, (v) => {
         v.waits = v.waits.filter((w) => !late.some((l) => l.id === w.id));
-        if (v.waits.length) v.facts.push(...late.map((w) => tr`${w.asked ?? w.title}: ${LAPSED}.`));
+        if (v.waits.length) v.facts.push(...late.map((w) => warning(tr`${w.asked ?? w.title}: ${LAPSED}.`)));
         else v.lapsed = LAPSED;
       });
       for (const w of late) follow(cards.replace(lapsedCard(w)));
