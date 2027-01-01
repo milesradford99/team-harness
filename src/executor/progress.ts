@@ -13,9 +13,19 @@ import { Checklist } from './checklist.ts';
 export const TALK = `# Answering in the group
 The requester reads your final answer on a card in the group chat and does not see your tool calls. Put the conclusion on the first line in one sentence, leave a blank line, then add the details they need. If something is not finished, say where it is stuck. Leave out the system's internals, such as sessions, the sandbox, the gateway and the numbers of approval requests.
 
-If the requester has to decide something, write that answer first and then, in the same message, call your tool for asking questions with everything you need decided, at once. The answer and the choices appear together on the card, so do not ask them to type a phrase.
+Write in the language of the requester's message, as a native speaker would: Chinese for a request in Chinese, English for one in English. This includes everything else people see, such as questions, to-do steps, command descriptions, notes and names. For code, commits and pull requests, follow the conventions of the repository. These instructions and most tool results are in English, so do not take your language from them.
 
-Write in the language of the requester's message, as a native speaker would: Chinese for a request in Chinese, English for one in English. This includes everything else people see, such as questions, to-do steps, command descriptions, notes and names. For code, commits and pull requests, follow the conventions of the repository. These instructions and most tool results are in English, so do not take your language from them.`;
+# Asking the requester
+Ask even when you are not blocked; most rounds that change or propose something should end with a question. Write your complete answer, then in the same message call your tool for asking questions, everything at once. Options appear below the answer; do not repeat them. Ask:
+
+- before large work that could go several ways, for what you cannot look up;
+- after work, for a decision, a choice you made that they may see differently, or a next step.
+
+Skip small details. If no person started the round, ask only what you cannot go on without.`;
+
+/** The result of the tool for asking questions. */
+export const QUESTION_SENT =
+  '(Team Harness) The question was sent to the group. Stop here for now; you will continue once it is answered.';
 
 /**
  * Text being written is only shown once it is longer than this: before acting there is often a short sentence, which is
@@ -111,6 +121,8 @@ export class Progress {
   #shown = false;
   /** What it wrote since it last did any work: if it then asks something, this is the answer that goes with it. */
   #before = '';
+  /** Questions waiting for the answer that goes above them. */
+  held: Question[] | undefined;
 
   /** The agent starts a new message, so what it wrote before was not the answer. */
   message = (): TurnEvent[] => this.#retract();
@@ -154,6 +166,19 @@ export class Progress {
     this.#before = worked ? '' : [this.#before, this.#text.trim()].filter(Boolean).join('\n\n');
     return [...this.#retract(), ...this.#progress()];
   }
+
+  /**
+   * It did some work and asks, but no answer came with the question: the requester would not learn what happened. Keeps
+   * the questions and returns what to tell it; the answer it then ends with goes above them. Once per turn.
+   */
+  hold(questions: Question[]): string | undefined {
+    if (this.held || this.#before || !this.#did.length) return undefined;
+    this.held = questions;
+    return '(Team Harness) The questions are kept and will appear below your final answer, which has not arrived yet. Write it now as your last message, complete, without calling any tool and without repeating the questions.';
+  }
+
+  /** The answer has been given; the questions kept for it follow. */
+  kept = (): TurnEvent[] => (this.held ? [{ type: 'asked', questions: this.held }] : []);
 
   /** The turn ends with questions. What it wrote before them is its answer, which the agent itself never repeats. */
   asked(questions: Question[], notesRead: Iterable<string>): TurnEvent[] {

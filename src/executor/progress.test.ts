@@ -125,4 +125,13 @@ test('the answer written before asking goes with the questions, unless work was 
   const work = call('b', 'Bash', { command: 'ls' });
   assert.deepEqual(replied([text('先看看。'), work, fresh, ask]), []);
   assert.deepEqual(replied([text('先看看。'), work, fresh, text('看完了。'), ask]), ['看完了。']);
+
+  const held = (messages: SDKMessage[]) => {
+    const p = new Progress();
+    for (const m of messages) readMessage(p, m);
+    return [p.hold([]), p.hold([])].map(Boolean);
+  };
+  assert.deepEqual(held([text('先看看。'), work, fresh, ask]), [true, false], 'kept once until the answer is there');
+  assert.deepEqual(held([work, fresh, text('看完了。'), ask]), [false, false]);
+  assert.deepEqual(held([ask]), [false, false], 'nothing done yet, so there is nothing to answer');
 });

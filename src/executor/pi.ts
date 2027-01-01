@@ -15,10 +15,10 @@ import { directEnv } from './direct-env.ts';
 import { missingGuide } from './missing-guide.ts';
 import { UNSEEN } from './no-images.ts';
 import { noteReads } from './note-reads.ts';
-import { ASK, ASK_TOOL, questionsOf } from './pi-ask.ts';
+import { ASK, ASK_TOOL, NO_QUESTION, questionsOf } from './pi-ask.ts';
 import { readPiLine } from './pi-record.ts';
 import { needProgram } from './programs.ts';
-import { Progress, plainError } from './progress.ts';
+import { Progress, plainError, QUESTION_SENT } from './progress.ts';
 import { REHEARSED_PROVIDER } from './rehearsal.ts';
 import { writeFile } from './safe-fs.ts';
 import { type ModelSpend, recordSpent } from './sdk-usage.ts';
@@ -205,18 +205,17 @@ class Listener {
   #ask(id: string, title: string) {
     if (title.startsWith(TOOL)) {
       const { name, input } = JSON.parse(title.slice(TOOL.length));
-      if (name === ASK) return this.#answer(id, this.#question(input));
+      if (name === ASK) return this.#answer(id, this.#question(questionsOf(input)));
       void callTool(this.#tools, name, input).then((r) =>
         this.#answer(id, r.images?.length ? `${PICTURES}${JSON.stringify(r)}` : `${r.failed ? FAILED : ''}${r.text}`),
       );
     } else this.#answer(id, title === 'team-harness:denials' ? (takeDenials(this.#denials) ?? '') : '');
   }
 
-  #question(input: Record<string, unknown>): string {
-    const questions = questionsOf(input);
-    if (!questions.length) return 'There is no question to show. Check the format of questions.';
-    this.asked = questions;
-    return '(Team Harness) The question was sent to the group. Stop here for now; you will continue once it is answered.';
+  #question(questions: Question[]): string {
+    const kept = questions.length ? this.progress.hold(questions) : NO_QUESTION;
+    if (!kept) this.asked = questions;
+    return kept ?? QUESTION_SENT;
   }
 
   #update(u: { type: string; delta?: string }): TurnEvent[] {
@@ -291,6 +290,7 @@ async function* run(job: TurnJob): AsyncGenerator<TurnEvent, Ended> {
   if (failed) return { type: 'ended', sessionId, outcome: 'error', ...failed };
   const text = heard.last ? textOf(heard.last) : '';
   if (text.trim()) yield { type: 'reply', text, notesRead: [...heard.notesRead] };
+  yield* heard.progress.kept();
   return { type: 'ended', sessionId, outcome: 'ok' };
 }
 
