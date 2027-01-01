@@ -27,7 +27,7 @@ When a session starts, the team's rules, skills and notes from the Harness repos
 
 There can be several **bots**, each with its own Feishu app, agent, model and run mode, with separate conversations and keys ([D-88](../decisions/bots.md), INV-19). There are two run modes. The default is the sandbox, which this page describes. [Direct mode](../guides/direct.en.md) has everything the sandbox has plus this machine, and is only for people who are authorized ([D-86](../decisions/bots.md)).
 
-**Security goal**: credentials do not enter the sandbox, and nothing can be written without access. The remaining risks are written down and accepted ([D-38](../decisions/security.md)). Threats, the path of a request and the trade-offs are in [sandbox and gateway](security.en.md). Which branch can be pushed to is governed by the protection rules of the code platform.
+**Security goal**: credentials do not enter the sandbox, and nothing can be written without access. The remaining risks are written down and accepted ([D-38](../decisions/security.md)). Threats, the path of a request and the trade-offs are in [sandbox and gateway](security.en.md). How threads are kept apart, where data is stored and how long it is kept are in [sessions and storage](sessions.en.md). Which branch can be pushed to is governed by the protection rules of the code platform.
 
 **Where checks happen:**
 
@@ -79,4 +79,4 @@ There can be several **bots**, each with its own Feishu app, agent, model and ru
 | An injection encodes what the agent read into allowed read requests (public websites can be read by default, so it can go to any public host); web search terms go to the model provider; allowed hosts that fetch on request, such as the Go module proxy, can act as relays | Accepted (D-38, D-60). Groups that can read sensitive resources only get the built-in sites and cannot search the web |
 | Whoever takes over the machine of the service has every credential | A dedicated account per system, with the least access possible; extra conditions where only an administrator account is available (D-57). Only the system account of the service can read the credential file (D-62). Agents are in the sandbox and cannot read it. Long-term access granted to a person expires after 90 days |
 
-<!-- English version of docs/architecture/README.md at b37e4d08745d -->
+<!-- English version of docs/architecture/README.md at 935bac598319 -->

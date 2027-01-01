@@ -3,7 +3,7 @@
   Source of the diagrams in the README, docs/architecture/ and docs/guides/, in both languages, light and dark.
   Render them again with render.sh in this directory after changing this file, and check that the alt texts still match.
 
-  Open with #diagram,language,theme: how, architecture, modules, security, isolation or commands; en or zh; light or dark.
+  Open with #diagram,language,theme: how, architecture, modules, security, isolation, commands or lifecycle; en or zh; light or dark.
   Boxes are placed by hand: x, y, width, height. Icons: Lucide (ISC), see THIRD_PARTY_LICENSES.md.
 -->
 <meta charset="utf-8">
@@ -286,7 +286,30 @@
     return 376;
   };
 
-  const height = { how, architecture, modules, security, isolation, commands }[name]();
+  const lifecycle = () => {
+    box(24, 24, 164, 208, head('chat', 'violet', t('New thread', '新话题')) + text(
+      t('A directory of its own', '建立自己的目录'), t('Rules, skills and notes are put in', '放入规则、技能和笔记'), t('The latest shared environment is chosen', '选定最新的共用环境')));
+    box(236, 24, 204, 208, head('bot', 'blue', t('A turn runs', '执行一轮')) + text(
+      t('One process, which ends with the turn', '一个进程，结束就退出'), t('One at a time in a thread, threads side by side', '同一话题依次执行，不同话题并行'))
+      + chip('clock', 'gray', t('Service restarted: continues by itself', '服务重启：自动接着做')), 'key');
+    box(548, 24, 168, 208, head('clock', 'gray', t('Idle', '闲置')) + text(
+      t('No process, everything is on disk', '没有进程，内容在磁盘')) + chip('folder', 'gray', t('After 7 days: attachments are deleted', '满 7 天：删除收发的附件')));
+    box(792, 24, 144, 208, head('warn', 'amber', t('Recycled', '回收')) + text(
+      t('Working files and installed software are deleted', '删除工作目录、主目录和安装的软件')) + chip('branch', 'green', t('Not if code is not pushed', '有未推送的代码时不回收')));
+    wire([[188, 128], [236, 128]]);
+    wire([[440, 92], [548, 92]]); label(494, 92, t('turn ends', '一轮结束'));
+    wire([[548, 164], [440, 164]], { color: 'blue' }); label(494, 164, t('new message', '有新消息'));
+    wire([[716, 128], [792, 128]], { color: 'amber' }); label(752, 128, t('30 days', '30 天'));
+    wire([[864, 232], [864, 272], [338, 272], [338, 232]], { color: 'blue' });
+    label(600, 272, t('used again: latest code and environment, the same conversation', '再次使用：重新准备最新的代码和环境，接着原来的对话'));
+    frame(24, 312, 912, 92, t('Kept throughout', '始终保留'), t('not deleted by recycling', '回收不会删除'));
+    row(44, 348, 270, 'chat', t('Conversation', '对话记录'), t('What the agent said and did', '智能体说过和做过的'));
+    row(350, 348, 270, 'book', t('Notes', '笔记'), t('What the team taught it', '团队教给它的'));
+    row(656, 348, 270, 'server', t('Records in the database', '数据库中的记录'), t('Tasks, approvals, audit, usage', '任务、审批、审计、用量'));
+    return 428;
+  };
+
+  const height = { how, architecture, modules, security, isolation, commands, lifecycle }[name]();
   const markers = ['wire', 'blue', 'amber', 'green', 'teal'].map((c) => `<marker id="${c}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--${c})"/></marker>`).join('');
   document.body.innerHTML = `<div id="stage" style="height:${height}px">${html}<svg id="wires" width="960" height="${height}"><defs>${markers}</defs>${wires}</svg></div>`;
   // Labels go above the lines.
