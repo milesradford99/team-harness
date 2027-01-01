@@ -64,10 +64,17 @@ describe('both channels at once', { concurrency: true }, () => {
           const again = await ask('bug-b');
           assert.deepEqual([again.prompt, again.supplement], ['在吗', edited.supplement]);
           assert.equal((await ask('dm:pm-bob')).supplement, '', 'private chats have none');
-          db.exec("UPDATE topics SET supplement_json = json_set(supplement_json, '$.at', 0)");
+          db.exec(
+            "UPDATE topics SET supplement_json = json_set(supplement_json, '$.at', supplement_json ->> '$.at' - 7200000)",
+          );
           const cold = await ask('bug-b');
           assert.match(cold.supplement, /周四也不发版/, 'the cache is gone, so the prompt is renewed');
           assert.equal(cold.prompt, '在吗');
+          d.supplement('改为周三');
+          db.exec('UPDATE topics SET claude_session_id = NULL');
+          const anew = await ask('bug-b');
+          assert.match(anew.supplement, /改为周三/, 'the session could not be resumed, so this is a new one');
+          assert.doesNotMatch(anew.prompt, /have changed/);
           d.supplement('');
           assert.match((await ask('bug-b')).prompt, /were removed/);
           assert.equal((await ask('bug-b')).prompt, '在吗');
