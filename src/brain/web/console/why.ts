@@ -13,12 +13,12 @@ import {
   grantsOn,
   historyOf,
   isGroup,
-  keyOf,
   type Member,
   membersOf,
   type Resource,
   resourcesOf,
   turnsOf,
+  useOf,
 } from '../data.ts';
 import { groupsOf, openButton, openedIn } from '../groups-list.ts';
 import { type Html, html, trHtml, when } from '../html.ts';
@@ -50,10 +50,10 @@ interface Asked {
 const go = (href: string, text: string) => html`<a class="btn quiet mini" href="${href}">${text}</a>`;
 const toPerson = (m: Member) => `people/${encodeURIComponent(m.key)}`;
 
-function botWorks(w: Web, turns: PastTurn[], { bot }: Asked): Finding {
+function botWorks(w: Web, { bot }: Asked): Finding {
   const name = tr`The bot "${botTitle(w, bot)}"`;
   const page = `bots/${bot ?? FIRST}`;
-  const locked = lockedOut(w, turns).find((x) => x.bot === bot);
+  const locked = lockedOut(w).find((x) => x.bot === bot);
   if (locked)
     return {
       how: 'no',
@@ -165,10 +165,10 @@ function writes(w: Web, names: Names, { m, direct, repo }: Asked): Finding | und
 
 const FAILED = ['failed', 'rejected', 'interrupted'];
 
-function lastOf(turns: PastTurn[], { m, bot, group }: Asked): PastTurn | undefined {
-  return turns.find(
-    (t) => keyOf(t.commander) === m.key && t.bot === bot && (group ? t.group === group : !isGroup(t.group)),
-  );
+function lastOf(w: Web, { m, bot, group }: Asked): PastTurn | undefined {
+  const of = { person: m.key, bot: bot ?? '' };
+  if (group) return turnsOf(w, { ...of, group, limit: 1 })[0];
+  return turnsOf(w, of).find((t) => !isGroup(t.group));
 }
 
 function last(w: Web, mine: PastTurn | undefined, { m }: Asked): Html {
@@ -192,15 +192,11 @@ function last(w: Web, mine: PastTurn | undefined, { m }: Asked): Html {
 
 const LAMP = { ok: 'ok', ask: 'warn', no: 'bad' } as const;
 
-function answer(w: Web, turns: PastTurn[], names: Names, a: Asked): Html {
-  const list = [
-    botWorks(w, turns, a),
-    mayUse(a),
-    placeWorks(w, names, a),
-    reads(w, names, a),
-    writes(w, names, a),
-  ].filter((f) => f !== undefined);
-  const mine = lastOf(turns, a);
+function answer(w: Web, names: Names, a: Asked): Html {
+  const list = [botWorks(w, a), mayUse(a), placeWorks(w, names, a), reads(w, names, a), writes(w, names, a)].filter(
+    (f) => f !== undefined,
+  );
+  const mine = lastOf(w, a);
   // With all access right the task may still fail: do not just say it can be used.
   const failed = mine && FAILED.includes(mine.status) && tr`the last task was not completed; see below for the reason.`;
   const no = list.filter((f) => f.how === 'no');
@@ -230,9 +226,9 @@ const isExternal = (w: Web, group: string): Promise<boolean> =>
   );
 
 export const whyPage: View = async (w, { q }): Promise<Screen> => {
-  const turns = turnsOf(w);
-  const names = new Names(w, turns);
-  const members = membersOf(w, turns);
+  const use = useOf(w);
+  const names = new Names(w, use);
+  const members = membersOf(w, use);
   const bots = botsOf(w);
   const repos = resourcesOf(w).filter((r) => !r.id.endsWith('/*'));
   const get = (k: string) => q.get(k)?.trim() ?? '';
@@ -240,7 +236,7 @@ export const whyPage: View = async (w, { q }): Promise<Screen> => {
   const b = bots.find((x) => (x.id ?? FIRST) === get('bot')) ?? bots[0];
   const known = new Set(
     [
-      ...turns.map((t) => t.group),
+      ...use.map((u) => u.group),
       ...historyOf(w)
         .known()
         .map((k) => k.key),
@@ -284,6 +280,6 @@ export const whyPage: View = async (w, { q }): Promise<Screen> => {
           repos.map((r) => [r.id, r.id]),
           asked?.repo?.id ?? '',
         ),
-    )}${asked ? answer(w, turns, names, asked) : card(tr`Result`, empty(tr`The result is shown once you choose a member`, tr`It checks the service, the bot, the authorization, the group and the repository one after the other.`))}`,
+    )}${asked ? answer(w, names, asked) : card(tr`Result`, empty(tr`The result is shown once you choose a member`, tr`It checks the service, the bot, the authorization, the group and the repository one after the other.`))}`,
   };
 };

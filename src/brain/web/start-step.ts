@@ -116,7 +116,7 @@ const SAY: Partial<Record<PastTurn['status'], (t: PastTurn) => Html>> = {
 export const tell = (t: PastTurn): Html | undefined => SAY[t.status]?.(t);
 
 function first(w: Web): Html {
-  const [t] = turnsOf(w);
+  const [t] = turnsOf(w, { limit: 1 });
   if (!t) {
     return html`${waiting(tr`Waiting for the first task`)}${more(tr`Nothing happens after sending`, html`<ul class="dots"><li>${trHtml`Make sure you <b>chose the bot from the list</b>; typing the @ name by hand does not work.`}</li><li>${tr`If you sent it in another group, make sure that group is enabled under "Use another group".`}</li><li>${trHtml`Check the permissions and events in the step for <a href="guide/feishu">Feishu</a>.`}</li></ul>`)}`;
   }
@@ -131,7 +131,7 @@ function complete(w: Web) {
 
 /** The first answer completes the installation, no further click is needed. */
 export const firstAsk: Part = (w) => {
-  if (!finished(w) && !turnsOf(w).some((t) => t.status === 'done')) return first(w);
+  if (!finished(w) && !turnsOf(w, { status: ['done'], limit: 1 }).length) return first(w);
   complete(w);
   return { go: 'tour', good: tr`The installation is complete, and the bot has answered its first question.` };
 };

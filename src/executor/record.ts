@@ -11,7 +11,7 @@ import { type Kept, keptRecords } from './past.ts';
 import type { RecordEntry, RecordPiece, ToolEntry } from './record-types.ts';
 import { readRegular } from './safe-fs.ts';
 import { sessionPaths } from './session-dir.ts';
-import { checkTranscript, filesIn, locate, type Records, sealedId, transcriptsIn } from './transcript.ts';
+import { checkTranscript, filesIn, locate, type Records, sealedId, sealedSize, transcriptsIn } from './transcript.ts';
 
 /** Anything larger is not read: the whole file has to fit in memory, and the page could not be opened anyway. */
 const MAX_BYTES = 64 * 1024 * 1024;
@@ -138,6 +138,19 @@ function sources({ agent, direct }: RecordOptions, { config }: Kept, sessionId: 
 function changed(all: Source[], place: Kept, sessionId: string | undefined): boolean {
   const s = sessionId && all.find((x) => x.records.isFile(x.file, sessionId));
   return !!s && checkTranscript(s.records, place, sessionId as string) === 'changed';
+}
+
+/**
+ * Only what the running turn has added, for a page that asks every few seconds: a long session has tens of megabytes
+ * before that. A system prompt recorded again without a change shows here too, as there is nothing to compare it with.
+ */
+export function readRunning(o: RecordOptions, { key, sessionId }: SessionRef): RecordEntry[] {
+  const now = sessionPaths(o.dataDir, key);
+  const at = sources(o, now, sessionId).find((x) => sessionId && x.records.isFile(x.file, sessionId));
+  if (!at || !sessionId) return [];
+  const from = sealedSize(now, sessionId, at.file);
+  const text = readRegular(join(at.records.root, at.file), MAX_BYTES, from);
+  return text === undefined ? [] : entriesOf(at.agent, at.records, at.file, text);
 }
 
 export function readRecord(o: RecordOptions, { key, sessionId, threadKey }: SessionRef): SessionRecord {

@@ -14,7 +14,7 @@ export type { Spent } from './plan.ts';
 export { reportWithoutNetwork } from './programs.ts';
 export { AUTH_SAID, outageOf, plainError } from './progress.ts';
 export { hasPushed } from './pushed.ts';
-export { type RecordOptions, readRecord, type SessionRecord } from './record.ts';
+export { type RecordOptions, readRecord, readRunning, type SessionRecord } from './record.ts';
 export type { RecordEntry, ToolEntry } from './record-types.ts';
 export { emptyTrash, isOurs, retire } from './recycle.ts';
 export { byModel, type SdkTurnUsage, sdkUsage } from './sdk-usage.ts';

@@ -5,7 +5,7 @@ import type { TurnUsage } from '../../usage.ts';
 import { hitRate, perModel } from '../../usage.ts';
 import { botsOf, botTitle } from '../bots.ts';
 import { type Screen, settingsOf, type View } from '../context.ts';
-import { DAY, FIRST, pricesFile, turnsOf, usageOf } from '../data.ts';
+import { DAY, FIRST, pricesFile, usageOf } from '../data.ts';
 import { day, type Html, html, table, trHtml } from '../html.ts';
 import { copy, more } from '../ui.ts';
 import { bars } from './chart.ts';
@@ -76,9 +76,8 @@ const RANGES: [string, string][] = [
 
 export const usagePage: View = (w, { q }): Screen => {
   const days = Number(q.get('days')) || 30;
-  const since = new Date(Date.now() - days * DAY).toISOString();
-  const list = usageOf(w).filter((t) => t.at >= since);
-  const names = new Names(w, turnsOf(w));
+  const list = usageOf(w, { since: Date.now() - days * DAY });
+  const names = new Names(w);
   const all = total(list);
   const byDate = [...list].sort((a, b) => b.at.localeCompare(a.at));
   const byDay = Map.groupBy(list, (t) => day(t.at));

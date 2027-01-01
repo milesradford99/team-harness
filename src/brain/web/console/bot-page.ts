@@ -8,7 +8,7 @@ import { accountUsers } from '../accounts.ts';
 import { anyIn, anyOf, hrefOf, runOf, tryRun } from '../bot-edit.ts';
 import { botIn, botsOf, botTitle, dropBot, GONE } from '../bots.ts';
 import { type Act, type Part, type Screen, settingsOf, type View, type Web } from '../context.ts';
-import { activity, FIRST, turnsOf } from '../data.ts';
+import { activity, FIRST, useOf } from '../data.ts';
 import { movedNote, officeOf, progress, reportOf } from '../feishu-link.ts';
 import { reportRows } from '../feishu-step.ts';
 import { enter, groupsOf, type Lost, type Presence } from '../groups-list.ts';
@@ -216,7 +216,7 @@ export const botPage: View = (w, v): Screen | undefined => {
   const title = botTitle(w, b.id);
   const one = doing(w, b, v);
   if (one) return { ...one, at: 'bots', up: [here, title] };
-  const used = activity(turnsOf(w), (t) => t.bot ?? '').get(b.id ?? '');
+  const used = activity(useOf(w), (u) => u.bot ?? '').get(b.id ?? '');
   const drop =
     b.id &&
     careful(

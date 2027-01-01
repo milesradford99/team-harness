@@ -45,14 +45,14 @@ const took = ({ startedAt, endedAt }: Run) => {
 
 /** The turn of each run and what its whole thread cost. */
 function costs(w: Web, runs: Run[]) {
-  const turns = turnsOf(w);
-  const usage = new Map(usageOf(w).map((u) => [u.turnId, u]));
+  const turns = new Map(turnsOf(w, { ids: runs.flatMap((r) => r.turnId ?? []) }).map((t) => [t.id, t]));
+  const sessionKeys = [...turns.values()].map((t) => t.sessionKey);
+  const usage = Map.groupBy(usageOf(w, { sessionKeys }), (u) => u.sessionKey);
   const of = new Map<number, { turn: PastTurn; cost: number | undefined; currency: string }>();
   for (const r of runs) {
-    const turn = turns.find((t) => t.id === r.turnId);
+    const turn = turns.get(r.turnId ?? 0);
     if (!turn) continue;
-    const spent = turns.filter((t) => t.sessionKey === turn.sessionKey).flatMap((t) => usage.get(t.id) ?? []);
-    const known = spent.filter((u) => u.cost !== undefined);
+    const known = (usage.get(turn.sessionKey) ?? []).filter((u) => u.cost !== undefined);
     const cost = known.length ? known.reduce((n, u) => n + (u.cost ?? 0), 0) : undefined;
     of.set(r.id, { turn, cost, currency: known[0]?.currency ?? '' });
   }
@@ -158,7 +158,7 @@ export const schedulePage: View = (w, { rest = '' }): Screen | undefined => {
   const store = schedulesOf(w);
   const s = /^\d+$/.test(rest) ? store.get(Number(rest)) : undefined;
   if (!s) return undefined;
-  const names = new Names(w, turnsOf(w));
+  const names = new Names(w);
   const runs = store.runs(s.id, 200);
   const spent = costs(w, runs);
   const spec = specOf(s);

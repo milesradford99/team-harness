@@ -28,7 +28,7 @@ function told(w: Web, now: Applied): Pick<Reply, 'good' | 'bad'> {
   const done = finished(w);
   if (now.state === 'off') return done ? { good: tr`This takes effect when the service starts.` } : {};
   if (now.state === 'ok') {
-    const busy = turnsOf(w).some((t) => t.status === 'running');
+    const busy = turnsOf(w, { status: ['running'], limit: 1 }).length > 0;
     return { good: tr`The changes are in effect${busy ? tr`; running tasks still use the previous settings` : ''}.` };
   }
   if (done) return {};

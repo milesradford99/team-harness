@@ -54,6 +54,8 @@ export function migrate(db: DatabaseSync) {
   `);
   addColumns(db, 'topics', Object.fromEntries(TOPIC_COLUMNS.map((c) => [c, 'TEXT'])));
   addColumns(db, 'turns', TURN_COLUMNS);
+  // The card of a request is made from all of its turns.
+  db.exec('CREATE INDEX IF NOT EXISTS turns_by_reply ON turns (reply_id)');
 }
 
 /** Columns added later; added to old data directories that lack them. */
