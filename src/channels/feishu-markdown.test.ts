@@ -84,6 +84,9 @@ describe('lifting fenced code blocks for Feishu', () => {
     const input = ['> 说明：', '> ```sh', '> echo hi', '> ```', '> 后续引用'].join('\n');
     const expected = ['> 说明：', '', '```sh', 'echo hi', '```', '', '> 后续引用'].join('\n');
     assert.equal(safeMarkdown(input), expected);
+
+    const nested = ['> > 说明：', '> >   ```sh', '> >   echo hi', '> >     indented', '> >   ```'].join('\n');
+    assert.equal(safeMarkdown(nested), ['> > 说明：', '', '```sh', 'echo hi', '  indented', '```'].join('\n'));
   });
 
   it('leaves top-level code blocks and nested backtick examples untouched', () => {
@@ -147,7 +150,7 @@ describe('bold flanking around punctuation', () => {
 describe('card escaping and post overflow messages', () => {
   it('escapes tags and converts images outside code, while preserving them inside lifted code blocks', () => {
     const input = [
-      '请看 ![图](https://a/b.png) 和 ![](https://a/c.png) 以及 <at id=all></at> 与 `<b>`',
+      '请看 ![图](https://a/b.png) 和 ![](https://a/c.png) 以及 <at id=all></at> 与 `<b>` 和 ``<i>``',
       '1. 示例：',
       '   ```html',
       '   <at id=all></at>',
@@ -159,6 +162,7 @@ describe('card escaping and post overflow messages', () => {
     assert.match(out, /\[[^\]]+\]\(https:\/\/a\/c\.png\)/);
     assert.match(out, /&#60;at id=all>&#60;\/at>/);
     assert.match(out, /`<b>`/);
+    assert.match(out, /``<i>``/);
     assert.match(out, /\n```html\n<at id=all><\/at>\n!\[raw\]\(https:\/\/a\/d\.png\)\n```$/);
   });
 

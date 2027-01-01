@@ -44,16 +44,16 @@ function stripIndent(line: string, max: number): string {
 
 function stripContainer(line: string, prefix: string): string {
   if (!prefix) return line;
-  if (!prefix.includes('>')) return stripIndent(line, indentWidth(prefix));
-  const quotes = (prefix.match(/>/g) ?? []).length;
   let rest = line;
-  for (let i = 0; i < quotes; i++) {
-    const m = QUOTE_STEP.exec(rest);
-    if (!m) break;
-    rest = rest.slice(m[0].length);
+  let left = prefix;
+  while (left.includes('>')) {
+    const pm = QUOTE_STEP.exec(left);
+    if (!pm) break;
+    left = left.slice(pm[0].length);
+    const lm = QUOTE_STEP.exec(rest);
+    if (lm) rest = rest.slice(lm[0].length);
   }
-  const tail = prefix.slice(prefix.lastIndexOf('>') + 1).replace(/^[ \t]?/, '');
-  return stripIndent(rest, indentWidth(tail));
+  return stripIndent(rest, indentWidth(left));
 }
 
 function parseOpenFence(line: string) {
@@ -65,7 +65,7 @@ function parseOpenFence(line: string) {
   return { prefix, char: fence[0] ?? '`', len: fence.length, fence, info };
 }
 
-function matchCloseFence(stripped: string, fence: Fence): string | undefined {
+function closeFence(stripped: string, fence: Fence): string | undefined {
   const m = CLOSE_FENCE.exec(stripped);
   const run = m?.[1];
   return run && run[0] === fence.char && run.length >= fence.len ? run : undefined;
@@ -93,7 +93,7 @@ function stepInFence(state: SplitState, line: string, nextLine: string | undefin
   const fence = state.fence;
   if (!fence) return;
   const stripped = stripContainer(line, fence.prefix);
-  const closed = matchCloseFence(stripped, fence);
+  const closed = closeFence(stripped, fence);
   if (!closed) {
     pushLine(state.blocks, fence.prefix ? stripped : line, true);
     return;
@@ -244,30 +244,42 @@ function fixBoldLine(line: string): string {
   return out;
 }
 
-function escapeCardText(text: string): string {
-  return text
-    .split(/(`[^`\n]*`)/)
-    .map((part, i) =>
-      i % 2
-        ? part
-        : part.replace(/!\[([^\]]*)\]\(/g, (_, alt) => `[${alt || tr`image`}](`).replace(/<(?=[a-z/])/gi, '&#60;'),
-    )
-    .join('');
+const escapePlain = (s: string) =>
+  s.replace(/!\[([^\]]*)\]\(/g, (_, alt) => `[${alt || tr`image`}](`).replace(/<(?=[a-z/])/gi, '&#60;');
+
+function escapeCardLine(line: string): string {
+  let out = '';
+  let i = 0;
+  let plainStart = 0;
+  while (i < line.length) {
+    if (line[i] !== '`') {
+      i += 1;
+      continue;
+    }
+    const end = endOfCodeSpan(line, i);
+    if (end !== undefined) {
+      out += escapePlain(line.slice(plainStart, i)) + line.slice(i, end);
+      i = end;
+      plainStart = end;
+    } else {
+      i += countRun(line, i, '`');
+    }
+  }
+  return out + escapePlain(line.slice(plainStart));
+}
+
+function normalize(md: string, escapeCard: boolean): string {
+  const processLine = escapeCard ? (line: string) => fixBoldLine(escapeCardLine(line)) : fixBoldLine;
+  return splitBlocks(md)
+    .map((b) => (b.code ? b.text : b.text.split('\n').map(processLine).join('\n')))
+    .join('\n');
 }
 
 /** Normalizes Markdown for Feishu (both card markdown elements and post `md` nodes). */
-export function feishuMarkdown(md: string): string {
-  return splitBlocks(md)
-    .map((b) => (b.code ? b.text : b.text.split('\n').map(fixBoldLine).join('\n')))
-    .join('\n');
-}
+export const feishuMarkdown = (md: string) => normalize(md, false);
 
 /**
  * Prepares Markdown for a Feishu card element: lifts indented code blocks, fixes bold flanking around punctuation,
  * turns images into links (Feishu only shows uploaded images) and escapes angle-bracket tags outside code.
  */
-export function safeMarkdown(md: string): string {
-  return splitBlocks(md)
-    .map((b) => (b.code ? b.text : escapeCardText(b.text).split('\n').map(fixBoldLine).join('\n')))
-    .join('\n');
-}
+export const safeMarkdown = (md: string) => normalize(md, true);
