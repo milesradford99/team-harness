@@ -354,6 +354,7 @@
   "Thread": "话题",
   "Requester": "发起人",
   "Example group": "示例群",
+  "(An example. The instructions each group wrote for itself go here.)": "（示例：这里是各群自己写的补充提示词。）",
   "There are no attachments": "没有附件",
   "No network access while capturing prompts": "抓提示词时不访问网络",
   "The agent sent no request within {0} seconds": "智能体 {0} 秒内没有发出请求",

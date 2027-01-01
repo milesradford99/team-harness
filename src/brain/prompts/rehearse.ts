@@ -58,6 +58,7 @@ function silentChannel(): ChannelAdapter {
     open: async ({ space }) => ({ space, thread: 'task' }),
     link: () => undefined,
     space: async () => ({ name: tr`Example group`, external: false, members: [ME] }),
+    supplement: async () => tr`(An example. The instructions each group wrote for itself go here.)`,
     history: async () => none,
     earlier: async () => ({ messages: [], next: undefined }),
     download: () => Promise.reject(new Error(tr`There are no attachments`)),

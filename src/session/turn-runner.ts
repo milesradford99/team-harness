@@ -63,17 +63,18 @@ export class TurnRunner {
       sessionKey: turn.sessionKey,
       turnId: turn.id,
       commander: turn.commander,
-      prompt: input.text,
       signal,
       ...(resume && { resume }),
       ...(computer && { computer }),
       ...(model && { model }),
       ...given,
+      ...(input.system && { supplement: input.system }),
+      prompt: input.news + input.text,
     });
     const result = await this.#progress.follow(turn, events, out, role ?? (schedules.quiet(turn) ? SAYS : undefined));
     // This turn has given the context to the agent, and the next one reads on from here. It does not move on if the
     // service crashes midway or it fails before starting: better twice in the next turn than never.
-    if (!result.unread) store.setHistoryCursor(turn.threadKey, input.cursor);
+    if (!result.unread) store.setGiven(turn.threadKey, input.cursor, input.given);
     // In a turn that failed or was stopped, files may be half written.
     if (result.how === 'ok' && !signal.aborted) {
       // For one handed over by the front, the finished files are also sent in the main chat, so nobody has to look in

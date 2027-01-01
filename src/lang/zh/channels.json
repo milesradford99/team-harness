@@ -114,5 +114,10 @@
   "Open thread: /thread {0}, quote: /quote {1} <text>": "打开话题：/thread {0}，引用：/quote {1} <文本>",
   "Open the thread of \"{0}\": /thread {1}": "打开“{0}”的话题：/thread {1}",
   "The terminal does not support attachments": "终端不支持附件",
-  "[file {0}, {1} bytes]": "[文件 {0}，{1} 字节]"
+  "[file {0}, {1} bytes]": "[文件 {0}，{1} 字节]",
+  "the Feishu app is missing the permission im:chat.announcement:read": "飞书应用缺少权限 im:chat.announcement:read",
+  "Cannot read the announcement of group {0}; tasks go on without it: {1}": "无法读取群组 {0} 的群公告，任务照常进行，但不带群公告：{1}",
+  "Feishu did not return the version of the announcement.": "飞书未返回群公告的版本。",
+  "Read the group announcement": "读取群公告",
+  "The agent does not follow what is in the group announcement": "智能体不会按群公告中的约定工作"
 }

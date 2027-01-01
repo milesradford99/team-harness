@@ -47,6 +47,12 @@ export const FEISHU_NEEDS: FeishuNeed[] = [
     without: tr`Some members are shown only as "User", and admins cannot be chosen by name`,
   },
   {
+    scope: 'im:chat.announcement:read',
+    what: tr`Read the group announcement`,
+    without: tr`The agent does not follow what is in the group announcement`,
+    must: true,
+  },
+  {
     scope: 'im:message.group_msg',
     what: tr`Read the discussion before the bot was mentioned`,
     without: tr`The agent only sees the message that mentions the bot, without context`,

@@ -187,6 +187,7 @@ export function createFeishuBots(o: FeishuBotsOptions): FeishuChannels {
     open: async (card, text) => of(card.bot).open(card, text),
     link: (t) => first.app.link(t),
     space: async (space, bot) => of(bot).space(space),
+    supplement: async (space, bot) => of(bot).supplement(space),
     invite: async (space, { people, bots }, by) => {
       const who = { people, bots: bots.flatMap((b) => (b === by ? [] : [b ?? one])) };
       await of(by).invite?.(space, who, by);

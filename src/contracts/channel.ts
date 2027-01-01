@@ -269,6 +269,11 @@ export interface ChannelAdapter {
    */
   space(space: string, bot?: string): Promise<SpaceInfo>;
   /**
+   * The group's own additions to the system prompt as Markdown, read by bot from wherever the channel keeps them; empty
+   * if there are none, undefined if they cannot be read, which the channel logs (D-128).
+   */
+  supplement(space: string, bot?: string): Promise<string | undefined>;
+  /**
    * Adds people (`channel:id`) and bots (the first one if no id is given) to a group, done by by, a bot already in it.
    * Those already there are not an error.
    * Throws if it fails, with a message for admins explaining why. Channels that cannot do this do not have the method.

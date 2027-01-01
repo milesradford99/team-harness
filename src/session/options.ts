@@ -75,6 +75,8 @@ export interface SessionManagerOptions extends Changeable {
    * (D-101).
    */
   runNoticeMs?: number | undefined;
+  /** How long the instructions of a group count before they are read again (D-128). */
+  supplementMs?: number | undefined;
   /** How long a turn of the front may take; after that the original words become a task (D-69). */
   frontLimitMs?: number | undefined;
 }

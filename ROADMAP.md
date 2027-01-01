@@ -16,7 +16,7 @@
 - **传得开**：体检时提议把群里的好经验升到全局，负责人确认后生效。
 - **看得见**：每条经验帮过谁、用过几次，有它和没有它差多少。
 - **不遗忘**：长对话压缩后仍记得约束和未完成的事；群里解决过的问题，新话题查得到（[#4](https://github.com/milesradford99/team-harness/issues/4)）。
-- **懂本群**：自动了解群公告里的约定（[#2](https://github.com/milesradford99/team-harness/issues/2)）。
+- **懂本群**：把群公告作为本群的补充提示词（[#2](https://github.com/milesradford99/team-harness/issues/2)）。
 
 **做完是什么样**：一个群教会的事，另一个群的人不用再教就能用上，并看得到是谁教的；代码改了以后，过时的笔记会被指出来。
 

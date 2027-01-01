@@ -70,7 +70,7 @@ export interface TaskRounds {
  * them.
  */
 const TAGS =
-  /<(?=\/?(?:recent_chat|chat|tasks|computers|other_tasks|task_changes|task_round|task|quoted|message|note|task_question|task_update|task_message|last_result)\b)/gi;
+  /<(?=\/?(?:recent_chat|chat|tasks|computers|other_tasks|task_changes|task_round|task|quoted|message|note|task_question|task_update|task_message|last_result|group_instructions)\b)/gi;
 export const inert = (text: string) => text.replace(TAGS, '＜');
 export const attr = (text: string) => inert(text).replace(/["\n]/g, ' ');
 

@@ -16,6 +16,7 @@ import { readClaudeLine } from './claude-record.ts';
 import { ownClaudeWindow } from './context-window.ts';
 import { reportDenials } from './denials.ts';
 import { directEnv, directProxy } from './direct-env.ts';
+import { withSupplement } from './missing-guide.ts';
 import { UNSEEN, withoutImages } from './no-images.ts';
 import { trackNoteReads } from './note-reads.ts';
 import { computerEnv } from './on-computer.ts';
@@ -171,8 +172,10 @@ const askInChat =
  * of the built-in one; rule files, the memory index and environment information are still added to the conversation by
  * Claude Code (D-84).
  */
-const systemPromptOf = ({ req, append }: TurnJob): Options['systemPrompt'] =>
-  req.readTools ? append : { type: 'preset', preset: 'claude_code', append, excludeDynamicSections: true };
+const systemPromptOf = ({ req, append: most }: TurnJob): Options['systemPrompt'] => {
+  const append = withSupplement(most, req);
+  return req.readTools ? append : { type: 'preset', preset: 'claude_code', append, excludeDynamicSections: true };
+};
 
 const refusedSaid = ({ run }: TurnJob) => ('direct' in run ? AUTH_SAID.either : AUTH_SAID.key);
 

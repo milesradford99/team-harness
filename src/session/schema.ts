@@ -6,11 +6,15 @@ import type { DatabaseSync } from 'node:sqlite';
  * agent the session id belongs to, empty means Claude Code (D-63);
  * files: files received or to be sent may still be there (kept) or were deleted after expiring (expired), empty means
  * none (D-74); recycled_at: when the working directory was recycled (D-75), cleared when it is used again;
+ * supplement_json: the group's instructions this session has (D-128);
  * basis, renewed_at: for the front, what this session was based on and when it started (D-69).
  * The column claude_session_id got its name when there was only Claude Code; it stays, so old data directories keep
  * working.
  */
-const TOPIC_COLUMNS = ['history_cursor', 'repos_json', 'agent', 'files', 'recycled_at', 'basis', 'renewed_at'];
+const TOPIC_COLUMNS = [
+  ...['history_cursor', 'repos_json', 'agent', 'files', 'recycled_at'],
+  ...['basis', 'renewed_at', 'supplement_json'],
+];
 /**
  * reply_id: which request it belongs to (D-61), empty for the request's first turn; brief_json: the context that came
  * with the command (D-69); not_before: its turn does not come before this moment in milliseconds (retries.ts), empty
