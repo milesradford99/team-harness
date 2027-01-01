@@ -43,8 +43,8 @@ export interface TurnRequest {
    */
   memory?: { index: string; personal?: TextFile[] };
   /**
-   * Repositories placed in the working directory in advance. The same for the whole thread; cloned in the first turn,
-   * after which this only keeps the mirrors readable from the sandbox.
+   * Repositories the group can read as of this turn: only their mirrors are readable from the sandbox, and the agent
+   * takes out those it needs (D-127). With readTools they are placed in the working directory instead.
    */
   repos?: SessionRepo[];
   /**

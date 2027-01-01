@@ -175,11 +175,19 @@ describe("the team's abilities in direct mode", { timeout: 300_000 }, () => {
       const { port } = local.address() as AddressInfo;
       const out = await run(
         b,
-        `cat projects/shop/a.txt; netcheck; echo "$HOME $MY_OWN_VAR"; mine; curl -s http://127.0.0.1:${port}`,
+        `th-repo open shop 2>/dev/null; cat projects/shop/a.txt; netcheck; echo "$HOME $MY_OWN_VAR"; mine; curl -s http://127.0.0.1:${port}`,
       );
       assert.match(out, /shop-code/);
       assert.match(out, /netcheck one from-mine/);
       assert.ok(out.includes(`${m.home} from-machine\nfrom-mine\nlocal-service`), out);
+      // Using a repository updates it afterwards, and the agent can also ask for that (D-127).
+      const mark = join(m.dataDir, 'mirrors/github/acme/shop.git/last-sync');
+      writeFileSync(mark, '1000\n');
+      await run(b, 'th-repo search shop-code');
+      await until(() => readFileSync(mark, 'utf8') !== '1000\n', 10_000, 'updated after the search');
+      forge.editFile('acme/shop', 'main', 'new.txt', 'JUST-PUSHED\n');
+      const synced = await run(b, 'th-repo sync shop; th-repo search JUST-PUSHED');
+      assert.match(synced, /projects\/shop\/new\.txt:1:JUST-PUSHED/);
       // The agent is told which commands run elsewhere, and what it is told is true: they are in team/bin, and see
       // another /etc than the machine's own commands, but the same /tmp.
       const asked = lab.mock.requests.findLast((r) => r.script === 'cmd')?.raw ?? '';
@@ -210,7 +218,7 @@ describe("the team's abilities in direct mode", { timeout: 300_000 }, () => {
       const seen = forge.requests.length;
       const out = await run(
         b,
-        `cd projects/shop && git checkout -q -b t1 && echo x > b.txt && git add . && git commit -qm change && git push -q origin t1; git log -1 --format='by %an'; git remote get-url origin; curl -s -o /dev/null -w '%{http_code}\\n' ${forge.url}/api/v3/repos/acme/shop/pulls; env`,
+        `th-repo open shop 2>/dev/null; cd projects/shop && git checkout -q -b t1 && echo x > b.txt && git add . && git commit -qm change && git push -q origin t1; git log -1 --format='by %an'; git remote get-url origin; curl -s -o /dev/null -w '%{http_code}\\n' ${forge.url}/api/v3/repos/acme/shop/pulls; env`,
       );
       assert.ok(forge.ref('acme/shop', 'refs/heads/t1'), out);
       assert.match(out, /by alice/);
@@ -275,7 +283,7 @@ describe("the team's abilities in direct mode", { timeout: 300_000 }, () => {
     await ready(m.dataDir);
     const out = await run(
       b,
-      `cat projects/shop/a.txt; cd projects/shop && git checkout -q -b t2 && echo x > c.txt && git add . && git commit -qm change && git push -q origin t2; git log -1 --format='by %an'; git clone -q ${forge.url}/acme/side.git /tmp/side-$$ && cat /tmp/side-$$/a.txt; rm -rf /tmp/side-$$`,
+      `th-repo open shop 2>/dev/null; cat projects/shop/a.txt; cd projects/shop && git checkout -q -b t2 && echo x > c.txt && git add . && git commit -qm change && git push -q origin t2; git log -1 --format='by %an'; git clone -q ${forge.url}/acme/side.git /tmp/side-$$ && cat /tmp/side-$$/a.txt; rm -rf /tmp/side-$$`,
     );
     assert.match(out, /shop-code/);
     assert.match(out, /by Machine Owner/);
@@ -313,7 +321,7 @@ describe("the team's abilities in direct mode", { timeout: 300_000 }, () => {
       writeFileSync(join(m.home, '.pi/agent/settings.json'), JSON.stringify(chosen));
       const b = m.start();
       await ready(m.dataDir);
-      const command = `netcheck; cd projects/shop && git checkout -q -b ${agent} && echo x > d.txt && git add . && git commit -qm change && git push -q origin ${agent}; env`;
+      const command = `netcheck; th-repo open shop 2>/dev/null; cd projects/shop && git checkout -q -b ${agent} && echo x > d.txt && git add . && git commit -qm change && git push -q origin ${agent}; env`;
       const tool = agent === 'pi' ? 'bash' : 'Bash';
       lab.scripts[agent] = [{ tool, input: { command, description: 'x' } }, { text: 'OUT<<{{result}}>>' }];
       const said = await turn(b, `SCRIPT:${agent}`);

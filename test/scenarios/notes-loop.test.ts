@@ -201,11 +201,7 @@ describe('step 9 of the script: the smallest loop of teaching', { timeout: 600_0
     for (const x of r.sent)
       assert.match(x, /这笔退款为什么对不上/, 'what runs again is the original question in the thread');
     for (const x of r.sent)
-      assert.match(
-        x,
-        /Repositories in the working directory[\s\S]*projects\/README\.md/,
-        'repositories are in place as in the thread',
-      );
+      assert.match(x, /# Repositories\b[\s\S]*projects\/README\.md/, 'the repositories are the same as in the thread');
     assert.equal(branches(), had, 'nothing was pushed during the comparison');
     assert.equal(readdirSync(join(dataDir, 's')).length, sessions);
   });

@@ -242,8 +242,8 @@ One script describes the team's environment, which is built from scratch into a 
 
 In one shared writable environment, two threads would break each other's work, and replacing a common program could borrow the access of the next person. If the environment of a thread were saved as the snapshot, nobody would know what else was in it, and it could not be rebuilt. If projects commonly need containers or several systems side by side, switch to a container executor; the script can stay.
 
-**Decisions**: D-05, D-75
-**Guaranteed by**: INV-13, `test/scenarios/environment.test.ts`, `test/contracts/default-setup.test.ts`
+**Decisions**: D-05, D-75, D-127
+**Guaranteed by**: INV-13, `src/executor/repo-command.test.ts`, `test/scenarios/environment.test.ts`, `test/contracts/default-setup.test.ts`
 
 ### P-25 Code without a remote repository has a home too
 
@@ -376,4 +376,4 @@ What has been published cannot be taken back, so it has to be stopped before it 
 - **When adding a decision**, add its number to the "Decisions" of the principle it belongs to. If none fits, it may only be a detail inside a module, or a new principle may be needed.
 - **When adding a principle**, write "Guaranteed by" first. If no check can be written, explain why and mark it "review"; there should be as few of these as possible.
 
-<!-- English version of docs/design.md at 040aef69baea -->
+<!-- English version of docs/design.md at bfa332e2ff4a -->

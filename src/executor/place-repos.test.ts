@@ -96,12 +96,21 @@ it('D-05: the system prompt only says where the list is, however many repositori
     'working in another directory',
   );
 
-  writeIndex(at, []);
+  writeIndex(at, [], true);
   assert.deepEqual(readdirSync(at), [], 'nothing is written without repositories');
-  writeIndex(at, some(21));
-  assert.match(index(), /- projects\/r0\/: acme\/r0 on git\n[\s\S]*- projects\/r20\/: /);
-  writeIndex(at, some(2, ''));
-  assert.match(index(), /- r1\/: acme\/r1 on git\n$/, 'a thread with the old flat layout is told the old place');
-  writeIndex(at, []);
-  assert.doesNotMatch(index(), /acme/);
+  writeIndex(at, some(21), true);
+  assert.match(index(), /th-repo open <name>[\s\S]*th-repo search <pattern>/, 'the list explains the commands');
+  assert.match(index(), /- projects\/r0\/: acme\/r0 on git, last sync unknown\n[\s\S]*- projects\/r20\/: /);
+  writeFileSync(join(at, 'last-sync'), '1700000000\n');
+  writeIndex(at, [{ ...some(1)[0], mirror: at } as SessionRepo], true);
+  assert.match(index(), /r0 on git, last sync 2023-11-14 22:13 UTC\n/);
+  writeIndex(at, some(2, ''), false);
+  assert.doesNotMatch(index(), /th-repo/, 'the front desk cannot run commands');
+  assert.match(
+    index(),
+    /- r1\/: acme\/r1 on git, last sync unknown\n$/,
+    'a thread with the old flat layout is told the old place',
+  );
+  writeIndex(at, [], true);
+  assert.doesNotMatch(index(), /acme|th-repo/);
 });

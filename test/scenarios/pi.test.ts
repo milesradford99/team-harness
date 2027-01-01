@@ -61,7 +61,7 @@ before(async () => {
   );
   Object.assign(lab.scripts, {
     push: bash(
-      'cd projects/order-service && git checkout -qB fix/x && date +%s%N >> README.md && git commit -qam fix && git push -q origin HEAD:refs/heads/fix/x 2>&1 | tail -1; echo 完了',
+      'th-repo open order-service 2>/dev/null && cd projects/order-service && git checkout -qB fix/x && date +%s%N >> README.md && git commit -qam fix && git push -q origin HEAD:refs/heads/fix/x 2>&1 | tail -1; echo 完了',
       '结果：{{result}}\n网关：{{denials}}',
     ),
     learn: bash(`echo ${Buffer.from(NOTE).toString('base64')} | base64 -d > ../notes/global/refund.md`, '记住了。'),

@@ -67,10 +67,10 @@ before(async () => {
   mkdirSync(join(home, 'bin'));
   Object.assign(lab.scripts, {
     look: bash(
-      `cat ${home}/mine.txt 2>&1; ls projects; grep -c sk- ${dataDir}/secrets.json 2>&1 | tail -1; echo "key=$ANTHROPIC_API_KEY"`,
+      `cat ${home}/mine.txt 2>&1; cat projects/README.md; grep -c sk- ${dataDir}/secrets.json 2>&1 | tail -1; echo "key=$ANTHROPIC_API_KEY"`,
     ),
     push: bash(
-      'cd projects/order-service && echo {{arg}} >> README.md && git commit -qam x && git push origin HEAD:refs/heads/fix-{{arg}} 2>&1 | tail -1',
+      'th-repo open order-service 2>/dev/null && cd projects/order-service && echo {{arg}} >> README.md && git commit -qam x && git push origin HEAD:refs/heads/fix-{{arg}} 2>&1 | tail -1',
       '推送的结果：{{result}}',
     ),
     slow: bash('sleep 20; echo ok', '慢慢查完了'),

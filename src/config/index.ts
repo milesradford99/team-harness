@@ -52,7 +52,7 @@ export * as localModelRun from './local-model-run.ts';
 export { type LogLine, troublesIn } from './log.ts';
 export type { LoginFiles } from './login-files.ts';
 export { machineCerts, machineProxy, tryRepo } from './machine-git.ts';
-export { createRepoShelves } from './mirrors.ts';
+export { createRepoShelves, type SyncedShelf } from './mirrors.ts';
 export { type ProjectHost, startProjectHost } from './project-host.ts';
 export { HARNESS, KEPT_DAYS, LOCAL, LOCAL_HARNESS, LOCAL_URL, type Project, Projects } from './projects.ts';
 export { checkTrunk } from './protection.ts';

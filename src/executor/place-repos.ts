@@ -1,12 +1,13 @@
-// Repositories placed in advance (D-05, D-60, D-69): in the first turn of a new thread, the repositories this group can
-// read are put into the working directory with git's own shared clones. This is only done while the working directory
-// does not exist yet, or if the agent can never change it (sessions with read-only tools). The source is the service's
-// own mirror and the agent has not touched the target, so running git outside the sandbox is safe.
+// Repositories in the working directory (D-05, D-60, D-69, D-127): a task gets a list and takes out what it needs
+// (repo-command.ts). Only sessions with read-only tools, which cannot run commands, have them placed by the service, with
+// git's own shared clones. The source is the service's own mirror and the agent can never change the target, so running
+// git outside the sandbox is safe.
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { SessionRepo } from '../contracts/index.ts';
+import { REPO_COMMAND } from './repo-command.ts';
 import { writeFile } from './safe-fs.ts';
 
 const run = promisify(execFile);
@@ -32,24 +33,43 @@ async function place(ws: string, r: SessionRepo) {
   await run('git', ['-C', dir, 'remote', 'set-url', 'origin', r.url], { env: ENV });
 }
 
+/** Written into the mirror by the service (contracts/repos.ts). */
+function lastSync(mirror: string): string {
+  try {
+    const at = new Date(Number(readFileSync(join(mirror, 'last-sync'), 'utf8')) * 1000);
+    return `${at.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+  } catch {
+    return 'unknown';
+  }
+}
+
 /** For a local project, git remote -v shows the address as rewritten this time, so write out the fixed one. */
 const lineOf = (r: SessionRepo) =>
-  `- ${r.dir}/: ${r.about === undefined ? `${r.ref.name} on ${r.ref.system}` : `local project ${r.url}, ${r.about}`}`;
+  `- ${r.dir}/: ${r.about === undefined ? `${r.ref.name} on ${r.ref.system}, last sync ${lastSync(r.mirror)}` : `local project ${r.url}, ${r.about}`}`;
+
+/** How to use them is read with the list, when it is needed, and not in the prompt of every turn. */
+const USAGE = `- \`${REPO_COMMAND} open <name>\` puts the latest code of one in the directory shown below, ready to edit, commit and push. It does not change one that is already there: run git pull in it to get the latest code.
+- \`${REPO_COMMAND} search <pattern>\` searches the default branch of all of them without taking any out. It takes the options of git grep, such as \`${REPO_COMMAND} search -i 'pay.*timeout' -- '*.ts'\`; \`${REPO_COMMAND} search -l '' -- '*Dockerfile'\` finds files by name.
+- \`${REPO_COMMAND} sync [<name>...]\` gets the latest code for searching, of all of them or of those named, and waits until it is there.
+
+Searching sees the code as of the last sync. The list shows when that was at the start of this turn, and each search shows the oldest. After you open or search repositories, those last synced over 5 minutes ago are updated in the background. So run sync only if that is too old for the question, such as when looking for something that was just pushed.
+
+For questions about code, find the related repository here or by searching, then open it and read the files there.`;
 
 /**
  * Writes the list, in every turn: the readable repositories change, and threads started earlier do not have the file.
  * The agent can change the working directory, so only write in ways that do not follow links.
+ * commands: it can run commands, so the list also explains how to use the repositories.
  */
-export function writeIndex(ws: string, repos: SessionRepo[]) {
+export function writeIndex(ws: string, repos: SessionRepo[], commands: boolean) {
   // Even if none can be read any more, what was written before has to change.
   if (!repos.length && !existsSync(join(ws, INDEX))) return;
-  writeFile(ws, INDEX, `# Repositories\n\n${repos.map(lineOf).join('\n') || 'None yet'}\n`);
+  const list = repos.map(lineOf).join('\n') || 'None yet';
+  writeFile(ws, INDEX, ['# Repositories', ...(commands && repos.length ? [USAGE] : []), `${list}\n`].join('\n\n'));
 }
 
-/**
- * First turn of a new thread: places all of them. Returns those that could not be placed; the others are not affected.
- */
-export async function placeRepos(ws: string, repos: SessionRepo[]): Promise<string[]> {
+/** Places all of them. Returns those that could not be placed; the others are not affected. */
+async function placeRepos(ws: string, repos: SessionRepo[]): Promise<string[]> {
   const queue = [...repos];
   const failed: string[] = [];
   const worker = async () => {
@@ -90,12 +110,17 @@ export async function refreshRepos(ws: string, state: string, repos: SessionRepo
  */
 export function repoGuide(repos: SessionRepo[], fresh = false, base = ''): string {
   if (!repos.length) return '';
+  const list = `${base}${INDEX}`;
+  if (fresh)
+    return [
+      '# Repositories in the working directory',
+      '',
+      `The team's repositories are already here, one directory each, listed in ${list}. For questions about code, find the related repository in the list first, then open it.`,
+      'They have the code of the default branch and are updated with every message, so files you read earlier may have changed.',
+    ].join('\n');
   return [
-    '# Repositories in the working directory',
+    '# Repositories',
     '',
-    `The team's repositories are already here, one directory each, listed in ${base}${INDEX}. For questions about code, find the related repository in the list first, then open it.`,
-    fresh
-      ? 'They have the code of the default branch and are updated with every message, so files you read earlier may have changed.'
-      : 'They were cloned when the thread started. Use them as they are instead of cloning again, and run git pull to get the latest code.',
+    `The team's repositories are listed in ${list}. None is in the working directory at first: \`${REPO_COMMAND} open <name>\` takes one out, and \`${REPO_COMMAND} search <pattern>\` searches all of them. Use these instead of git clone; the list explains how.`,
   ].join('\n');
 }

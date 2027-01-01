@@ -82,18 +82,17 @@ function registerRepos({ db }: State, memory: DatabaseSync, space: string) {
 }
 
 /**
- * The prompt only says whether repositories were placed, so an empty one stands in and the real ones are not fetched.
+ * The prompt only says whether there are repositories, so an empty one stands in and the real ones are not fetched.
  */
 function emptyShelf(dir: string, direct: Bot['settings']['direct']): RepoShelf {
   const mirror = join(dir, 'empty.git');
   for (const d of ['objects', 'refs/heads']) mkdirSync(join(mirror, d), { recursive: true });
   writeFileSync(join(mirror, 'HEAD'), 'ref: refs/heads/main\n');
-  return {
-    async prepare(refs) {
-      const [ref] = refs.filter((r) => !direct?.dir || r.system === LOCAL);
-      return { failed: [], repos: ref ? [{ ref, dir: 'projects/example', url: NOWHERE, mirror }] : [] };
-    },
+  const list: RepoShelf['list'] = async (refs) => {
+    const [ref] = refs.filter((r) => !direct?.dir || r.system === LOCAL);
+    return { failed: [], repos: ref ? [{ ref, dir: 'projects/example', url: NOWHERE, mirror }] : [] };
   };
+  return { list, prepare: (refs) => list(refs, []) };
 }
 
 function toolsNow({ db }: State): ToolIndex {

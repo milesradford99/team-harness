@@ -60,7 +60,9 @@ before(async () => {
     ],
     learn: bash(`echo ${Buffer.from(NOTE).toString('base64')} | base64 -d > ../notes/global/recon.md`, '记住了'),
     slow: bash('echo 开始; sleep 300'),
-    back: bash(`cat projects/recon/a; cd projects/recon && echo PRICE-2 > a && ${push('second')}`),
+    back: bash(
+      `th-repo open recon 2>/dev/null; cat projects/recon/a; cd projects/recon && echo PRICE-2 > a && ${push('second')}`,
+    ),
   });
 });
 after(() => lab.close());

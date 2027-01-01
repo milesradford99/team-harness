@@ -22,7 +22,7 @@ import {
   readSettings,
   type Settings,
 } from '../config/index.ts';
-import type { Executor, RepoShelf } from '../contracts/index.ts';
+import type { Executor, RepoShelf, ResourceRef } from '../contracts/index.ts';
 import { type AgentProblem, accountHome, checkAgent, createExecutor, type Own, sdkUsage } from '../executor/index.ts';
 import { tr } from '../lang/index.ts';
 import type { Seat } from '../session/index.ts';
@@ -262,7 +262,11 @@ export async function direct(
     const executor = pick
       ? switching({ dataDir, db: state.db, agent: 'claude-code', pick, model, known, open })
       : open(account);
-    const local: RepoShelf = { prepare: (refs) => inside.shelf.prepare(refs.filter((r) => r.system === LOCAL)) };
+    const own = (refs: ResourceRef[]) => refs.filter((r) => r.system === LOCAL);
+    const local: RepoShelf = {
+      prepare: (refs) => inside.shelf.prepare(own(refs)),
+      list: (refs, had) => inside.shelf.list(own(refs), had),
+    };
     return {
       executor: checked(executor, problem),
       // If it works in a chosen directory, people place repositories from code platforms there themselves; it only gets

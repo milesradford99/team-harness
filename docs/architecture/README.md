@@ -64,7 +64,7 @@
 3. 出网判定（executor、gateway 与 policy）：请求的会话、本轮发起人、方法、地址和请求头进，放行或拒绝出，看不到请求体（`egress.ts`）。网关把它变成"哪个资源的读或写"问 policy，policy 只看关系表给出有没有；缺写权限时顺便开单（`policy.ts`）。
 4. 权限进话题（policy、session、channels，`access.ts`、`channel.ts`）：会话层问 policy 这个群或这个人的私聊能不能用、能读什么，在一轮开始和结束时通知它，把审批卡私聊给能批的人；渠道只渲染卡片和回报"谁点了什么"。
 5. 会话内容（config、memory 与 session、executor，D-58、D-59）：config 从 Harness 仓库取规则、技能和笔记文件（`harness.ts`），memory 决定这次放哪些笔记、管记笔记和对比（`notes.ts`），会话层在话题开始时要一份、一直用到话题结束，个人层随说话的人换，执行器放进会话目录。里面只有文字，没有任何权限。
-6. 预先放好的仓库（session、config 与 executor，`repos.ts`）：会话层告诉 config 本群能读哪些，config 更新镜像，执行器在新话题的第一轮克隆进工作目录，镜像对沙箱只读。
+6. 会话能用的仓库（session、config 与 executor，`repos.ts`）：会话层每轮告诉 config 本群能读哪些，config 给出镜像并在用到后更新，执行器写清单、只让沙箱读到这些镜像，智能体用到哪个取出哪个（D-127）。
 7. 服务端工具（tools 与 executor、session，`tools.ts`）：起一个工具进程；给智能体的目录。权限仍走 `policy.ts`，写操作带参数。
 8. 成员的电脑（computers 与 session、executor，`computers.ts`）：会话层问这个人的这个任务能不能用，执行器在上面起进程。
 9. 要本人处理的任务（session 与 task-page，`inbox.ts`）：算一个人的清单，操作走聊天的入口。

@@ -80,7 +80,7 @@ describe('captured prompts', () => {
       assert.match(textOf(got, 'front'), /You are the bot's front desk in this group/);
       assert.match(textOf(got, 'task'), /# You are working on a background task/);
       assert.doesNotMatch(textOf(got, 'topic'), /# You are working on a background task/);
-      assert.match(textOf(got, 'topic'), /# Repositories in the working directory/);
+      assert.match(textOf(got, 'topic'), /# Repositories\b[\s\S]*th-repo search/);
       // Some tools exist only on some machines; they must be captured too, or the limit would miss them.
       if (!(await backgroundProblem())) assert.match(textOf(got, 'topic'), /run_background/);
       // With a path of the session in it, every task would start differently and later ones could not use the cache
@@ -168,7 +168,7 @@ it('a part or a tool that is not registered is found by the check', () => {
       ],
     });
   const known =
-    "Built-in prompt\n# Answering in the group\nThe team's repositories are already here, one directory each, listed in projects/README.md. For questions about code, find the related repository in the list first, then open it.";
+    "Built-in prompt\n# Answering in the group\nThe team's repositories are listed in projects/README.md. None is in the working directory at first: `th-repo open <name>` takes one out, and `th-repo search <pattern>` searches all of them. Use these instead of git clone; the list explains how.";
   assert.deepEqual(undocumented(sent(known, 'mcp__team__wait')), []);
   // What we write starts with one of these three. When the start changes, parts.ts must change too, or nothing is
   // checked at all.

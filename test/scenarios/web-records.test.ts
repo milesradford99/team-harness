@@ -26,7 +26,9 @@ before(async () => {
     [accessConfig(forge, { key: 'gl', resources: ['acme/order-service'] })],
     ['admin add terminal:ops-carol', 'open terminal:main', 'grant terminal:lead-lee own gitlab/acme/order-service'],
   );
-  lab.scripts.push = bash('cd projects/order-service && git push -q origin HEAD:refs/heads/x 2>&1 | tail -1');
+  lab.scripts.push = bash(
+    'th-repo open order-service 2>/dev/null && cd projects/order-service && git push -q origin HEAD:refs/heads/x 2>&1 | tail -1',
+  );
   const b = lab.brain({ dataDir, user: 'pm-bob', env: lab.trust(forge) });
   await turn(b, 'SCRIPT:push <script>alert(1)</script> 推一下');
   assert.equal(rows(dataDir, 'SELECT * FROM tickets').length, 1);

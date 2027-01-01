@@ -1,4 +1,4 @@
-// What the `th` command connects to (D-79). Like the model relay (gateway/relay.ts), it only listens on this machine
+// What the `th` command (D-79) and `th-repo` (D-127) connect to. Like the model relay (gateway/relay.ts), it only listens on this machine
 // and only accepts the one-time tag added by the gateway:
 // the tag stands for the attribution of this turn and is void after one use, so nothing written in the sandbox can pass
 // for someone else, and other processes on this machine cannot call it (INV-07).
@@ -13,9 +13,12 @@ import type { Caller, Reply } from './call.ts';
 
 export const TOOL_HEADER = 'x-th-tools';
 export const TOOL_PATH = '/th';
+export const REPO_PATH = '/repos';
 const TAG_TTL_MS = 2 * 60 * 1000;
 /** The arguments plus the files converted to Base64. */
 const MAX_BODY = 1024 * 1024 + Math.ceil(MAX_ATTACHED * 1.4);
+
+export type Answer = (who: Caller, words: string[], files: AttachedFile[]) => Promise<Reply>;
 
 export interface ToolEndpoint {
   /** The address used in the sandbox, written as 0.0.0.0 for the same reason as the model relay. */
@@ -45,15 +48,15 @@ function reply(res: ServerResponse, status: number, text: string) {
   res.end(text && !text.endsWith('\n') ? `${text}\n` : text);
 }
 
-export async function startEndpoint(
-  answer: (who: Caller, words: string[], files: AttachedFile[]) => Promise<Reply>,
-): Promise<ToolEndpoint> {
+/** answers: by path. */
+export async function startEndpoint(answers: Record<string, Answer>): Promise<ToolEndpoint> {
   const tags = new Map<string, { who: Caller; until: number }>();
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
     const tag = String(req.headers[TOOL_HEADER] ?? '');
     const known = tags.get(tag);
     tags.delete(tag);
-    if (!known || known.until < Date.now() || req.method !== 'POST' || req.url !== TOOL_PATH) {
+    const answer = Object.hasOwn(answers, req.url ?? '') ? answers[req.url as string] : undefined;
+    if (!known || known.until < Date.now() || req.method !== 'POST' || !answer) {
       req.resume();
       return reply(res, 403, tr`Only requests that came through the Team Harness gateway are accepted`);
     }

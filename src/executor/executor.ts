@@ -22,6 +22,7 @@ import { repoGuide, writeIndex } from './place-repos.ts';
 import { killTurn } from './process-tree.ts';
 import { TALK } from './progress.ts';
 import { markOurs, removeTree } from './recycle.ts';
+import { placeRepoCommand } from './repo-command.ts';
 import { resuming } from './resume.ts';
 import { RUNNER, spawnRunner } from './runner-link.ts';
 import { readNotes, writeFile } from './safe-fs.ts';
@@ -135,20 +136,21 @@ function guideOf(
  * updated every turn.
  */
 async function fill(p: SessionPaths, req: TurnRequest, first: boolean, harness: ExecutorOptions['harness']) {
-  if (first) await furnish(p, req.readTools ? [] : req.repos, harness);
+  if (first) await furnish(p, harness);
   if (req.readTools) await refurnish(p, req.repos);
-  writeIndex(p.ws, req.repos ?? []);
+  writeIndex(p.ws, req.repos ?? [], !req.readTools);
 }
 
 /**
- * Provided by the platform: the command for server-side tools and a few built-in skills. Read-only sessions do not need
- * them.
+ * Provided by the platform: the commands for server-side tools and for repositories, and a few built-in skills.
+ * Read-only sessions do not need them.
  */
 function equip(p: SessionPaths, req: TurnRequest, { run, harness }: ExecutorOptions) {
   if (req.readTools) return;
   // These describe how the sandbox differs from a normal machine, so direct mode does not need them.
   if ('sandbox' in run) writeFile(p.ws, LOCAL_SKILL_FILE, LOCAL_SKILL);
   placeCommands(p, req.commands);
+  placeRepoCommand(p, req.repos);
   if (harness) writeFile(p.ws, TOOL_SKILL_FILE, toolSkill(harness.url));
   if (harness && !snapshotProblem()) writeFile(p.ws, SKILL_FILE, environmentSkill(harness));
 }

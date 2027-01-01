@@ -45,7 +45,7 @@ team-harness --direct --agent pi            # with Pi
 team-harness --direct --agent antigravity   # with Google Antigravity
 ```
 
-The next steps are the same as in sandbox mode: connect Feishu, a code platform and the Harness repository. You need not enter a working directory: each thread gets its own new directory, with the connected repositories under `projects/`. Projects created from scratch are there too; the service stores them and other threads include them.
+The next steps are the same as in sandbox mode: connect Feishu, a code platform and the Harness repository. You need not enter a working directory: each thread gets its own new directory, with the connected repositories listed in `projects/README.md`. The agent takes one out into `projects/` when it needs it. Projects created from scratch are there too; the service stores them and other threads can use them as well.
 
 You can also just run `team-harness` and choose direct mode in the model step, along with the agent and how to sign in. The wizard makes one real call to check that the agent is signed in.
 
@@ -59,7 +59,7 @@ If the agent has to reach its model through a given VPN or ISP, see [Network lin
 
 [Repositories](access.en.md#connect-a-code-platform), the [shared environment](environment.en.md) and [connected systems](tools.en.md) use the same configuration as sandbox mode and are managed on the same pages.
 
-- **Repositories**: each new thread includes the connected repositories. If git is already signed in on this machine, you can choose "Use this machine's git login" in the code platform step and only enter the addresses of the repositories, without a separate credential.
+- **Repositories**: each thread has a list of the connected repositories, and the agent takes one out when it needs it. If git is already signed in on this machine, you can choose "Use this machine's git login" in the code platform step and only enter the addresses of the repositories, without a separate credential.
 - **Credentials**: for connected repositories and systems, the service uses the team's credentials, and this machine need not be signed in. If the team's credential has no access, or the system is not connected, this machine's own login is used.
 - **Tools**: on Linux, the commands installed by `env/setup.sh` work directly. If two have the same name, the one from the team's script comes first; for `git`, `curl` and other commands of the system, this machine's are used. The two kinds see different system directories; see [The shared environment in direct mode](platforms.en.md#the-shared-environment-in-direct-mode).
 - **Installing software**: `sudo apt install` installs on this machine. If `sudo` needs a password here, it only installs into the current thread.
@@ -190,4 +190,4 @@ Everything in sandbox mode is available in direct mode. The table only lists dif
 - All threads share the home directory, so tools and caches installed there affect each other.
 - Stopping a task ends the agent and every process it started, except background processes detached from it, for example with `nohup`. Stopping the system service cleans them up.
 
-<!-- English version of docs/guides/direct.md at 4dd56098473a -->
+<!-- English version of docs/guides/direct.md at bfd94dd22c5e -->

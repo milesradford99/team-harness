@@ -70,6 +70,8 @@
 - **A shared snapshot plus a writable layer for each thread needs no administrator rights.** Starting takes 0.02 seconds longer, and each thread takes 6 MB, compared with 2,229 MB for a copy each. With 100 layers, starting takes 0.80 seconds.
 - **One shared writable directory does not work.** Installing dependencies at the same time breaks both, and replacing a common program can borrow the access of the next person.
 - **Repositories are cloned from a mirror on the machine that they share.** One takes about 36 milliseconds; 50 repositories add less than 1 second after the first mirror; fetching a 200 MB repository for the first time takes about 29 seconds (from a remote simulated on the machine).
+- **The space goes to the checked-out files, not the history.** With shared clones of 27 repositories, each thread takes 453 MB, of which `.git` is about 7 MB. Searching all 27 in the object store without checking them out takes about 1.2 seconds, and searching the checked-out files about 0.5 seconds (measured once each, ext4).
+- **Without new commits, updating a mirror transfers about 7 KB.** One round over 27 GitHub repositories takes about 200 KB in total, and about 14 seconds with 6 at a time. More branches and tags take more: 16 KB with 119 of them. Only repositories in use are updated, so an idle service transfers nothing.
 - **The agent should stay on the machine, with its commands passed into the shared environment.** Passing one on takes about 14 milliseconds. If the whole agent moved into the environment, `sudo`, MCP servers with absolute paths and hooks would all stop working.
 - **Clearing the desktop variables alone does not prevent pop-ups.** `xdg-open` recognizes the desktop again through the session bus, so `XDG_CURRENT_DESKTOP=X-Generic` has to be set as well.
 - **To create another sandbox inside the environment, use `pivot_root` and not `chroot`**, which the kernel refuses.
@@ -131,4 +133,4 @@ Unless stated otherwise, these are results from real machines: an Apple M1 Pro w
 - **Only breaking the code shows whether a test works.** Of 47 decisions broken at random, the quick tests at first found 17, and 9 were found by no test at all. After additions the quick tests found 41 and none were missed. This only says something about these places and not about the share in the whole repository.
 - **Code that is covered is not necessarily protected.** Some tests ran the branch in question without asserting its result, which only showed when the code was broken.
 
-<!-- English version of docs/evidence.md at c9a15e3728b8 -->
+<!-- English version of docs/evidence.md at 8b6105b9737b -->

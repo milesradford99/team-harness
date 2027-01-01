@@ -19,7 +19,7 @@ import { SNAPSHOT_ORIGIN } from '../../src/executor/index.ts';
 import { claudeProgram } from './agents.ts';
 
 const PROGRAMS =
-  'bash sh cat ls rm mv cp mkdir touch chmod chown grep sed env id printf head tail sleep wc tr readlink dirname basename uname ps curl git socat unshare mount umount'.split(
+  'bash sh cat ls rm mv cp mkdir touch chmod chown grep sed env id printf head tail sleep wc tr readlink dirname basename uname ps curl git git-upload-pack socat unshare mount umount'.split(
     ' ',
   );
 
@@ -87,6 +87,10 @@ function pack(scratch: string) {
     libs(file);
   };
   for (const p of PROGRAMS) add(p, p);
+  // Taking out a repository also gets the latest from its remote.
+  const https = join(execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim(), 'git-remote-https');
+  put(https);
+  libs(https);
   // Always there on Ubuntu 24.04; newer systems no longer install it separately, but busybox has it too.
   add('pivot_root', 'pivot_root', 'busybox');
   for (const file of [process.execPath, claudeProgram()]) libs(file);

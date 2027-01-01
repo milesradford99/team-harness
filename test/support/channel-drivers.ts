@@ -459,7 +459,8 @@ export async function setup(
     direct: (bot) => bot !== undefined && bot === o.direct,
     onTicket: (t, notice, turnId) => sessions.announce(t, notice, turnId),
   });
-  const shelf = { prepare: async () => ({ repos: [], failed: [] }) };
+  const none = async () => ({ repos: [], failed: [] });
+  const shelf = { prepare: none, list: none };
   const crewOf = (executor: FakeExecutor, helper = o.helper, direct = o.direct) => {
     /**
      * The direct one has no sandbox and cannot guarantee read-only; everything else is the same, and its turns are
