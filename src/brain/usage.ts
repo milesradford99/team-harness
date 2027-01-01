@@ -9,7 +9,7 @@
 // The model name is the one in the request (such as deepseek-v4.1-flash). Models without a price have no cost.
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { byModel, sdkUsage } from '../executor/index.ts';
+import { byModel, type SdkTurnUsage, sdkUsage } from '../executor/index.ts';
 import { createUsageLedger, type Tokens, type UsageRecord } from '../gateway/index.ts';
 import { plural, tr } from '../lang/index.ts';
 import { AccessHistory } from '../policy/index.ts';
@@ -93,20 +93,26 @@ function addTo(models: ModelUse[], r: UsageRecord, c: number | undefined) {
   m.cost = c === undefined || m.cost === undefined ? undefined : m.cost + c;
 }
 
+function allTurns(db: State['db']): PastTurn[] {
+  try {
+    return pastTurns(db, { limit: -1 });
+  } catch {
+    return [];
+  }
+}
+
 /**
  * One row per turn. The group and time come from the turns recorded by the session layer; the ledger itself only knows
- * sessions, turns and who gave the command.
+ * sessions, turns and who gave the command. only: just these turns; otherwise all.
  */
 export function usageByTurn(
   { db, dataDir }: Pick<State, 'db' | 'dataDir'>,
   prices: Record<string, Price>,
+  only?: PastTurn[],
 ): TurnUsage[] {
-  let turns = new Map<number, PastTurn>();
-  try {
-    turns = new Map(pastTurns(db, { limit: -1 }).map((t) => [t.id, t]));
-  } catch {}
+  const turns = new Map((only ?? allTurns(db)).map((t) => [t.id, t]));
   const out = new Map<string, TurnUsage>();
-  for (const r of createUsageLedger(db).rows()) {
+  for (const r of createUsageLedger(db).rows(only ? { turnIds: [...turns.keys()] } : {})) {
     const k = `${r.sessionKey}/${r.turnId}`;
     let t = out.get(k);
     if (!t) {
@@ -135,9 +141,10 @@ export function usageByTurn(
     t.cost = c === undefined || t.cost === undefined ? undefined : t.cost + c;
   }
   for (const t of out.values()) ranked(t.models);
+  const sdk = sdkRows(dataDir);
   for (const t of turns.values()) {
     const k = `${t.sessionKey}/${t.id}`;
-    if (!out.has(k)) out.set(k, ownCount(dataDir, t));
+    if (!out.has(k)) out.set(k, ownCount(sdk(t.sessionKey, t.id), t));
   }
   return [...out.values()].filter((t) => t.requests);
 }
@@ -146,8 +153,7 @@ export function usageByTurn(
  * Direct mode does not go through the relay, so the agent's own count is used, with the cost by its own price list
  * (D-63).
  */
-function ownCount(dataDir: string, t: PastTurn): TurnUsage {
-  const rows = sdkUsage(dataDir, t.sessionKey).filter((u) => u.turnId === t.id);
+function ownCount(rows: SdkTurnUsage[], t: PastTurn): TurnUsage {
   const models = byModel(rows.flatMap((u) => u.models ?? [])).map(({ costUsd, ...m }) => ({ ...m, cost: costUsd }));
   // The count by model includes subagents and is more complete; older ones do not have it and use the main agent's.
   const own = add(rows.every((u) => u.models) ? models : rows);
@@ -168,9 +174,14 @@ function ownCount(dataDir: string, t: PastTurn): TurnUsage {
   };
 }
 
-function sdkTotals(dataDir: string, sessionKey: string, turnId: number): Tokens | undefined {
-  const rows = sdkUsage(dataDir, sessionKey).filter((u) => u.turnId === turnId);
-  return rows.length ? add(rows) : undefined;
+/** What the agent counted for a turn. The turns of a session share a file, which is read only once. */
+function sdkRows(dataDir: string): (sessionKey: string, turnId: number) => SdkTurnUsage[] {
+  const read = new Map<string, Map<number, SdkTurnUsage[]>>();
+  return (key, turnId) => {
+    const known = read.get(key) ?? Map.groupBy(sdkUsage(dataDir, key), (u) => u.turnId);
+    read.set(key, known);
+    return known.get(turnId) ?? [];
+  };
 }
 
 /**
@@ -252,8 +263,13 @@ export function usageReport(state: Pick<State, 'db' | 'dataDir'>, prices?: strin
   const { dataDir } = state;
   const turns = usageByTurn(state, loadPrices(prices ? resolve(prices) : resolve(dataDir, 'prices.json')));
   const { nameOf } = new AccessHistory(state.db);
+  const sdk = sdkRows(dataDir);
+  const totals = (t: TurnUsage) => {
+    const rows = sdk(t.sessionKey, t.turnId);
+    return rows.length ? add(rows) : undefined;
+  };
   return formatUsage(
-    turns.map((t) => ({ ...t, sdk: t.sdk ?? sdkTotals(dataDir, t.sessionKey, t.turnId) })),
+    turns.map((t) => ({ ...t, sdk: t.sdk ?? totals(t) })),
     nameOf,
   );
 }

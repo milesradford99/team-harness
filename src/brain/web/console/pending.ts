@@ -23,7 +23,7 @@ import { Drafts } from '../../drafts.ts';
 import { LocalClicks } from '../../local-clicks.ts';
 import { cliUser } from '../../state.ts';
 import { type Act, grantsOf, settingsOf, type Web } from '../context.ts';
-import { DAY, historyOf, keyOf, schedulesOf, turnsOf } from '../data.ts';
+import { DAY, historyOf, keyOf, latelyOf, schedulesOf } from '../data.ts';
 import { type Html, html, type Part, trHtml, when } from '../html.ts';
 import { icon } from '../icons.ts';
 import { serviceOf } from '../running.ts';
@@ -174,7 +174,7 @@ export function itemRow(w: Web, names: Names, item: Item): Html {
 export const pendingActs: Record<string, Act> = {
   /** Only accepts the items listed now and their buttons: a request naming another card is refused. */
   decide: async (w, f) => {
-    const item = pendingOf(w, turnsOf(w)).find((x) => x.card.id === f.get('card'));
+    const item = pendingOf(w, latelyOf(w)).find((x) => x.card.id === f.get('card'));
     const button = item && buttonsOf(item.card).find((b) => b.value === f.get('button'));
     if (!button) return { bad: tr`This was already handled, or its content has changed.` };
     const clicks = new LocalClicks(w.state.db);

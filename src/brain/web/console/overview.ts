@@ -5,7 +5,7 @@ import { plural, tr } from '../../../lang/index.ts';
 import type { PastTurn } from '../../../session/index.ts';
 import { botsOf, botTitle, stateOf } from '../bots.ts';
 import { hasSandboxed, type Screen, settingsOf, type View, type Web } from '../context.ts';
-import { activity, DAY, FIRST, keyOf, turnsOf, usageOf } from '../data.ts';
+import { DAY, FIRST, keyOf, latelyOf, turnsOf, usageOf } from '../data.ts';
 import { buildingBox } from '../environment.ts';
 import { type Html, html, stamp, trHtml } from '../html.ts';
 import { plansInUse } from '../plan-view.ts';
@@ -26,11 +26,8 @@ function week(w: Web, turns: PastTurn[]): Html {
   const before = turns.filter((t) => at(t) > last && at(t) <= now).length;
   const ended = mine.filter((t) => ['done', 'failed', 'interrupted'].includes(t.status));
   const done = ended.filter((t) => t.status === 'done').length;
-  const since = new Date(now).toISOString();
-  const cost = Map.groupBy(
-    usageOf(w).filter((u) => u.at > since),
-    (u) => (u.cost === undefined ? '' : u.currency),
-  );
+  const groups = new Set(mine.map((t) => t.group)).size;
+  const cost = Map.groupBy(usageOf(w, { since: now }), (u) => (u.cost === undefined ? '' : u.currency));
   const spent = [...cost]
     .filter(([c]) => c)
     .map(([c, l]) =>
@@ -43,8 +40,8 @@ function week(w: Web, turns: PastTurn[]): Html {
     { label: tr`Tasks in the last 7 days`, value: mine.length, note: tr`${before} in the 7 days before` },
     {
       label: tr`Active members`,
-      value: activity(mine, (t) => keyOf(t.commander)).size,
-      note: tr`from ${activity(mine, (t) => t.group).size} ${plural(activity(mine, (t) => t.group).size, 'group')}`,
+      value: new Set(mine.map((t) => keyOf(t.commander))).size,
+      note: tr`from ${groups} ${plural(groups, 'group')}`,
     },
     {
       label: tr`Completed`,
@@ -69,10 +66,10 @@ function conclusion(w: Web, { broken, now }: Todos): string {
 }
 
 /** Whether each bot works now and when it was last used. */
-function bots(w: Web, turns: PastTurn[]): Html {
-  const locked = new Set(lockedOut(w, turns).map((x) => x.bot));
+function bots(w: Web): Html {
+  const locked = new Set(lockedOut(w).map((x) => x.bot));
   const lines = botsOf(w).map((b) => {
-    const last = turns.find((t) => t.bot === b.id);
+    const last = turnsOf(w, { bot: b.id ?? '', limit: 1 })[0];
     const good = stateOf(w, b.id) === 'on' && !locked.has(b.id);
     return row({
       lamp: good ? 'ok' : 'bad',
@@ -85,8 +82,8 @@ function bots(w: Web, turns: PastTurn[]): Html {
 }
 
 export const overview: View = (w): Screen => {
-  const turns = turnsOf(w);
-  const names = new Names(w, turns);
+  const turns = latelyOf(w);
+  const names = new Names(w);
   const list = todosOf(w, turns, names);
   const plans = plansInUse(w);
   return {
@@ -94,11 +91,11 @@ export const overview: View = (w): Screen => {
     heading: conclusion(w, list),
     at: '',
     actions: whyLink(),
-    body: html`${outdated(w)}${buildingBox(w, '')}${repairBox(w, computer(w), '', hasSandboxed(w))}${tourCard(w, turns)}${card(tr`To do`, list.now.length ? rows(list.now) : empty(tr`Nothing to do`, tr`Approvals, problems and credentials about to expire are shown here.`), list.now.length > 0 && html`<span class="soft">${tr`Items: ${list.now.length}`}</span>`)}
-${settingsOf(w)?.channel === 'feishu' && bots(w, turns)}
+    body: html`${outdated(w)}${buildingBox(w, '')}${repairBox(w, computer(w), '', hasSandboxed(w))}${tourCard(w)}${card(tr`To do`, list.now.length ? rows(list.now) : empty(tr`Nothing to do`, tr`Approvals, problems and credentials about to expire are shown here.`), list.now.length > 0 && html`<span class="soft">${tr`Items: ${list.now.length}`}</span>`)}
+${settingsOf(w)?.channel === 'feishu' && bots(w)}
 ${plans.length > 0 && card(tr`Plan usage`, rows(plans), html`<a href="accounts">${tr`Manage the accounts`}</a>`)}
 ${list.later.length > 0 && card(tr`When you have time`, rows(list.later))}
 ${week(w, turns)}
-${card(tr`Recent tasks`, turnTable(w, turns.slice(0, 5), names), html`<a href="sessions">${tr`View all`}</a>`)}`,
+${card(tr`Recent tasks`, turnTable(w, turnsOf(w, { limit: 5 }), names), html`<a href="sessions">${tr`View all`}</a>`)}`,
   };
 };

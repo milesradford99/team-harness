@@ -24,7 +24,7 @@
 - **某个提交是不是这个会话推送的**（`pushed.ts`，[waits.md](waits.md)）：只当普通文件读 git 的推送记录，不在里面跑 git。
 - **回收前看有没有没推送的代码**（`unsaved.ts`）：不能执行智能体写的 git 配置（INV-01），所以另建一个 git 目录来看。
 - **沙箱环境**：只传 runner 明确给的变量，服务的凭据进不了沙箱；`GH_TOKEN` 等放占位值，`gh` 没有 token 不肯发请求，真 token 由网关换上；`NODE_EXTRA_CA_CERTS` 照传，供私有 CA 使用。git 作者和提交者写成本轮发起人，邮箱占位 `<id>@<渠道>.team-harness.invalid`（不登记邮箱，D-60）。
-- **模型 Key**：智能体环境里只有占位符，`ANTHROPIC_BASE_URL` 是服务侧模型中继的地址；中继注入真实 Key、透传流式响应并记用量（见 [gateway.md](gateway.md) 的"模型中继与记账"）。沙箱配置开 `allowPlaintextHeaderSet`，只为网关在发往本机中继的明文请求上加一次性标记。SDK 统计的用量记进 `sdk-usage.jsonl`，只用来对账。srt 设的 `NO_PROXY` 含本机和内网地址，发往它们的不走代理，所以沙箱里用 `0.0.0.0` 访问中继（[gateway.md](gateway.md)）。
+- **模型 Key**：智能体环境里只有占位符，`ANTHROPIC_BASE_URL` 是服务侧模型中继的地址；中继注入真实 Key、透传流式响应并记用量（见 [gateway.md](gateway.md) 的"模型中继与记账"）。沙箱配置开 `allowPlaintextHeaderSet`，只为网关在发往本机中继的明文请求上加一次性标记。SDK 统计的用量记进 `sdk-usage.jsonl`，只用来对账；对话多长、何时用过另记（`context-size.ts`）。srt 设的 `NO_PROXY` 含本机和内网地址，发往它们的不走代理，所以沙箱里用 `0.0.0.0` 访问中继（[gateway.md](gateway.md)）。
 - **过程怎么来**（`progress.ts`，[D-61](../decisions/sessions.md)）：它自己列了清单就用清单（`checklist.ts`），没列就用它动手前说的话、命令的说明，再没有就照命令说，等后台命令时说在等。系统提示只补它看不出来的情况：回答给群里的人看，第一行写结论。模型服务出错时要看 `is_error`；连着 3 次 401 就停。
 - **hooks 的角色**：SDK 进程内的 hooks 在 bypass 下照常触发，跑在 runner 进程里、沙箱外（实测）。网关拒绝的请求，runner 在 PostToolUse、PostToolUseFailure、PostToolBatch 里把原因交给模型。
 - **子智能体**：照常可用（实测），和主智能体同沙箱，hooks 带 `agent_id`。模型别名默认解析成 Anthropic 的模型 ID，所以 runner 设 `ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU,FABLE}_MODEL`，默认都指向配置的主模型。

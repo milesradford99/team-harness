@@ -138,7 +138,7 @@ const picked = (p: Progress, id: string | null) =>
   (p.steps.find((s) => s.step.id === id && s.state !== 'done')?.step ?? p.next) as Step;
 
 export const tourPart: Part = (w, { q }) => {
-  const turns = turnsOf(w);
+  const turns = turnsOf(w, {});
   const p = progress(w, turns);
   const id = q.get('now');
   // If it was completed while on this page, says so and moves on.
@@ -156,9 +156,9 @@ export const tourPage: View = async (w, v): Promise<Screen> => {
     const why = html`<p>${tr`The tutorial takes place in Feishu.`}</p>${link('guide/feishu', tr`Connect Feishu`)}`;
     return { ...at, body: card(tr`Feishu is not connected yet`, pad(why)) };
   }
-  const p = progress(w, turnsOf(w));
-  const state = stateOf(w, () => p);
+  const state = stateOf(w, () => progress(w, turnsOf(w, {})));
   if (state !== 'on') return { ...at, body: closed(state) };
+  const p = progress(w, turnsOf(w, {}));
   const now = picked(p, v.q.get('step'));
   const page = await tourPart(w, { ...v, q: new URLSearchParams({ now: now.id }) });
   return {
@@ -169,8 +169,10 @@ export const tourPage: View = async (w, v): Promise<Screen> => {
 };
 
 /** A card at the top of the overview; gone once it is closed or completed. */
-export function tourCard(w: Web, turns: PastTurn[]): Html | false {
-  const p = progress(w, turns);
+export function tourCard(w: Web): Html | false {
+  // Closed or completed is the usual case, and needs none of the history.
+  if (marks(w).get(TOUR) !== 'on') return false;
+  const p = progress(w, turnsOf(w, {}));
   if (stateOf(w, () => p) !== 'on' || !p.next) return false;
   const go = trHtml`<a class="btn mini" href="tour">Continue</a>${press('tour-end', tr`Close`, { kind: 'quiet mini' })}`;
   const note = html`${p.next.why}<div class="acts">${go}</div>`;
@@ -184,7 +186,7 @@ export function tourCard(w: Web, turns: PastTurn[]): Html | false {
 /** A row in the general settings: start again from here after closing or completing it. */
 export function tourRow(w: Web): Html | undefined {
   if (settingsOf(w)?.channel !== 'feishu') return undefined;
-  const state = stateOf(w, () => progress(w, turnsOf(w)));
+  const state = stateOf(w, () => progress(w, turnsOf(w, {})));
   const action =
     state === 'on'
       ? html`<a class="btn quiet mini" href="tour">${tr`Continue`}</a>`

@@ -9,6 +9,7 @@ export const CLIENT = `(() => {
 document.documentElement.classList.add('js');
 const all = (s, r = document) => [...r.querySelectorAll(s)];
 let timers = [];
+let ticks = [];
 
 function gone() {
   if (all('.gone').length) return;
@@ -63,6 +64,7 @@ const visit = (url) => fetch(url).then(show).catch(gone);
 function wire() {
   timers.forEach(clearInterval);
   timers = [];
+  ticks = [];
   all('[data-screen]').forEach(watch);
   count();
   // A part that appears twice on the page is read only once.
@@ -75,8 +77,11 @@ function wire() {
     let last = '';
     // The service is gone for a few seconds while the version changes; wait for it.
     let patience = Number(el.dataset.patience || 0);
+    let asking = false;
     const tick = async () => {
-      if (el.dataset.quiet !== undefined && filling()) return;
+      // One question at a time, and none for a tab nobody looks at: an answer may take longer than the interval.
+      if (asking || document.hidden || (el.dataset.quiet !== undefined && filling())) return;
+      asking = true;
       try {
         const r = await fetch(el.dataset.poll);
         const to = r.headers.get('x-done');
@@ -94,9 +99,10 @@ function wire() {
           for (const d of all('details[id]', el)) if (open.has(d.id)) d.open = open.get(d.id);
         }
         last = text;
-      } catch { if (patience-- <= 0) gone(); }
+      } catch { if (patience-- <= 0) gone(); } finally { asking = false; }
     };
     tick();
+    ticks.push(tick);
     timers.push(setInterval(tick, Number(el.dataset.every || 2000)));
   }
 }
@@ -193,5 +199,6 @@ addEventListener('change', (e) => {
 });
 
 addEventListener('popstate', () => visit(location.href));
+document.addEventListener('visibilitychange', () => { for (const tick of ticks) tick(); });
 wire();
 })();`;

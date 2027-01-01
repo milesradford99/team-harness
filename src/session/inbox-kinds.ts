@@ -3,12 +3,12 @@
 import type { Card, CardButton, ChangeState, InboxDetail, InboxItem, InboxKind } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import { firstLine } from './headline.ts';
-import type { ReplyView } from './reply-view.ts';
+import { choosing, type ReplyView } from './reply-view.ts';
 
 /**
  * What can be clicked on the web page is only the task's own buttons; approvals and changes to notes stay in the chat.
  */
-const OWN = /^(stop|unwait|unfollow|refollow|retry|pick:\d+:\d+)$/;
+const OWN = /^(stop|unwait|unfollow|refollow|retry|talk:(?:new|keep)|pick:\d+:\d+)$/;
 /**
  * On the web page an approval request can only be approved this once or rejected; lasting access is only given on the
  * card in the chat (INV-20).
@@ -33,7 +33,7 @@ export const titleOf = (prompt: string) =>
 export function kindOf(v: ReplyView, change: ChangeState['state'] | undefined): InboxKind {
   if (v.phase === 'queued') return 'queued';
   if (v.phase === 'working') return 'working';
-  if (v.phase === 'held') return 'colleague';
+  if (v.phase === 'held') return choosing(v) ? 'answer' : 'colleague';
   if (v.phase === 'refused' || v.ending.how === 'stopped') return 'done';
   // One that was seen but is still waiting for an approval or checks keeps saying what it is waiting for.
   if (v.asking) return v.seen ? 'done' : 'answer';
@@ -45,6 +45,9 @@ export function kindOf(v: ReplyView, change: ChangeState['state'] | undefined): 
   if (change === 'open') return 'review';
   return change ? 'done' : 'result';
 }
+
+/** Results of a scheduled task that need no attention any more once it has run again. */
+export const OVERTAKEN = new Set<InboxKind>(['result', 'failed', 'review']);
 
 const CHECKS = {
   none: '',

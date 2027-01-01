@@ -11,7 +11,7 @@ import { openBackground } from '../../../executor/index.ts';
 import { latestNote } from '../../../memory/index.ts';
 import { SessionStore } from '../../../session/index.ts';
 import { Form, mark, settingsOf, type Visit, type Web } from '../context.ts';
-import { schedulesOf, turnsOf } from '../data.ts';
+import { schedulesOf } from '../data.ts';
 import { adoptOld, after } from '../guide.ts';
 import { startActs } from '../start-step.ts';
 import { settingsPage } from './settings.ts';
@@ -62,7 +62,7 @@ const words = (text: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 /** Whether the overview shows the card. */
-const shown = () => tourCard(w, turnsOf(w)) !== false;
+const shown = () => tourCard(w) !== false;
 /** Every step of the setup wizard is done. */
 const installed = () => {
   for (const id of ['machine', 'model', 'feishu', 'start']) mark(w, `skip:${id}`, '1');

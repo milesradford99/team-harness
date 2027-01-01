@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import type { Question, TurnEvent, TurnTool } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import type { Agent, Ended, TurnJob } from './agent.ts';
+import { noteContext } from './context-size.ts';
 import { piWindow } from './context-window.ts';
 import { takeDenials } from './denials.ts';
 import { directEnv } from './direct-env.ts';
@@ -148,6 +149,7 @@ class Listener {
   readonly #notes: string[];
   readonly #denials: string[];
   readonly #tools: TurnTool[];
+  readonly #paths: TurnJob['paths'];
   readonly #answer: (id: string, value: string) => void;
   readonly notesRead = new Set<string>();
   #unseen = false;
@@ -159,9 +161,10 @@ class Listener {
   /** The agent asked a question, so the turn ends here. */
   asked: Question[] | undefined;
 
-  constructor({ req, denials }: TurnJob, answer: (id: string, value: string) => void) {
+  constructor({ req, denials, paths }: TurnJob, answer: (id: string, value: string) => void) {
     this.#notes = (req.workspace?.notes ?? []).map((f) => f.path);
     this.#denials = denials;
+    this.#paths = paths;
     this.#tools = req.tools ?? [];
     this.#answer = answer;
   }
@@ -225,14 +228,13 @@ class Listener {
     this.last = m;
     const { usage: u } = m;
     if (!u) return;
+    const sent = { input: u.input, cacheRead: u.cacheRead, cacheCreation: u.cacheWrite };
+    noteContext(this.#paths, sent);
     this.spent.push({
       model: [m.provider, m.model].filter(Boolean).join('/'),
-      input: u.input,
+      ...sent,
       output: u.output,
-      cacheRead: u.cacheRead,
-      cacheCreation: u.cacheWrite,
-      searches: 0,
-      costUsd: u.cost?.total ?? 0,
+      ...{ searches: 0, costUsd: u.cost?.total ?? 0 },
     });
   }
 

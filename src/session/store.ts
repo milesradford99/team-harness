@@ -4,8 +4,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Attachment, Identity, SessionRepo, ThreadRef } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
-import type { Brief, Extras, Topic, Turn, TurnStatus } from './records.ts';
-import { migrate } from './schema.ts';
+import { type Brief, type Extras, type PastTalk, type Topic, type Turn, type TurnStatus, topicOf } from './records.ts';
+import { migrate, prepared } from './schema.ts';
 import { sessionKeyOf } from './thread-key.ts';
 import { ANSWER, ASKED, AUTOMATIC, ENDED, FORWARD, RESTART, RETRY, TASK } from './turn-kinds.ts';
 
@@ -22,10 +22,12 @@ export const like = (kinds: string[], table = '') => kinds.map((k) => `${table}m
 
 export class SessionStore {
   readonly #db: DatabaseSync;
+  readonly #prepared: ReturnType<typeof prepared>;
 
   constructor(db: DatabaseSync) {
     this.#db = db;
     migrate(db);
+    this.#prepared = prepared(db);
   }
 
   /**
@@ -61,18 +63,7 @@ export class SessionStore {
     const r = this.#db.prepare('SELECT * FROM topics WHERE thread_key = ?').get(threadKey) as
       | Record<string, string | null>
       | undefined;
-    return r
-      ? {
-          threadKey: String(r.thread_key),
-          sessionKey: String(r.session_key),
-          agentSessionId: r.claude_session_id ?? undefined,
-          agent: r.agent ?? 'claude-code',
-          supplement: r.supplement_json ? (JSON.parse(r.supplement_json) as Topic['supplement']) : undefined,
-          repos: r.repos_json ? (JSON.parse(r.repos_json) as SessionRepo[]) : undefined,
-          ...{ recycled: !!r.recycled_at, basis: r.basis ?? undefined, historyCursor: r.history_cursor ?? undefined },
-          since: Date.parse(String(r.renewed_at ?? r.created_at)),
-        }
-      : undefined;
+    return r && topicOf(r);
   }
 
   setAgentSession(threadKey: string, agent: string, id: string) {
@@ -95,6 +86,14 @@ export class SessionStore {
       )
       .run(sessionKeyOf(`${threadKey}${at}`), basis, at, threadKey);
     return old?.sessionKey;
+  }
+
+  choose(threadKey: string, chosen: NonNullable<Topic['chosen']>) {
+    this.#db.prepare('UPDATE topics SET chosen_json = ? WHERE thread_key = ?').run(JSON.stringify(chosen), threadKey);
+  }
+
+  setPast(threadKey: string, past: PastTalk[]) {
+    this.#db.prepare('UPDATE topics SET past_json = ? WHERE thread_key = ?').run(JSON.stringify(past), threadKey);
   }
 
   /** What the agent was given: how far the history was read (undefined leaves it), and the group's instructions. */
@@ -315,14 +314,11 @@ export class SessionStore {
   }
 
   #turns(where: string, ...params: (string | number)[]): Turn[] {
-    const rows = this.#db
-      .prepare(
-        `SELECT t.id, t.thread_key, p.session_key, t.message_id, t.thread_json, t.commander_json, t.prompt, t.status, t.error,
-                t.attachments_json, t.brief_json,
-                COALESCE(t.reply_id, t.id) AS reply_id, t.created_at
-         FROM turns t JOIN topics p ON p.thread_key = t.thread_key ${where}`,
-      )
-      .all(...params) as Record<string, string | number>[];
+    const rows = this.#prepared(
+      `SELECT t.id, t.thread_key, p.session_key, t.message_id, t.thread_json, t.commander_json, t.prompt, t.status, t.error,
+              t.attachments_json, t.brief_json, COALESCE(t.reply_id, t.id) AS reply_id, t.created_at
+       FROM turns t JOIN topics p ON p.thread_key = t.thread_key ${where}`,
+    ).all(...params) as Record<string, string | number>[];
     return rows.map((r) => ({
       id: Number(r.id),
       threadKey: String(r.thread_key),

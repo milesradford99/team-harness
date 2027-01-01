@@ -3,6 +3,7 @@
 import type { Question, TurnEvent } from '../contracts/index.ts';
 import type { TurnJob } from './agent.ts';
 import { troubleIn } from './antigravity-cli.ts';
+import { noteContext } from './context-size.ts';
 import { noteReads } from './note-reads.ts';
 import { Progress } from './progress.ts';
 import { str } from './record-types.ts';
@@ -191,6 +192,7 @@ export class Listener {
     const [input, output] = [of('inputTokens'), of('outputTokens')];
     if (!input && !output) return;
     const cached = { cacheRead: of('cachedReadTokens'), cacheCreation: of('cachedWriteTokens') };
+    noteContext(this.#job.paths, { input, ...cached });
     this.spent.push({ model: this.model, input, output, ...cached, searches: 0, costUsd: 0 });
   }
 

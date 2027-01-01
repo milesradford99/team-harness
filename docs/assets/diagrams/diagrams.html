@@ -3,7 +3,7 @@
   Source of the diagrams in the README, docs/architecture/ and docs/guides/, in both languages, light and dark.
   Render them again with render.sh in this directory after changing this file, and check that the alt texts still match.
 
-  Open with #diagram,language,theme: how, architecture, modules, security, isolation or commands; en or zh; light or dark.
+  Open with #diagram,language,theme: how, architecture, modules, security, isolation, commands, model, lifecycle, layers or storage; en or zh; light or dark.
   Boxes are placed by hand: x, y, width, height. Icons: Lucide (ISC), see THIRD_PARTY_LICENSES.md.
 -->
 <meta charset="utf-8">
@@ -286,7 +286,115 @@
     return 376;
   };
 
-  const height = { how, architecture, modules, security, isolation, commands }[name]();
+  const lifecycle = () => {
+    box(24, 24, 164, 208, head('chat', 'violet', t('New thread', '新话题')) + text(
+      t('A directory of its own', '建立自己的目录'), t('Rules, skills and notes are put in', '放入规则、技能和笔记'), t('The latest shared environment is chosen', '选定最新的共用环境')));
+    box(236, 24, 204, 208, head('bot', 'blue', t('A turn runs', '执行一轮')) + text(
+      t('One process, which ends with the turn', '一个进程，结束就退出'), t('One at a time in a thread, threads side by side', '同一话题依次执行，不同话题并行'))
+      + chip('clock', 'gray', t('Service restarted: continues by itself', '服务重启：自动接着做')), 'key');
+    box(548, 24, 168, 208, head('clock', 'gray', t('Idle', '闲置')) + text(
+      t('No process, everything is on disk', '没有进程，内容在磁盘')) + chip('folder', 'gray', t('After 7 days: attachments are deleted', '满 7 天：删除收发的附件')));
+    box(792, 24, 144, 208, head('warn', 'amber', t('Recycled', '回收')) + text(
+      t('Working files and installed software are deleted', '删除工作目录、主目录和安装的软件')) + chip('branch', 'green', t('Not if code is not pushed', '有未推送的代码时不回收')));
+    wire([[188, 128], [236, 128]]);
+    wire([[440, 92], [548, 92]]); label(494, 92, t('turn ends', '一轮结束'));
+    wire([[548, 164], [440, 164]], { color: 'blue' }); label(494, 164, t('new message', '有新消息'));
+    wire([[716, 128], [792, 128]], { color: 'amber' }); label(752, 128, t('30 days', '30 天'));
+    wire([[864, 232], [864, 272], [338, 272], [338, 232]], { color: 'blue' });
+    label(600, 272, t('used again: latest code and environment, the same conversation', '再次使用：重新准备最新的代码和环境，接着原来的对话'));
+    frame(24, 312, 912, 92, t('Kept throughout', '始终保留'), t('not deleted by recycling', '回收不会删除'));
+    row(44, 348, 270, 'chat', t('Conversation', '对话记录'), t('What the agent said and did', '智能体说过和做过的'));
+    row(350, 348, 270, 'book', t('Notes', '笔记'), t('What the team taught it', '团队教给它的'));
+    row(656, 348, 270, 'server', t('Records in the database', '数据库中的记录'), t('Tasks, approvals, audit, usage', '任务、审批、审计、用量'));
+    return 428;
+  };
+
+  const layers = () => {
+    const thread = (x, name, own, what) => box(x, 62, 216, 132, head('bot', 'green', name) + chip('folder', 'blue', own) + text(what));
+    frame(440, 24, 496, 192, t('Threads', '话题'), t('each sees a complete system', '各自看到一套完整的系统'));
+    thread(456, t('Thread A', '话题 A'), t('Own layer: has <code>dig</code>', '自己的一层：装了 <code>dig</code>'), t('Changes stay in this layer', '修改和删除都只留在这一层'));
+    thread(704, t('Thread B', '话题 B'), t('Own layer: no changes', '自己的一层：没有改动'), t('Does not have <code>dig</code>', '没有 <code>dig</code>'));
+    box(560, 300, 376, 128, head('lock', 'teal', t('Shared snapshot', '共用快照'), t('read-only, stored once', '只读，只存一份')) + text(
+      t('Ubuntu, Node.js and what the team installs', 'Ubuntu、Node.js 和团队安装的工具'), t('New threads use the latest one; threads in progress keep theirs', '新话题用最新的一份，进行中的话题不变')));
+    box(24, 300, 212, 128, head('repos', 'violet', '<code>env/setup.sh</code>') + text(t('In the Harness repository', '在 Harness 仓库中')) + chip('people', 'amber', t('Reviewed, then merged', '有人审阅后合并')));
+    box(292, 300, 212, 128, head('tools', 'blue', t('Build', '构建')) + text(t('From scratch, in isolation, without credentials', '从零安装，单独隔离，没有凭据')) + chip('ok', 'green', t('Fails: the old one stays', '失败：沿用上一份')));
+    for (const x of [620, 812]) { wire([[x, 300], [x, 194]], { color: 'teal' }); label(x, 252, t('is the base', '作为底层')); }
+    wire([[236, 364], [292, 364]]); wire([[504, 364], [560, 364]]);
+    wire([[456, 128], [130, 128], [130, 300]], { color: 'blue' });
+    label(262, 128, t('Every thread needs it:<br>PR to change the script', '全队都需要：<br>提 PR 加进脚本'));
+    return 452;
+  };
+
+  const model = () => {
+    frame(24, 24, 912, 92, t('The whole team', '全队共用'), t('prepared by the service', '由服务准备好'));
+    row(44, 60, 276, 'book', t('Rules, skills, global notes', '规则、技能、全局笔记'), t('Put into every new thread', '放入每个新话题'));
+    row(348, 60, 276, 'lock', t('Shared environment', '共用环境'), t('Read-only; changes per thread', '底层只读，改动各存各的'));
+    row(652, 60, 268, 'repos', t('Repository mirrors', '仓库镜像'), t('Read-only, if the group may', '只读，限本群能读的'));
+
+    frame(24, 134, 912, 354, t('Group', '群组'), t('decides which repositories can be read', '决定能读哪些仓库'));
+    box(40, 208, 160, 118, head('chat', 'violet', t('Front desk', '前台')) + text(t('Answers the main chat, a new session every day', '回答主聊天，每天换新会话')));
+    box(40, 342, 160, 130, head('book', 'violet', t('Notes', '笔记')) + text(t("Group: all its threads", '群组的：本群话题都有'), t('Personal: only in turns of that person', '个人的：只在本人发起的轮次')));
+    frame(252, 172, 436, 300, t('Thread A', '话题 A'), t('one piece of work', '一次具体的工作'), '');
+    const own = chip('folder', 'green', t('Own files, software', '自己的文件和软件')) + chip('chat', 'green', t('Own conversation', '自己的对话'));
+    box(266, 208, 268, 250, head('bot', 'green', t('Session', '会话'), t('bot 1', '机器人 1')) + own);
+    const turn = (x, n, who) => box(x, 336, 114, 108, `<b>${t(`Turn ${n}`, `第 ${n} 轮`)}</b>` + text(t(`${who[0]} asks`, `${who[1]}发起`), t(`${who[0]}'s access`, `用${who[1]}的权限`)), 'key');
+    turn(278, 1, ['Mia', '周明']); turn(408, 2, ['Leo', '李青']);
+    wire([[392, 390], [408, 390]]);
+    box(550, 208, 124, 250, head('bot', 'green', t('Session', '会话'), t('bot 2', '<br>机器人 2')) + text(t('Files and conversation separate from bot 1', '文件和对话与机器人 1 分开')));
+    frame(744, 172, 176, 300, t('Thread B', '话题 B'), t('in parallel', '同时进行'), '');
+    box(756, 208, 152, 250, head('bot', 'green', t('Session', '会话'), t('bot 1', '机器人 1')) + own);
+    wire([[200, 266], [252, 266]]); label(226, 248, t('starts', '派出'), 'bare');
+    label(716, 310, `<span class="tile amber" style="margin:0 auto 4px">${icon('lock')}</span>${t('cannot<br>read', '互相<br>读不到')}`, 'bare');
+    return 512;
+  };
+
+  const storage = () => {
+    frame(24, 24, 912, 464, '<code>~/.team-harness</code>', t('all data in one directory (inside the VM on Mac and Windows)', '全部数据在一个目录（Mac、Windows 在虚拟机里）'));
+
+    frame(40, 62, 282, 410, t('Service only', '只有服务能碰'), t('not visible in the sandbox', '沙箱看不到'), '');
+    box(54, 98, 254, 173, head('server', 'green', t('Core data', '核心数据'))
+      + chip('ok', 'green', t('In <code>team-harness backup</code>', '<code>team-harness backup</code> 会备份'))
+      + text(
+        t('<b>brain.db</b> — tasks, access, audit', '<b>brain.db</b> — 任务、权限、审计'),
+        t('<b>config.json</b> — settings', '<b>config.json</b> — 账号、模型等配置'),
+        t('<b>local/</b> — projects stored here', '<b>local/</b> — 存在本机的项目')));
+    box(54, 285, 254, 173, head('key', 'amber', t('Credentials and logins', '凭据和登录'))
+      + chip('lock', 'amber', t('Not backed up: sign in again', '不备份：重新填写或登录'))
+      + text(
+        t('<b>secrets.json</b>, <b>logins/</b>', '<b>secrets.json</b>、<b>logins/</b>'),
+        t('<b>claude*/</b>, <b>antigravity*/</b>', '<b>claude*/</b>、<b>antigravity*/</b>'),
+        t('<b>browser/</b>, <b>computers/</b>', '<b>browser/</b>、<b>computers/</b>')));
+
+    frame(338, 62, 266, 410, t('Caches and history', '缓存和历史'), t('not backed up', '不备份'), '');
+    box(352, 98, 238, 197, head('repos', 'teal', t('Rebuilt by itself', '自动重建'))
+      + text(t('<b>mirrors/</b> — repositories', '<b>mirrors/</b> — 仓库镜像'))
+      + chip('lock', 'teal', t('Read-only, by group', '沙箱按群组只读'))
+      + text(t('<b>env/</b> — shared environment', '<b>env/</b> — 共用环境'))
+      + chip('lock', 'teal', t('Sandbox: read-only base', '沙箱的只读底层'))
+      + text(t('<b>harness.git</b>, <b>programs/</b>', '<b>harness.git</b>、<b>programs/</b>')));
+    box(352, 309, 238, 149, head('clock', 'gray', t('Gone when it expires', '到期删除，无法重建'))
+      + text(
+        t('<b>past/</b> — old front desk: 30 days', '<b>past/</b> — 前台旧对话，30 天'),
+        t('<b>bg/</b> — background logs: 7 days', '<b>bg/</b> — 后台任务日志，7 天'),
+        t('<b>backups/</b> — before updates: last 3', '<b>backups/</b> — 更新前备份，3 份')));
+
+    frame(620, 62, 300, 410, t('<code>s/&lt;session&gt;/</code>', '<code>s/&lt;会话&gt;/</code>'), t('own only, not backed up', '只有本会话看得到，不备份'), '');
+    box(634, 98, 272, 129, head('warn', 'amber', t('Recycled after 30 idle days', '闲置 30 天回收'))
+      + chip('branch', 'amber', t('Not if code is not pushed', '有未推送的代码时不回收'))
+      + text(
+        t('<b>ws/</b> — working directory', '<b>ws/</b> — 工作目录'),
+        t('<b>sys/</b>, <b>home/</b>, <b>tmp/</b> — software, home', '<b>sys/</b>、<b>home/</b>、<b>tmp/</b> — 软件、主目录')));
+    box(634, 241, 272, 80, head('clock', 'gray', t('Deleted after 7 idle days', '闲置 7 天删除'))
+      + text(t('<b>in/</b>, <b>out/</b> — attachments, also in Feishu', '<b>in/</b>、<b>out/</b> — 附件，飞书里还有')));
+    box(634, 335, 272, 123, head('ok', 'green', t('Kept', '一直保留'))
+      + text(
+        t('<b>cfg/</b> — conversation', '<b>cfg/</b> — 对话记录'),
+        t('<b>notes/</b> — also in the Harness repository', '<b>notes/</b> — 笔记，Harness 仓库里也有'),
+        t('Run logs (not visible in the sandbox)', '运行日志（沙箱看不到）')));
+    return 512;
+  };
+
+  const height = { how, architecture, modules, security, isolation, commands, model, lifecycle, layers, storage }[name]();
   const markers = ['wire', 'blue', 'amber', 'green', 'teal'].map((c) => `<marker id="${c}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--${c})"/></marker>`).join('');
   document.body.innerHTML = `<div id="stage" style="height:${height}px">${html}<svg id="wires" width="960" height="${height}"><defs>${markers}</defs>${wires}</svg></div>`;
   // Labels go above the lines.

@@ -11,7 +11,7 @@ const [id, key] = [hex(random(16)), random(32)];
 const store = new Map([['team-harness', JSON.stringify({ id, key: hex(key) })]]);
 Object.assign(globalThis, { localStorage: { getItem: (k: string) => store.get(k) ?? null } });
 
-type Said = { ok: true; value: unknown } | { ok: false; why: Refusal; text: string };
+type Said = { ok: true; tag?: string; value?: unknown } | { ok: false; why: Refusal; text: string };
 let got: Request[] = [];
 /** What the service answers. A status code means no body, and an error means no connection. */
 function serve(...replies: (Said | number | Error)[]) {
@@ -49,6 +49,28 @@ it("INV-20: with a wrong clock, sends once more using the service's time and a n
   serve({ ok: false, why: 'clock', text: '时间不准' });
   await assert.rejects(list(), /时间不准/);
   assert.equal(got.length, 2);
+});
+
+it('names the list it already has; when the service says it is still that one, the page goes on with it', async () => {
+  serve({ ok: true, tag: 't1', value: ['一件'] });
+  assert.deepEqual(await call({ do: 'list' }), ['一件']);
+  serve({ ok: true, tag: 't1' });
+  assert.deepEqual(await call({ do: 'list' }), ['一件']);
+  serve({ ok: true, tag: 't2', value: [] });
+  assert.deepEqual(await call({ do: 'list' }), []);
+  assert.deepEqual(
+    got.map((r) => r.have),
+    [undefined, 't1', 't1'],
+  );
+  got = [];
+  serve({ ok: true, tag: 't1', value: '甲' });
+  await call({ do: 'open', id: 'reply:1' });
+  await call({ do: 'open', id: 'reply:2' });
+  assert.deepEqual(
+    got.map((r) => r.have),
+    [undefined, undefined],
+    'another task is another question',
+  );
 });
 
 it('retries after a short break; tells no connection, an expired sign-in and oversized content apart', async () => {

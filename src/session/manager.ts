@@ -17,6 +17,7 @@ import { TopicAccess } from './access.ts';
 import { Acks } from './acks.ts';
 import { Attachments } from './attachments.ts';
 import { Bots } from './bots.ts';
+import { ColdTalk } from './cold-talk.ts';
 import { Expiry } from './expiry.ts';
 import { FollowUps } from './follow-ups.ts';
 import { Front, type FrontOptions } from './front.ts';
@@ -102,6 +103,7 @@ export class SessionManager {
     const follow = this.#followUps.add;
     const acks = new Acks({ store, replies, follow });
     const remind = (id: number) => this.#remind(id);
+    const cold = new ColdTalk({ store, replies, bots, channel, busy, kick, follow, remind });
     const cards = new PrivateCards({ db, channel, log });
     const computers = new MyComputers(bots, book, () => channel.botName?.());
     const chatOf = (turn: Turn) => tasks.chatOf(turn);
@@ -120,8 +122,7 @@ export class SessionManager {
     const running = new Running({ store, replies, bots, attachments, follow });
     const names = new TaskBots({ channel, bots, refusal: access.refusal });
     const view = new TaskView({ tasks: book, store, replies, names });
-    const sensitive = (turn: Turn) => access.sensitive(turn);
-    const does = { attachments, running, kick, log, sensitive };
+    const does = { attachments, running, kick, log, sensitive: (turn: Turn) => access.sensitive(turn), cold };
     const side = new TaskSide({ ...{ db, tasks: book, view, store, replies, channel, bots, names }, ...does });
     const waits = new Waits({
       ...{ waits: new WaitStore(db), store, replies, kick, follow, log, nameOf: view.nameFor },
@@ -134,21 +135,21 @@ export class SessionManager {
     const its = { schedules: runs, computerOf: computers.of, moved: computers.moved, supplementMs: o.supplementMs };
     const runner = new TurnRunner({ ...shared, ...extras, ...its, notes: () => this.#notes, running });
     const tasks = new Tasks({
-      ...{ tasks: book, view, store, channel, replies, attachments, bots, names, busy, kick, follow, log },
+      ...{ tasks: book, view, store, channel, replies, attachments, bots, names, cold, busy, kick, follow, log },
       ...{ stop: (id, by) => this.#buttons.stop(id, by).ok, followed: waits.followed },
       arrived: (key, id) => running.arrived(key, id),
     });
-    const lookup = new FrontLookup({ tasks, channel, replies, attachments, sensitive });
+    const lookup = new FrontLookup({ tasks, channel, replies, attachments, sensitive: does.sensitive });
     const front = this.#openFront({ store, channel, replies, tasks, runner, computers, lookup, log }, scope);
     const retries = new Retries({
       ...{ store, replies, bots, busy, kick, follow, remind, afterMs: o.retryAfterMs, everyMs: o.lookEveryMs },
       model: (turn) => runs.model(turn)?.name,
     });
-    const expiry = new Expiry({ store, replies, cards, follow, remind, everyMs: o.lookEveryMs });
+    const expiry = new Expiry({ store, replies, cards, cold, follow, remind, everyMs: o.lookEveryMs });
     this.#clocks = [waits, expiry, retries, scheduling.clock];
     this.#retries = retries;
     this.#queue = new TurnQueue({
-      ...{ store, replies, retries, bots, locks: this.#locks, access, running, mail: side.mail, waits },
+      ...{ store, replies, retries, bots, locks: this.#locks, access, cold, running, mail: side.mail, waits },
       ...{ front, runner, schedules: runs, follow, remind, log },
     });
     const notes = () => this.#now.book;
@@ -156,7 +157,7 @@ export class SessionManager {
     this.#running = running;
     this.#attachments = attachments;
     this.#buttons = new ReplyButtons({
-      ...{ store, replies, access, acks, waits, kick, follow, book: notes },
+      ...{ store, replies, access, acks, waits, cold, kick, follow, book: notes },
       abort: (id, by) => running.abort(id, by),
     });
     this.#marks = new InboxStore(db, !!o.taskPage);

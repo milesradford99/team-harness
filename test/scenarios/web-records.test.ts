@@ -75,7 +75,9 @@ it('INV-03: when the person changes within a thread, the record says who came be
 
 it('questions can be filtered by person, result and text', async () => {
   assert.match(text((await web.open('sessions?text=推一下&person=terminal%3Apm-bob')).body), /推一下.*共 1 条/);
-  assert.match(text((await web.open('sessions?status=failed')).body), /没有符合条件的会话/);
+  for (const none of ['status=failed', 'bot=another'])
+    assert.match(text((await web.open(`sessions?${none}`)).body), /没有符合条件的会话/);
+  assert.match(text((await web.open('sessions?bot=first')).body), /共 2 条/);
 });
 
 it('a private chat is recorded as a private chat with that person, not mixed with groups and members', async () => {
@@ -94,6 +96,8 @@ it('finding the cause: from the bot all the way to the repository, matching the 
   assert.match(bob, /可以使用，请注意：pm-bob 写入 acme\/order-service 需要审批/);
   assert.match(bob, /机器人.*运行正常.*已启用.*可以读取.*负责人 lead-lee审批/);
   assert.match(bob, /最近一次任务已受理/);
+  const lastTask = async (q: string) => /\?turn=(\d+)/.exec((await web.open(`why?who=terminal:pm-bob${q}`)).body)?.[1];
+  assert.deepEqual([await lastTask('&group=terminal:main'), await lastTask('')], ['1', '3']);
   assert.match(await why(`who=terminal:lead-lee&group=terminal:main&${repo}`), /各项检查均已通过，可以使用/);
   assert.match(await why('who=terminal:nobody'), /选择成员后显示结果/);
 });
