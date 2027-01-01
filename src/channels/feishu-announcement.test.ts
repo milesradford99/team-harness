@@ -69,6 +69,7 @@ it('the bot that answers reads; without the permission or on an error it is unkn
     assert.equal(await adapter.announcement('oc_one', HELPER.id), '周五不发版');
     mock.fail('GET /announcement', 'status500', 'status500');
     assert.equal(await adapter.announcement('oc_one'), undefined);
+    assert.doesNotMatch(said()[1] ?? '缺少权限', /缺少权限/, 'another error is logged as what it is');
     assert.equal(await adapter.announcement('oc_one'), '周五不发版');
   } finally {
     await close();

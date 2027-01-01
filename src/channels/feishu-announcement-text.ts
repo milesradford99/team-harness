@@ -143,7 +143,7 @@ class Docx {
   }
 
   #table({ cells = [], property }: { cells?: string[]; property?: { column_size?: number } }): string[] {
-    const wide = property?.column_size || cells.length || 1;
+    const wide = property?.column_size || 1;
     const shown = cells.map((id) => {
       const cell = this.#blocks.get(id);
       return cell ? this.inside(cell) : [];

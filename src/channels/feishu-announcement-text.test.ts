@@ -57,6 +57,29 @@ it('docx: tables keep rows and columns; people by name; crossed out text stays m
   );
 });
 
+it('docx: documents, dates and formulas in a line; blocks inside a kind that is not known are still shown', () => {
+  const when = new Date(2027, 0, 4, 9, 30).getTime();
+  assert.equal(
+    docx(
+      {
+        text: run(
+          { mention_doc: { title: '排期', url: encodeURIComponent('https://x.test/doc') } },
+          ' ',
+          { reminder: { expire_time: when } },
+          ' ',
+          { reminder: { expire_time: when, is_whole_day: true } },
+          ' ',
+          { equation: { content: 'E=mc^2' } },
+        ),
+      },
+      { text: run({ mention_doc: { url: 'https://x.test/b' } }) },
+      { agenda_item: {}, inside: [{ text: run('议程') }] },
+      { view: {} },
+    ),
+    '[排期](https://x.test/doc) 2027-01-04 09:30 2027-01-04 E=mc^2\n\n[document](https://x.test/b)\n\n议程',
+  );
+});
+
 it('docx: an announcement without text counts as none', () => {
   assert.equal(docx(), '');
   assert.equal(docx({ text: run('') }, { text: run(' ') }), '');
@@ -68,6 +91,8 @@ it('doc: the legacy format gives the same structure; empty or never written coun
     paragraph: { style, elements: [{ type: 'textRun', textRun: { text, style: {} } }] },
   });
   const list = (type: string, more: object = {}) => ({ list: { type, indentLevel: 1, ...more } });
+  const timestamp = new Date(2027, 0, 4).getTime() / 1000;
+  const due = { type: 'reminder', reminder: { timestamp, isWholeDay: true } };
   const content = {
     title: { elements: [{ type: 'textRun', textRun: { text: '群约定' } }] },
     body: {
@@ -79,7 +104,7 @@ it('doc: the legacy format gives the same structure; empty or never written coun
         p('做完的', list('checkedBox')),
         p('引用', { quote: true }),
         { type: 'code', code: { body: { blocks: [p('npm ci'), p('npm test')] } } },
-        { type: 'paragraph', paragraph: { elements: [{ type: 'person', person: { openId: 'ou_amy' } }] } },
+        { type: 'paragraph', paragraph: { elements: [{ type: 'person', person: { openId: 'ou_amy' } }, due] } },
         { type: 'table', table: { tableRows: [{ tableCells: [{ body: { blocks: [p('环境')] } }, {}] }] } },
         { type: 'gallery', gallery: {} },
       ],
@@ -89,7 +114,7 @@ it('doc: the legacy format gives the same structure; empty or never written coun
     docText(JSON.stringify(content), name),
     [
       '# 群约定\n\n## 发布\n\n1. 改代码\n   - 先写测试\n2. 发版\n- [x] 做完的\n\n> 引用\n',
-      '```\nnpm ci\nnpm test\n```\n\n@qa-amy\n\n| 环境 |  |\n| --- | --- |\n\n[image: not shown here]',
+      '```\nnpm ci\nnpm test\n```\n\n@qa-amy2027-01-04\n\n| 环境 |  |\n| --- | --- |\n\n[image: not shown here]',
     ].join('\n'),
   );
   assert.deepEqual(peopleIn(content), ['ou_amy']);
