@@ -37,7 +37,6 @@
 - 任务可以委派、整体交接，中途加入的看得到来龙去脉；职责写成文件，由团队共建（[#5](https://github.com/milesradford99/team-harness/issues/5)）。
 - 接入 Codex（[#16](https://github.com/milesradford99/team-harness/issues/16)），之后是 ZCode（D-63）。
 - 成员自己电脑上的智能体也能查询团队的知识。
-- 继续很长的旧任务前先提示代价（[#14](https://github.com/milesradford99/team-harness/issues/14)）。
 
 **做完是什么样**：一个智能体写代码，换另一家的模型审查，额度用完时转交，人只看到一个任务和一个结论。
 

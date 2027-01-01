@@ -49,6 +49,7 @@ const PHRASES: Record<string, string> = {
   mcp__team__find_tasks: tr`Finding tasks`,
   mcp__team__answer_task: tr`Answering a task's question`,
   mcp__team__read_chat: tr`Reading earlier messages`,
+  mcp__team__read_past: tr`Looking up an earlier conversation`,
   mcp__team__read_tasks: tr`Looking at other tasks`,
   mcp__team__message_task: tr`Messaging another task`,
   mcp__team__computer_output: tr`Waiting for a command on the computer`,

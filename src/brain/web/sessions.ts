@@ -2,7 +2,7 @@
 // the agent's own conversation record by turn for the session page.
 import { type AgentName, type RecordEntry, readRecord, readRunning, type SessionRecord } from '../../executor/index.ts';
 import type { PastTurn } from '../../session/index.ts';
-import { sessionRunOf } from '../direct.ts';
+import { homesOf, sessionRunOf } from '../direct.ts';
 import { settingsOf, type Web } from './context.ts';
 
 export interface Session {
@@ -71,8 +71,12 @@ const runOf = (w: Web, key: string, last: PastTurn | undefined) => ({
 /** The main chat starts a new session every day (D-69); the earlier ones that were kept are read too. */
 export function recordOf(w: Web, { key, turns }: Session): SessionRecord {
   const last = turns.at(-1);
-  const threadKey = last?.front ? last.threadKey : undefined;
-  return readRecord(runOf(w, key, last), { key, sessionId: last?.agentSessionId, threadKey });
+  return readRecord(runOf(w, key, last), {
+    key,
+    sessionId: last?.agentSessionId,
+    earlier: { ids: last?.past.map((p) => p.id) ?? [], homes: homesOf(w.state.dataDir, settingsOf(w), last?.bot) },
+    threadKey: last?.front ? last.threadKey : undefined,
+  });
 }
 
 /** What the running turn has done so far. */

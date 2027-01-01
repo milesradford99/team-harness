@@ -6,6 +6,7 @@ import type { ChannelAdapter, TurnTool } from '../contracts/index.ts';
 import type { Attachments } from './attachments.ts';
 import type { Bots } from './bots.ts';
 import { ChatReader } from './chat-reader.ts';
+import type { ColdTalk } from './cold-talk.ts';
 import { MailStore } from './mail-store.ts';
 import type { Replies } from './replies.ts';
 import type { Running } from './running.ts';
@@ -26,6 +27,7 @@ export interface TaskSideOptions {
   channel: ChannelAdapter;
   bots: Bots;
   names: TaskBots;
+  cold: Pick<ColdTalk, 'asks'>;
   attachments: Attachments;
   running: Running;
   /** This group can read sensitive repositories. */

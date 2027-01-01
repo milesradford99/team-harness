@@ -9,7 +9,7 @@
 // Needs Linux, bubblewrap, socat, ripgrep, git, openssl and curl, and cannot run as root.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -89,6 +89,13 @@ describe('Pi in the sandbox', { timeout: 600_000 }, () => {
     b = start();
     assert.match(await turn(b, '还记得吗'), /这是我们的第 2 轮对话/);
     await stop(b);
+    const context = join(
+      dataDir,
+      's',
+      String(rows(dataDir, 'SELECT session_key AS k FROM topics')[0]?.k),
+      'context.json',
+    );
+    assert.ok(JSON.parse(readFileSync(context, 'utf8')).tokens > 0, 'how long the conversation is (D-130)');
     const usage = th(dataDir, ['usage']).split('\n').slice(1, 3);
     for (const l of usage) assert.match(l, / 一致$/, usage.join('\n'));
   });
