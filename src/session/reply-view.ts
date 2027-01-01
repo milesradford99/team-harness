@@ -27,8 +27,8 @@ export type Ending =
   | { how: 'stopped'; by: string };
 
 /**
- * queued: behind an earlier request in the same thread; working: a turn is running; held: the group is not enabled yet,
- * waiting for an admin;
+ * queued: behind an earlier request in the same thread; working: a turn is running; held: cannot start before a person
+ * enables the group, confirms the computer or chooses the conversation;
  * refused: not allowed here; ended: the last turn has ended, though it may still wait for approval.
  */
 export interface ReplyView {
@@ -113,6 +113,12 @@ export const newView = (): ReplyView => ({
   ending: { how: 'ok' },
   workedMs: 0,
 });
+
+/** The id of the wait for the requester to choose the conversation (D-130). */
+export const COLD = 'cold';
+/** Not started, and waits for that choice. */
+export const choosing = (v: Pick<ReplyView, 'phase' | 'waits'>) =>
+  v.phase === 'held' && v.waits.some((w) => w.id === COLD);
 
 export const waitFor = (n: TicketNotice): Wait => ({ id: n.card.id, title: n.title, lines: n.lines });
 

@@ -7,6 +7,7 @@ import type { ChannelAdapter, HistoryMessage, Identity, ThreadRef } from '../con
 import { tr } from '../lang/index.ts';
 import type { Attachments } from './attachments.ts';
 import { type Bots, sameBot } from './bots.ts';
+import type { ColdTalk } from './cold-talk.ts';
 import { openingText } from './front-prompt.ts';
 import type { Replies } from './replies.ts';
 import { end } from './reply-view.ts';
@@ -36,6 +37,8 @@ export interface TasksOptions {
   attachments: Attachments;
   bots: Bots;
   names: TaskBots;
+  /** Whether the requester has to choose the conversation before the task continues (D-130). */
+  cold: Pick<ColdTalk, 'asks'>;
   /** Stops a request, the same as clicking "Stop" on the card; returns false if nothing is running. */
   stop: (replyId: number, by: Identity) => boolean;
   /** Which requests of this thread still follow pull requests. */
@@ -151,7 +154,10 @@ export class Tasks {
       const { name } = store.turn(last.replyId)?.commander ?? last.commander;
       return `Passed on to #${task.id}. It is working on a request from ${name}, so this message is queued as a separate round.`;
     }
+    const asks = this.#o.cold.asks(last);
     kick(task.threadKey);
+    if (asks)
+      return `Passed on to #${task.id}, but it has not started. Its earlier conversation is long and was idle for a while, so a card in its thread asks ${said.commander.name} to choose between a new conversation and the earlier one. Tell them to choose there, since only they can. You will be notified when it is done.`;
     return `Passed on to #${task.id}, which continues its earlier conversation. You will be notified when it is done.`;
   }
 
@@ -177,7 +183,7 @@ export class Tasks {
   /** Stops what is running, queued, waiting for a result or waiting for an answer, all together. */
   stop(task: Task, by: Identity): string {
     const { store, replies } = this.#o;
-    const active = [...store.withStatus('running'), ...store.withStatus('pending')];
+    const active = (['running', 'pending', 'held'] as const).flatMap((s) => store.withStatus(s));
     const doing = new Set(active.filter((t) => t.threadKey === task.threadKey).map((t) => t.replyId));
     const last = store.last(task.threadKey)?.replyId;
     // When a running one is stopped, following is only paused; if nothing is running, following stops as well.

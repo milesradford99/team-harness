@@ -584,5 +584,18 @@
   "Signed out of all {0} {1}.": "已退出全部 {0} 台设备。",
   "No device is signed in.": "没有已登录的设备。",
   "{0} rejected the move": "{0} 拒绝转移",
-  "**Message from the task \"{0}\"**\n{1}": "**任务“{0}”发来的消息**\n{1}"
+  "**Message from the task \"{0}\"**\n{1}": "**任务“{0}”发来的消息**\n{1}",
+  "Start a new conversation": "换新对话",
+  "Continue the earlier one": "接着原来的对话",
+  "Start a new conversation or continue the earlier one?": "换新对话，还是接着原来的对话？",
+  "This task was idle for {0}. Continuing the earlier conversation loads about {1} tokens again.": "这个任务已停了 {0}。接着原来的对话，要重新读入约 {1} tokens。",
+  "A new conversation keeps the files and the messages in this thread, but not the details of how the work was done.": "换新对话会保留文件和话题里的消息，但不再记得之前做事的细节。",
+  "The last run stopped halfway, so some progress may only be in the earlier conversation.": "上次停在一半，部分进展可能只在原来的对话里。",
+  "Only {0} can choose this": "只有 {0} 可以选择",
+  "{0} chose to start a new conversation.": "{0} 选择了换新对话。",
+  "{0} chose to continue the earlier conversation.": "{0} 选择了接着原来的对话。",
+  "Nobody chose for {0} days, so the task was not run": "{0} 天内没有选择，任务未执行",
+  "{0} days": "{0} 天",
+  "{0} hours": "{0} 小时",
+  "an hour": "1 小时"
 }

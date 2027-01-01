@@ -43,6 +43,8 @@ export interface SessionPaths {
    * (sdk-usage.ts).
    */
   sdkUsage: string;
+  /** How long the conversation is and when it was last used (context-size.ts). */
+  context: string;
   /** Length and hash of the transcript at the end of the last turn (transcript.ts). */
   transcriptSeal: string;
 }
@@ -70,6 +72,7 @@ export function sessionPaths(dataDir: string, sessionKey: string): SessionPaths 
     runnerLog: join(root, 'runner.log'),
     runnerState: join(root, 'runner.json'),
     sdkUsage: join(root, 'sdk-usage.jsonl'),
+    context: join(root, 'context.json'),
     transcriptSeal: join(root, 'transcript.json'),
   };
 }

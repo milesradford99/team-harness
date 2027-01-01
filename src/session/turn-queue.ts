@@ -4,6 +4,7 @@
 import { tr } from '../lang/index.ts';
 import type { TopicAccess } from './access.ts';
 import type { Bots } from './bots.ts';
+import type { ColdTalk } from './cold-talk.ts';
 import { type EndsWith, finish, taken } from './finish.ts';
 import { type Front, isFront } from './front.ts';
 import type { TopicLocks } from './lock.ts';
@@ -20,6 +21,7 @@ export interface TurnQueueOptions extends EndsWith {
   locks: TopicLocks;
   bots: Bots;
   access: TopicAccess;
+  cold: ColdTalk;
   running: Running;
   mail: TaskMail;
   waits: Waits;
@@ -104,6 +106,7 @@ export class TurnQueue {
       this.#o.store.setStatus(id, 'running');
       running = this.#o.running.start(turn);
       if (await this.#held(turn)) return;
+      if (this.#o.cold.hold(turn)) return;
       if (this.#o.retries.hold(turn)) return;
       const ending = await this.#work(turn, running.stop.signal);
       if (this.#stopping && ending.how === 'failed' && !running.by) return;

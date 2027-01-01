@@ -18,6 +18,7 @@ import type {
   ChangeWatcher,
   ChannelAdapter,
   Executor,
+  LastContext,
   NoteBook,
   OutFile,
   Question,
@@ -113,6 +114,9 @@ class FakeExecutor implements Executor {
   #accepting = new Set<string>();
   readonly turns: (TurnRequest & { start: number; end?: number })[] = [];
   transcript = () => 'ok' as const;
+  /** How long a session's conversation is and when it was last used; missing unless a test sets it. */
+  readonly contexts = new Map<string, LastContext>();
+  lastContext = (sessionKey: string) => this.contexts.get(sessionKey);
   async *runTurn(req: TurnRequest): AsyncIterable<TurnEvent> {
     const rec: TurnRequest & { start: number; end?: number } = { ...req, start: Date.now() };
     this.turns.push(rec);

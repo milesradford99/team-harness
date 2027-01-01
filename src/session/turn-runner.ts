@@ -2,6 +2,7 @@
 // (turn-setup.ts), write the card (turn-progress.ts), and wrap up.
 import type { ThreadRef } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
+import { startsOver } from './cold-talk.ts';
 import { SAYS } from './front-guide.ts';
 import type { TurnOutput } from './notes.ts';
 import type { Topic, Turn } from './store.ts';
@@ -47,8 +48,9 @@ export class TurnRunner {
     const { store, bots, attachments, side, computerOf, moved, chatOf, schedules } = this.#o;
     const executor = bots.of(turn);
     const topic = store.topic(turn.threadKey);
-    const resume = this.#resume(turn, topic, out);
-    const start = { turn, topic, resume, out, signal };
+    const over = startsOver(topic, executor.lastContext(turn.sessionKey));
+    const resume = over ? undefined : this.#resume(turn, topic, out);
+    const start = { turn, topic, resume, over, out, signal };
     const extra = role ? undefined : side.extra(turn, signal);
     const input = await (role ? this.#input.forFront(start, role) : this.#input.forTask(start, command, extra));
     const opening = { turn, topic, prompt: input.text, out };

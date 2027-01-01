@@ -19,6 +19,8 @@ export interface ExpiryOptions {
   cards: PrivateCards;
   follow: (p: Promise<unknown>) => void;
   remind: (replyId: number) => Promise<void>;
+  /** Those waiting for the requester to choose the conversation lapse as well (D-130). */
+  cold: { lapse(): void };
   everyMs?: number | undefined;
 }
 
@@ -41,6 +43,7 @@ export class Expiry {
 
   #look() {
     const { store, replies, cards, follow, remind } = this.#o;
+    this.#o.cold.lapse();
     for (const id of replies.waiting()) {
       // Older cards did not record when the request was opened, so the time of the request counts.
       const since = (w: Wait) => w.at ?? store.latest(id)?.createdAt ?? Date.now();

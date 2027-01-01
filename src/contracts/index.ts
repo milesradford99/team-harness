@@ -47,6 +47,7 @@ export type { EgressDecider, EgressRequest, EgressVerdict } from './egress.ts';
 export type {
   Addition,
   Executor,
+  LastContext,
   OutFile,
   PlanLimit,
   PlanWindow,

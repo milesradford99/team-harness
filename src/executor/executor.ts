@@ -11,6 +11,7 @@ import { type Agent, type AgentName, boxOf, type Ended, type RunIn, using } from
 import { antigravity } from './antigravity.ts';
 import { claudeCode } from './claude-code.ts';
 import { withHands } from './computer-hands.ts';
+import { lastContext } from './context-size.ts';
 import { environmentSkill, SKILL_FILE } from './environment-skill.ts';
 import { docsGuide, furnish, type HarnessDocs, refurnish } from './furnish.ts';
 import { LOCAL_SKILL, LOCAL_SKILL_FILE } from './local-skill.ts';
@@ -229,6 +230,8 @@ function onThisMachine(o: ExecutorOptions): Executor {
       const p = paths(sessionKey);
       return checkTranscript(records(p), p, sessionId);
     },
+
+    lastContext: (sessionKey) => lastContext(paths(sessionKey)),
 
     ...sessionFiles(paths),
 

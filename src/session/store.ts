@@ -4,7 +4,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Attachment, Identity, SessionRepo, ThreadRef } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
-import type { Brief, Extras, Topic, Turn, TurnStatus } from './records.ts';
+import { type Brief, type Extras, type Topic, type Turn, type TurnStatus, topicOf } from './records.ts';
 import { migrate } from './schema.ts';
 import { sessionKeyOf } from './thread-key.ts';
 import { ANSWER, ASKED, AUTOMATIC, ENDED, FORWARD, RESTART, RETRY, TASK } from './turn-kinds.ts';
@@ -61,18 +61,7 @@ export class SessionStore {
     const r = this.#db.prepare('SELECT * FROM topics WHERE thread_key = ?').get(threadKey) as
       | Record<string, string | null>
       | undefined;
-    return r
-      ? {
-          threadKey: String(r.thread_key),
-          sessionKey: String(r.session_key),
-          agentSessionId: r.claude_session_id ?? undefined,
-          agent: r.agent ?? 'claude-code',
-          supplement: r.supplement_json ? (JSON.parse(r.supplement_json) as Topic['supplement']) : undefined,
-          repos: r.repos_json ? (JSON.parse(r.repos_json) as SessionRepo[]) : undefined,
-          ...{ recycled: !!r.recycled_at, basis: r.basis ?? undefined, historyCursor: r.history_cursor ?? undefined },
-          since: Date.parse(String(r.renewed_at ?? r.created_at)),
-        }
-      : undefined;
+    return r && topicOf(r);
   }
 
   setAgentSession(threadKey: string, agent: string, id: string) {
@@ -95,6 +84,10 @@ export class SessionStore {
       )
       .run(sessionKeyOf(`${threadKey}${at}`), basis, at, threadKey);
     return old?.sessionKey;
+  }
+
+  choose(threadKey: string, chosen: NonNullable<Topic['chosen']>) {
+    this.#db.prepare('UPDATE topics SET chosen_json = ? WHERE thread_key = ?').run(JSON.stringify(chosen), threadKey);
   }
 
   /** What the agent was given: how far the history was read (undefined leaves it), and the group's instructions. */
