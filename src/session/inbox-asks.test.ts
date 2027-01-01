@@ -9,6 +9,7 @@ import { InboxStore } from './inbox-store.ts';
 import { ReplyStore } from './reply-store.ts';
 import { newView, type ReplyView } from './reply-view.ts';
 import { SessionStore } from './store.ts';
+import { PEER } from './turn-kinds.ts';
 
 const WHO = { channel: 'feishu', id: 'on_1', name: '林晓' };
 const DAY = 24 * 3600_000;
@@ -150,4 +151,17 @@ it('opening one only reads its own thread, and only the last request there count
   assert.equal(asks().find(WHO, first), undefined);
   assert.equal(asks().find({ ...WHO, id: 'on_2' }, last), undefined);
   assert.deepEqual([...new Set(looked)], [last]);
+});
+
+it('a turn that only handled a message from another task does not take the place of the result before it, unless it failed', () => {
+  const result = ask('a', 3, { answer: '好了' });
+  const mail = ask('a', 2, { answer: '已按对方的改动更新' });
+  db.prepare('UPDATE turns SET message_id = ? WHERE id = ?').run(`${PEER}1`, mail);
+  assert.deepEqual(listed(), [result]);
+  rows.save(
+    mail,
+    { view: { ...newView(), phase: 'ended', ending: { how: 'failed', said: '' } }, ref: undefined },
+    true,
+  );
+  assert.deepEqual(listed(), [mail]);
 });
