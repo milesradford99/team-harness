@@ -2,7 +2,7 @@
 // the agent's own conversation record by turn for the session page.
 import { type AgentName, type RecordEntry, readRecord, type SessionRecord } from '../../executor/index.ts';
 import type { PastTurn } from '../../session/index.ts';
-import { sessionRunOf } from '../direct.ts';
+import { homesOf, sessionRunOf } from '../direct.ts';
 import { settingsOf, type Web } from './context.ts';
 
 export interface Session {
@@ -73,6 +73,7 @@ export function recordOf(w: Web, { key, turns }: Session, past: boolean): Sessio
   return readRecord(o, {
     key,
     sessionId: last?.agentSessionId,
+    earlier: { ids: last?.past.map((p) => p.id) ?? [], homes: homesOf(w.state.dataDir, settingsOf(w), last?.bot) },
     threadKey: past && last?.front ? last.threadKey : undefined,
   });
 }

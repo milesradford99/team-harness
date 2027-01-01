@@ -49,6 +49,7 @@ export type {
   Executor,
   LastContext,
   OutFile,
+  PastEntry,
   PlanLimit,
   PlanWindow,
   Question,

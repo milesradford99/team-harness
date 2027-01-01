@@ -47,6 +47,12 @@ export interface Turn {
   paused: boolean;
 }
 
+/** An earlier conversation: the agent's session id, and which agent it belongs to. */
+export interface PastTalk {
+  id: string;
+  agent: string;
+}
+
 export interface Topic {
   threadKey: string;
   sessionKey: string;
@@ -59,6 +65,8 @@ export interface Topic {
   supplement: Given | undefined;
   /** Whether to continue a long conversation or start a new one, and which state of it that was about (D-130). */
   chosen: Chosen | undefined;
+  /** Conversations of this thread that were replaced by a new one, oldest first (D-130). */
+  past: PastTalk[];
   /** The repositories placed into the working directory when the thread started; undefined if none were placed yet. */
   repos: SessionRepo[] | undefined;
   /**
@@ -90,6 +98,7 @@ export function topicOf(r: Record<string, string | null>): Topic {
     agent: r.agent ?? 'claude-code',
     supplement: parsed(r.supplement_json),
     chosen: parsed(r.chosen_json),
+    past: parsed(r.past_json) ?? [],
     repos: parsed(r.repos_json),
     ...{ recycled: !!r.recycled_at, basis: r.basis ?? undefined, historyCursor: r.history_cursor ?? undefined },
     since: Date.parse(String(r.renewed_at ?? r.created_at)),

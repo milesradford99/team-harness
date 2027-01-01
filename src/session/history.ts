@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Identity, ThreadRef } from '../contracts/index.ts';
 import { isFront } from './front.ts';
 import { groupOf } from './origin.ts';
+import type { PastTalk } from './records.ts';
 import type { ReplyView, Wait } from './reply-view.ts';
 import type { TurnStatus } from './store.ts';
 import {
@@ -28,6 +29,8 @@ export interface PastTurn {
   sessionKey: string;
   /** The agent's session id; missing if no turn has started yet. */
   agentSessionId: string | undefined;
+  /** Earlier conversations of the thread, replaced by a new one (D-130). */
+  past: PastTalk[];
   agent: string;
   /** `channel:group`. */
   group: string;
@@ -57,7 +60,7 @@ export type PastTurnQuery = { id?: number; sessionKey?: string; before?: number;
 export function pastTurns(db: DatabaseSync, q: PastTurnQuery = {}): PastTurn[] {
   const rows = db
     .prepare(
-      `SELECT t.*, p.session_key, p.claude_session_id, p.agent FROM turns t JOIN topics p ON p.thread_key = t.thread_key
+      `SELECT t.*, p.session_key, p.claude_session_id, p.agent, p.past_json FROM turns t JOIN topics p ON p.thread_key = t.thread_key
        WHERE (?1 IS NULL OR t.id = ?1) AND (?2 IS NULL OR t.id < ?2) AND (?3 IS NULL OR p.session_key = ?3)
        ORDER BY t.id DESC LIMIT ?4`,
     )
@@ -73,6 +76,7 @@ export function pastTurns(db: DatabaseSync, q: PastTurnQuery = {}): PastTurn[] {
       id: Number(r.id),
       threadKey: String(r.thread_key),
       sessionKey: String(r.session_key),
+      past: r.past_json ? JSON.parse(String(r.past_json)) : [],
       agentSessionId: r.claude_session_id === null ? undefined : String(r.claude_session_id),
       agent: String(r.agent ?? 'claude-code'),
       group: groupOf(commander.channel, thread),

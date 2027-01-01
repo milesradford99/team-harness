@@ -4,7 +4,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Attachment, Identity, SessionRepo, ThreadRef } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
-import { type Brief, type Extras, type Topic, type Turn, type TurnStatus, topicOf } from './records.ts';
+import { type Brief, type Extras, type PastTalk, type Topic, type Turn, type TurnStatus, topicOf } from './records.ts';
 import { migrate } from './schema.ts';
 import { sessionKeyOf } from './thread-key.ts';
 import { ANSWER, ASKED, AUTOMATIC, ENDED, FORWARD, RESTART, RETRY, TASK } from './turn-kinds.ts';
@@ -88,6 +88,10 @@ export class SessionStore {
 
   choose(threadKey: string, chosen: NonNullable<Topic['chosen']>) {
     this.#db.prepare('UPDATE topics SET chosen_json = ? WHERE thread_key = ?').run(JSON.stringify(chosen), threadKey);
+  }
+
+  setPast(threadKey: string, past: PastTalk[]) {
+    this.#db.prepare('UPDATE topics SET past_json = ? WHERE thread_key = ?').run(JSON.stringify(past), threadKey);
   }
 
   /** What the agent was given: how far the history was read (undefined leaves it), and the group's instructions. */

@@ -21,6 +21,7 @@ import type {
   LastContext,
   NoteBook,
   OutFile,
+  PastEntry,
   Question,
   ResourceRef,
   TaskPageDesk,
@@ -117,11 +118,16 @@ class FakeExecutor implements Executor {
   /** How long a session's conversation is and when it was last used; missing unless a test sets it. */
   readonly contexts = new Map<string, LastContext>();
   lastContext = (sessionKey: string) => this.contexts.get(sessionKey);
+  /** What is in the record of an earlier conversation, by its session id. */
+  readonly records = new Map<string, PastEntry[]>();
+  past = (_: string, sessionId: string) => this.records.get(sessionId) ?? [];
   async *runTurn(req: TurnRequest): AsyncIterable<TurnEvent> {
     const rec: TurnRequest & { start: number; end?: number } = { ...req, start: Date.now() };
     this.turns.push(rec);
     this.#accepting.add(req.sessionKey);
-    const sessionId = `s-${req.sessionKey}`;
+    // One that starts over gets a session of its own, like with a real agent.
+    const over = req.resume ? 0 : this.turns.filter((t) => t.sessionKey === req.sessionKey && !t.resume).length - 1;
+    const sessionId = req.resume ?? `s-${req.sessionKey}${over ? `-${over}` : ''}`;
     const has = (word: string) => req.prompt.includes(word);
     yield { type: 'session', sessionId };
     await this.act?.(req);

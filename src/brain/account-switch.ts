@@ -87,6 +87,10 @@ export function switching({ dataDir, db, agent, pick, model = '', known, open }:
     ...first,
     runTurn,
     transcript: (sessionKey, sessionId) => settle(sessionKey, sessionId),
+    // Only the current conversation moves along, so an earlier one can be in any account; a copy left by a move is
+    // shorter.
+    past: (sessionKey, sessionId) =>
+      [...each.values()].map((x) => x.past(sessionKey, sessionId)).reduce((a, b) => (b.length > a.length ? b : a)),
     interject: (sessionKey, a) => [...each.values()].some((x) => x.interject(sessionKey, a)),
     async discard(sessionKey) {
       await first.discard(sessionKey);

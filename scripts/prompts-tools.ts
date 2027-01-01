@@ -12,6 +12,7 @@ import { TOOL_SKILL_FILE, toolSkill } from '../src/executor/tool-skill.ts';
 import { language } from '../src/lang/index.ts';
 import { BACKGROUND_TOOLS } from '../src/session/background-guide.ts';
 import { COMPUTER_FIELD, COMPUTER_TOOLS, FRONT_TOOLS, LOOKUP_TOOLS } from '../src/session/front-guide.ts';
+import { PAST_TOOL } from '../src/session/past-reader.ts';
 import { PROJECT_TOOL } from '../src/session/projects.ts';
 import { SCHEDULE_TOOLS } from '../src/session/schedule-guide.ts';
 import { TASK_TOOLS } from '../src/session/task-guide.ts';
@@ -76,6 +77,11 @@ export const TOOL_LIST: Piece[] = [
   ...tools('src/session/task-guide.ts', say('Tasks started from the main chat.', '主聊天派出的任务。'), TASK_TOOLS),
   tool('src/session/waits.ts', say('All tasks and threads.', '所有任务和话题。'), WAIT_TOOL),
   tool('src/session/projects.ts', say('All tasks and threads.', '所有任务和话题。'), PROJECT_TOOL),
+  tool(
+    'src/session/past-reader.ts',
+    say('Tasks and threads in which a new conversation was started.', '换过新对话的任务和话题。'),
+    PAST_TOOL,
+  ),
   ...Object.values(BACKGROUND_TOOLS).map((t) =>
     tool(
       'src/session/background-guide.ts',

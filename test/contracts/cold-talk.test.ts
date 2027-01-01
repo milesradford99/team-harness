@@ -71,6 +71,12 @@ describe('both channels at once', { concurrency: true }, () => {
           await ended(t, 2);
           await sessions.idle();
           const turn = executor.turns[1] as TurnRequest;
+          const first = `s-${turn.sessionKey}`;
+          const tools = (n: number) => executor.turns[n]?.tools?.map((x) => x.name) ?? [];
+          assert.ok(!tools(0).includes('read_past'), 'nothing to look up in the first conversation');
+          assert.match(turn.prompt, /search the earlier conversation with read_past/);
+          executor.records.set(first, [{ at: Date.now(), kind: 'tool', text: 'Bash {}\nE1: 端口被占用' }]);
+          assert.match(await use(turn, 'read_past', { keyword: 'e1' }), /端口被占用/);
           assert.equal(turn.resume, undefined);
           assert.equal(turn.sessionKey, executor.turns[0]?.sessionKey, 'the same working directory');
           assert.match(turn.prompt, /chose to start a new one[\s\S]*第 1 轮[\s\S]*顺便改成 50$/);
@@ -101,7 +107,8 @@ describe('both channels at once', { concurrency: true }, () => {
           executor.act = undefined;
           assert.equal(executor.turns[5]?.commander.name, 'pm-bob');
           assert.match(said(d, 'a'), /这段对话已重新用起来，无需再选/);
-          for (const r of executor.turns.slice(2)) assert.equal(r.resume, `s-${r.sessionKey}`);
+          for (const r of executor.turns.slice(2)) assert.equal(r.resume, `${first}-1`);
+          assert.ok(tools(5).includes('read_past'), 'also in later turns');
           idle(0, 2);
           await say('看看进度');
           await until('asks again', () => said(d, 'a').includes('这个任务已停了 2 小时'));
@@ -113,9 +120,19 @@ describe('both channels at once', { concurrency: true }, () => {
           await ended(t, 8);
           await sessions.idle();
           idle(0, 3);
+          // Replaced a second time: both earlier conversations can be looked up.
+          await say('重来');
+          await until('asks', () => held() === 1);
+          await d.click('a', 'pm-bob', 'talk:new');
+          await ended(t, 9);
+          await sessions.idle();
+          executor.records.set(`${first}-1`, [{ at: Date.now(), kind: 'said', text: 'E1 改用 8081' }]);
+          const found = await use(executor.turns[8] as TurnRequest, 'read_past', { keyword: 'E1' });
+          assert.match(found, /Conversation 1 of 2:[\s\S]*端口被占用[\s\S]*Conversation 2 of 2:[\s\S]*8081/);
+          idle(0, 3);
           Object.assign(executor, { transcript: () => 'missing' });
           await say('算了', 'qa-amy');
-          await until('one that cannot be continued anyway starts without asking', () => executor.turns.length === 9);
+          await until('one that cannot be continued anyway starts without asking', () => executor.turns.length === 10);
         }));
 
       it('passed on by the front and sent by another task: both hear that the requester has to choose first; the front can cancel all of it', () =>

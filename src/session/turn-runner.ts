@@ -5,6 +5,7 @@ import { tr } from '../lang/index.ts';
 import { startsOver } from './cold-talk.ts';
 import { SAYS } from './front-guide.ts';
 import type { TurnOutput } from './notes.ts';
+import { leave, pastTool } from './past-reader.ts';
 import type { Topic, Turn } from './store.ts';
 import { TurnInput, type TurnInputOptions } from './turn-input.ts';
 import { type Result, TurnProgress, type TurnProgressOptions } from './turn-progress.ts';
@@ -50,7 +51,9 @@ export class TurnRunner {
     const topic = store.topic(turn.threadKey);
     const over = startsOver(topic, executor.lastContext(turn.sessionKey));
     const resume = over ? undefined : this.#resume(turn, topic, out);
-    const start = { turn, topic, resume, over, out, signal };
+    if (over) leave(store, topic);
+    const past = role ? undefined : this.#past(turn, resume);
+    const start = { turn, topic, resume, over, past: !!past, out, signal };
     const extra = role ? undefined : side.extra(turn, signal);
     const input = await (role ? this.#input.forFront(start, role) : this.#input.forTask(start, command, extra));
     const opening = { turn, topic, prompt: input.text, out };
@@ -58,7 +61,7 @@ export class TurnRunner {
       ? await this.#setup.front(opening, role, executor)
       : moved(turn)
         ? this.#setup.away(turn, extra)
-        : await this.#setup.here(opening, extra);
+        : await this.#setup.here(opening, extra, past);
     const computer = computerOf(turn);
     const model = schedules.model(turn);
     const events = executor.runTurn({
@@ -85,6 +88,12 @@ export class TurnRunner {
     }
     if (topic?.recycled) store.setRecycled(turn.threadKey, undefined);
     return result;
+  }
+
+  /** For looking things up in earlier conversations; on a member's computer the records are not here. */
+  #past(turn: Turn, resume: string | undefined) {
+    const { store, bots, moved } = this.#o;
+    return moved(turn) ? undefined : pastTool(store.topic(turn.threadKey), bots.of(turn), resume);
   }
 
   /**

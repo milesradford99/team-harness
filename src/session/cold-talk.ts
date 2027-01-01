@@ -202,6 +202,10 @@ export class ColdTalk {
 export const STARTED_OVER =
   '(Team Harness) This thread had a long earlier conversation, and the requester chose to start a new one. The working directory is unchanged, including changes that were not committed or pushed. Look at its state before you continue, so that nothing is done twice.';
 
+/** Added if it can look things up there (past-reader.ts). */
+export const LOOK_BACK =
+  'For a detail that is in neither the messages nor the files, search the earlier conversation with read_past.';
+
 /** Whether this turn starts over because the requester chose so. */
 export const startsOver = (topic: Topic | undefined, last: LastContext | undefined): boolean =>
   choiceFor(topic?.chosen, last) === 'new';

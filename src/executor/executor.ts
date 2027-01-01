@@ -22,6 +22,7 @@ import { pi } from './pi.ts';
 import { repoGuide, writeIndex } from './place-repos.ts';
 import { killTurn } from './process-tree.ts';
 import { TALK } from './progress.ts';
+import { pastEntries } from './record-entries.ts';
 import { markOurs, removeTree } from './recycle.ts';
 import { placeRepoCommand } from './repo-command.ts';
 import { resuming } from './resume.ts';
@@ -232,6 +233,8 @@ function onThisMachine(o: ExecutorOptions): Executor {
     },
 
     lastContext: (sessionKey) => lastContext(paths(sessionKey)),
+
+    past: (sessionKey, sessionId) => pastEntries(agent, records(paths(sessionKey)), sessionId),
 
     ...sessionFiles(paths),
 

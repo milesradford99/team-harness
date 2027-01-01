@@ -75,6 +75,8 @@ before(async () => {
       { tool: 'Bash', input: { command: 'sleep 299.{{arg}}', description: 'long sleep' } },
       { text: 'sleep 完成' },
     ],
+    // Looks something up in the conversation before this one.
+    past: [{ tool: 'mcp__team__read_past', input: { keyword: '{{arg}}' } }, { text: '查到：{{result}}' }],
     // Takes long the first time and is quick after an interruption; a file in the working directory tells which time it
     // is.
     'sleep-once': [
@@ -118,6 +120,10 @@ describe('how a turn starts, resumes and is cleaned up', { timeout: 180_000 }, (
     b.send('/click reply:3 talk:new');
     await b.waitFor(/接着说」。这是我们的第 1 轮对话。$/);
     assert.ok(recorded().tokens < 384_000);
+    await b.waitFor(/^\[main\] 机器人: ✓ 已完成$/);
+    b.send('SCRIPT:past 还记得吗');
+    await b.waitFor(/ sent to you\] 还记得吗$/);
+    await b.waitFor(/ you\] 收到「还记得吗」。这是我们的第 2 轮对话。$/);
     b.kill('SIGTERM');
     await b.exited;
   });

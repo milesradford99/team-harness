@@ -72,6 +72,7 @@ const MANAGE: Record<string, string> = {
   find_tasks: tr`Find tasks`,
   answer_task: tr`Answer for someone`,
   read_chat: tr`Read earlier chat`,
+  read_past: tr`Look up an earlier conversation`,
   read_tasks: tr`Look at other tasks`,
   message_task: tr`Send a message to another task`,
 };

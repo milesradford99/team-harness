@@ -3,7 +3,7 @@
 import type { ChannelAdapter, HistoryMessage } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import type { Attachments } from './attachments.ts';
-import { STARTED_OVER } from './cold-talk.ts';
+import { LOOK_BACK, STARTED_OVER } from './cold-talk.ts';
 import { briefFor, inOrder, promptWithContext, type Shown, shownMessages } from './context.ts';
 import { filesIn, withBrief } from './front-prompt.ts';
 import type { TurnOutput } from './notes.ts';
@@ -38,6 +38,8 @@ export interface Start {
   resume: string | undefined;
   /** The requester chose to start a new conversation (D-130). */
   over: boolean;
+  /** Earlier conversations of the thread can be looked up. */
+  past: boolean;
   out: TurnOutput;
   signal: AbortSignal;
 }
@@ -83,7 +85,8 @@ export class TurnInput {
     const expired = this.#o.attachments.open(turn);
     const { lines } = await this.#bring(s, shown, filesIn(brief));
     const now = resume ? undefined : this.#o.schedules.brief(turn);
-    const before = this.#recycled(s) + (s.over ? `${STARTED_OVER}\n\n` : '') + expired + (now ? `${now}\n\n` : '');
+    const over = s.over ? `${STARTED_OVER}${s.past ? ` ${LOOK_BACK}` : ''}\n\n` : '';
+    const before = this.#recycled(s) + over + expired + (now ? `${now}\n\n` : '');
     // Interrupted before the session even started: nothing was half done, so it starts as it was.
     const own = last ? againNote(turn, restartNote(turn, command, this.#o.store)) : command;
     const by = unattended(turn) ? undefined : turn.commander;

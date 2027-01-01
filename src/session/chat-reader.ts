@@ -31,7 +31,7 @@ const timeOf = (m: HistoryMessage) => m.at ?? 0;
 const second = (m: HistoryMessage | undefined) => Math.floor((m?.at ?? 0) / 1000);
 
 /** Times are in this machine's time zone, like the ones it is shown. */
-function parse(text: string): number {
+export function parse(text: string): number {
   const m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(text.trim());
   if (!m) throw new Error(`Cannot read before "${text}". Write it as "2026-12-20 14:03:22" or "2026-12-20".`);
   const [y, mo, d, h, mi, s] = m.slice(1).map((x) => Number(x ?? 0)) as [
