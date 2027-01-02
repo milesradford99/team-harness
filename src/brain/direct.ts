@@ -121,7 +121,7 @@ interface Checking {
  */
 function unusable(problem: AgentProblem, account: string | undefined, offLine: boolean): Check {
   const c = agentCheck(problem);
-  if (c.repair) return c;
+  if (c.repair || problem.needVerify) return c;
   if (offLine && !problem.spent) {
     const fix = account
       ? tr`The network line is turned off for this bot. Turn it on, or sign in again under "Model accounts"`

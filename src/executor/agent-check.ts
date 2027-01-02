@@ -18,6 +18,8 @@ export interface AgentProblem {
   install?: { name: string } & ({ spec: string } | { script: string });
   /** It works; only the plan's quota is used up (D-104). */
   spent?: Spent;
+  /** Google requires browser verification that Antigravity's ACP mode cannot trigger. */
+  needVerify?: true;
 }
 
 const missing = (text: string, { title: name, spec, script = '' }: Program): AgentProblem => ({
@@ -101,6 +103,23 @@ async function askOnce(name: AgentName, file: string, which: Which): Promise<voi
   }
 }
 
+function problemOf(name: AgentName, command: string, home: string | undefined, e: unknown): AgentProblem {
+  if (e instanceof PlanSpent) return { text: e.message, spent: e.spent };
+  const { stderr, stdout, message } = e as Error & { stderr?: string; stdout?: string };
+  const why = (stderr?.trim() || stdout?.trim() || message).slice(0, 300);
+  if (name === 'antigravity' && /^verification required\b/i.test(why)) {
+    return {
+      text: tr`This Google account requires verification before Antigravity can use it`,
+      fix: tr`Sign in to this Google account in the Antigravity app (or interactive CLI) and send a message to trigger browser verification, then try again; signing in again here does not trigger it`,
+      needVerify: true,
+    };
+  }
+  return {
+    text: tr`Cannot use ${command}: ${why}`,
+    fix: home ? tr`Sign in again under "Model accounts"` : tr`Run ${command} as the current user and sign in`,
+  };
+}
+
 /**
  * Whether the agent on this machine works. ask: in direct mode, really ask the model a question, which also checks the
  * login. Returns the version, or what is wrong.
@@ -136,12 +155,6 @@ export async function checkAgent(
     if (ask) await askOnce(name, file, which);
     return { version };
   } catch (e) {
-    if (e instanceof PlanSpent) return { text: e.message, spent: e.spent };
-    const { stderr, stdout, message } = e as Error & { stderr?: string; stdout?: string };
-    const why = (stderr?.trim() || stdout?.trim() || message).slice(0, 300);
-    return {
-      text: tr`Cannot use ${command}: ${why}`,
-      fix: home ? tr`Sign in again under "Model accounts"` : tr`Run ${command} as the current user and sign in`,
-    };
+    return problemOf(name, command, home, e);
   }
 }

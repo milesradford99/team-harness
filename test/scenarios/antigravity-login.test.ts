@@ -60,6 +60,7 @@ before(async () => {
 afterEach(async () => {
   await lab.killBrains();
   google.revoked = false;
+  google.validationRequired = false;
   line.down = false;
   for (const list of [google.seen, line.vpn, line.isp, elsewhere]) list.length = 0;
 });
@@ -260,6 +261,19 @@ describe('a Google account signed in separately', { timeout: 600_000 }, () => {
 
       const off = await swWeb.press('bot-direct', { bot: BOX, agent: 'antigravity', account: ACCOUNT, line_set: '1' });
       assert.match(text(off.body), /配置未保存。无法使用 agy：[\s\S]*未开启网络线路/);
+
+      // Google requires first-time browser verification that agy acp cannot trigger: says so instead of telling people
+      // to sign in again.
+      google.validationRequired = true;
+      const need = await swWeb.press('bot-direct', {
+        ...{ bot: BOX, agent: 'antigravity', account: ACCOUNT, line_set: '1', useLine: '1' },
+      });
+      assert.match(
+        text(need.body),
+        /配置未保存。这个 Google 账号需要完成验证后，Antigravity 才能使用。请在外部的 Antigravity 客户端/,
+      );
+      assert.doesNotMatch(text(need.body), /在“模型账号”中重新登录/);
+      google.validationRequired = false;
 
       const on = await swWeb.press('bot-direct', {
         ...{ bot: BOX, agent: 'antigravity', account: ACCOUNT, line_set: '1', useLine: '1' },
