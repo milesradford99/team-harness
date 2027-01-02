@@ -116,6 +116,8 @@ export class Progress {
   readonly #list = new Checklist();
   /** The steps when there is no checklist; the last one is in progress. */
   readonly #did: string[] = [];
+  /** Which tool each call was for: its result only has the id. */
+  readonly #tools = new Map<string, string>();
   /** What the agent has written of the current message. */
   #text = '';
   #shown = false;
@@ -145,6 +147,16 @@ export class Progress {
     return changed.length ? this.#progress() : [];
   }
 
+  /**
+   * A call did not work. Only the service's own tools are quoted. Asking the requester is always refused, as that is how
+   * the turn ends with the question.
+   */
+  failed(id: string, said: string): TurnEvent[] {
+    const tool = this.#tools.get(id);
+    if (!tool || QUIET.has(tool)) return [];
+    return [{ type: 'toolFailed', tool, ...(tool.startsWith('mcp__team__') && said ? { said } : {}) }];
+  }
+
   /** What was just written is not the answer; take it back. */
   #retract(): TurnEvent[] {
     this.#text = '';
@@ -158,6 +170,7 @@ export class Progress {
     const said = sentence(this.#text);
     let worked = false;
     for (const { id, name, input } of calls) {
+      this.#tools.set(id, name);
       if (this.#list.call(id, name, input) || QUIET.has(name)) continue;
       worked = true;
       const doing = said ?? phrase(name, input);

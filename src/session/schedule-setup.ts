@@ -27,7 +27,7 @@ export interface ScheduleSetupOptions {
 }
 
 /** Private chats with different bots are different chats; it is looked up from what they said before. */
-function privateWith(db: DatabaseSync, who: Identity, bot: string | undefined): ThreadRef | undefined {
+export function privateWith(db: DatabaseSync, who: Identity, bot: string | undefined): ThreadRef | undefined {
   const r = db
     .prepare(
       `SELECT thread_json FROM turns

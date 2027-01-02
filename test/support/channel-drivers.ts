@@ -33,7 +33,7 @@ import type {
   TurnRequest,
 } from '../../src/contracts/index.ts';
 import { createDesk, Grants } from '../../src/policy/index.ts';
-import { type AccountDesk, type Outages, SessionManager } from '../../src/session/index.ts';
+import { type AccountDesk, type KeepReport, type Outages, SessionManager } from '../../src/session/index.ts';
 import { APP_ID, APP_SECRET, MockFeishu } from './mock-feishu.ts';
 import { run } from './mock-feishu-announcements.ts';
 import { unionId } from './mock-feishu-apps.ts';
@@ -482,6 +482,10 @@ export async function setup(
     direct?: string;
     /** Notes when a Harness repository is connected. */
     book?: NoteBook;
+    /** Clicks on the service's own cards to admins. */
+    press?: (card: string, button: string, by: Identity) => PressResult | undefined;
+    /** Keeps the bug reports an agent writes (D-136). */
+    keepReport?: KeepReport;
     /** Members' computers, with the clicks on their cards. */
     computers?: ComputerDesk & {
       press(...click: [card: string, button: string, by: Identity]): PressResult | undefined;
@@ -502,7 +506,7 @@ export async function setup(
   const access: AccessDesk & Authorizer = createDesk({
     db,
     direct: (bot) => bot !== undefined && bot === o.direct,
-    adminCards: (...click) => o.computers?.press(...click),
+    adminCards: (...click) => o.computers?.press(...click) ?? o.press?.(...click),
     onTicket: (t, notice, turnId) => sessions.announce(t, notice, turnId),
   });
   const none = async () => ({ repos: [], failed: [] });
@@ -537,7 +541,7 @@ export async function setup(
         look: () => Promise.reject(new Error('no code platform is connected')),
       },
       pushed: o.pushed ?? (() => false),
-      ...{ background: o.background, book: o.book },
+      ...{ background: o.background, book: o.book, keepReport: o.keepReport },
       projects: { create: () => Promise.resolve(undefined), discard: () => {} },
       toolIndex: { guide: () => undefined, commands: () => ({}) },
       version,

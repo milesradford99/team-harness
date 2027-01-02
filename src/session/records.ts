@@ -22,6 +22,8 @@ export interface Brief {
   /** There is more chat before this that was not included: from which moment (milliseconds) to page back. */
   earlier?: number;
   note?: string;
+  /** The problems of the service this task was started to analyze (D-136). */
+  problems?: string;
 }
 
 export interface Turn {

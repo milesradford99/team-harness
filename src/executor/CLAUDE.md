@@ -24,6 +24,7 @@
 - `acp.ts`：ACP 协议的客户端：起进程、发请求、收通知和反过来的请求
 - `pi.ts`：Pi 的驱动：走它的 RPC 模式
 - `missing-guide.ts`：系统提示里给 Pi 和 Antigravity 补上的：怎么用记忆、进仓库先读规则文件
+- `pi-events.ts`：Pi 的 RPC 模式里用到的消息
 - `pi-ask.ts`：Pi 没有自带的反问，补一个同样的（D-69）
 - `pi-extension.ts`：加载进 Pi 里的扩展：模型请求走网关、把被拒绝的原因补给它
 - `programs.ts`：各个 agent 的程序在哪、怎么装、支持哪个版本

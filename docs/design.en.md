@@ -33,7 +33,7 @@ What can be detected is detected, what can be repaired is repaired, and what can
 
 This principle has a clear limit. What runs automatically comes from checks the server makes on the spot, not from the request of a web page. For anything that needs administrator rights, the operating system asks for the password; the page never touches it, and no standing privilege is left behind. Before a large download or a risky mode, state the cost and ask for confirmation.
 
-**Decisions**: D-64, D-82, D-113, D-114, D-115, D-116, D-118
+**Decisions**: D-64, D-82, D-113, D-114, D-115, D-116, D-118, D-136
 **Guaranteed by**: INV-12, `test/scenarios/setup-guide.test.ts`, `test/scenarios/repair.test.ts`, `scripts/governance/nav.ts`
 
 ### P-04 State facts, never guesses in their place
@@ -376,4 +376,4 @@ What has been published cannot be taken back, so it has to be stopped before it 
 - **When adding a decision**, add its number to the "Decisions" of the principle it belongs to. If none fits, it may only be a detail inside a module, or a new principle may be needed.
 - **When adding a principle**, write "Guaranteed by" first. If no check can be written, explain why and mark it "review"; there should be as few of these as possible.
 
-<!-- English version of docs/design.md at 59ec2c7f070d -->
+<!-- English version of docs/design.md at b106b64cdcea -->

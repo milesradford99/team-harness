@@ -14,6 +14,7 @@ import { outdated } from '../running.ts';
 import { row, rows } from '../ui.ts';
 import { modeName, runs, signOf } from './bots.ts';
 import { card, chip, empty, money, Names, stats, whyLink } from './parts.ts';
+import { problemCard } from './problems.ts';
 import { type Todos, todosOf } from './todos.ts';
 import { tourCard } from './tour.ts';
 import { lockedOut } from './troubles.ts';
@@ -92,7 +93,7 @@ export const overview: View = (w): Screen => {
     at: '',
     actions: whyLink(),
     body: html`${outdated(w)}${buildingBox(w, '')}${repairBox(w, computer(w), '', hasSandboxed(w))}${tourCard(w)}${card(tr`To do`, list.now.length ? rows(list.now) : empty(tr`Nothing to do`, tr`Approvals, problems and credentials about to expire are shown here.`), list.now.length > 0 && html`<span class="soft">${tr`Items: ${list.now.length}`}</span>`)}
-${settingsOf(w)?.channel === 'feishu' && bots(w)}
+${problemCard(w, true)}${settingsOf(w)?.channel === 'feishu' && bots(w)}
 ${plans.length > 0 && card(tr`Plan usage`, rows(plans), html`<a href="accounts">${tr`Manage the accounts`}</a>`)}
 ${list.later.length > 0 && card(tr`When you have time`, rows(list.later))}
 ${week(w, turns)}

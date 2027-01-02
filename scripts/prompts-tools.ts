@@ -14,6 +14,7 @@ import { BACKGROUND_TOOLS } from '../src/session/background-guide.ts';
 import { THREAD_CHAT_TOOL } from '../src/session/chat-reader.ts';
 import { COMPUTER_FIELD, COMPUTER_TOOLS, FRONT_TOOLS, LOOKUP_TOOLS, USE_COMPUTER } from '../src/session/front-guide.ts';
 import { PAST_TOOL } from '../src/session/past-reader.ts';
+import { REPORT_TOOL } from '../src/session/problem-guide.ts';
 import { PROJECT_TOOL } from '../src/session/projects.ts';
 import { ON_COMPUTER } from '../src/session/schedule-computers.ts';
 import { SCHEDULE_TOOLS } from '../src/session/schedule-guide.ts';
@@ -96,6 +97,11 @@ export const TOOL_LIST: Piece[] = [
     'src/session/past-reader.ts',
     say('Tasks and threads in which a new conversation was started.', '换过新对话的任务和话题。'),
     PAST_TOOL,
+  ),
+  tool(
+    'src/session/problem-guide.ts',
+    say("The task that analyzes the service's problems.", '分析运行问题的任务。'),
+    REPORT_TOOL,
   ),
   ...Object.values(BACKGROUND_TOOLS).map((t) =>
     tool(

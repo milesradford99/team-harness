@@ -135,3 +135,17 @@ test('the answer written before asking goes with the questions, unless work was 
   assert.deepEqual(held([work, fresh, text('看完了。'), ask]), [false, false]);
   assert.deepEqual(held([ask]), [false, false], 'nothing done yet, so there is nothing to answer');
 });
+
+test("D-136: a call that did not work is reported; only the service's own tools are quoted, and asking a question is not a failure", () => {
+  const p = new Progress();
+  const fail = (id: string, name: string, content: unknown) => {
+    readMessage(p, call(id, name, {}));
+    const m = { content: [{ type: 'tool_result', tool_use_id: id, is_error: true, content }] };
+    return readMessage(p, { type: 'user', parent_tool_use_id: null, message: m } as unknown as SDKMessage);
+  };
+  assert.deepEqual(fail('a', 'Bash', 'cat: /home/dev/key: denied'), [{ type: 'toolFailed', tool: 'Bash' }]);
+  assert.deepEqual(fail('b', 'mcp__team__wait', [{ type: 'text', text: 'Failed: no such PR' }]), [
+    { type: 'toolFailed', tool: 'mcp__team__wait', said: 'Failed: no such PR' },
+  ]);
+  assert.deepEqual(fail('c', 'AskUserQuestion', 'sent'), []);
+});

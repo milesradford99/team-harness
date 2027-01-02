@@ -22,22 +22,3 @@ export const fromJournal = (out: string): LogLine[] =>
       const text = Array.isArray(said) ? Buffer.from(said).toString('utf8') : String(said ?? '');
       return { at: Number(at) / 1000, level: levelOf(Number(PRIORITY ?? 6)), text };
     });
-
-/** A problem reported several times in the same words. */
-export interface Trouble extends LogLine {
-  /** How often it was reported; at is the latest time. */
-  times: number;
-}
-
-/** Errors and warnings, with identical ones combined, latest first. */
-export function troublesIn(lines: LogLine[]): Trouble[] {
-  const all = new Map<string, Trouble>();
-  for (const l of lines) {
-    if (l.level === 'info') continue;
-    const times = (all.get(l.text)?.times ?? 0) + 1;
-    // Deleting and adding again puts it at the end: the latest comes first.
-    all.delete(l.text);
-    all.set(l.text, { ...l, times });
-  }
-  return [...all.values()].reverse();
-}

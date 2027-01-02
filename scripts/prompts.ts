@@ -27,6 +27,7 @@ import { promptWithContext } from '../src/session/context.ts';
 import { computerGuide as frontComputer, frontGuide } from '../src/session/front-guide.ts';
 import { messagePrompt, noticePrompt, withBrief } from '../src/session/front-prompt.ts';
 import { PRIVATE_NOTES } from '../src/session/notes.ts';
+import { problemBrief } from '../src/session/problem-guide.ts';
 import { PROJECTS_GUIDE } from '../src/session/projects.ts';
 import { answerPrompt } from '../src/session/questions.ts';
 import { runBrief } from '../src/session/schedule-guide.ts';
@@ -368,6 +369,15 @@ const TURNS: Piece[] = [
       '位置相同，由群里匹配的消息触发时（D-135）。运行中又收到的，前面加一句说明。',
     ),
     text: `${runBrief({ title: '‹name›', planned: '', now: '‹current time›', quiet: false, messages: [{ message: 'm', sender: '‹sender›', text: '‹message›', at: new Date(2026, 0, 1).getTime() }], last: undefined })}\n\n‹what the requester confirmed›`,
+  },
+  {
+    title: say("The task that analyzes the service's problems", '分析运行问题的任务'),
+    from: 'src/session/problem-guide.ts',
+    when: say(
+      'Placed before what the admin confirmed, once per conversation (D-136).',
+      '放在管理员确认过的内容前面，每个对话一次（D-136）。',
+    ),
+    text: `${problemBrief('‹problems›')}\n\n‹what the admin confirmed›`,
   },
   {
     title: say('Thread: new messages since the last round', '话题：上一轮之后的新消息'),

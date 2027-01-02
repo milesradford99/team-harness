@@ -101,6 +101,7 @@
 - **In a real tenant**, messages arrive in 0.6 to 1.3 seconds, and streaming cards, approvals in private chats and reminders all worked. A change with an approval went from 6 messages to one card plus one reminder, and all 84 API calls succeeded.
 - **The first line of a real model's answer often contains a path.** Requiring a different format increases the number of requests, so the service handles it when displaying the answer and does not change the agent.
 - **The results of GitHub checks need interpreting.** An account without enough quota has the same state as a failed check, and only the explanation tells them apart. A check replaced by a newer one leaves a canceled run and should not count as a failure. Right after a push it is not yet known whether there is a conflict. A query without changes returns 304.
+- **Links that open a filled-in GitHub issue have a length limit.** With the title and body in the address, 6,000 characters worked and 7,500 returned 500. An encoded Chinese character takes 9, so long reports are shortened in the link and the full text is copied separately. Tested without signing in; the form after signing in is not verified.
 - **Who pushed can be determined from local records.** An ordinary push, a push from a worktree and a push to a branch with another name all leave a record; pushing by URL, or pushing a new branch from a shallow clone of a single branch, does not. Only checking out someone else's branch is not misjudged.
 - **Not verified**: many people at once, rate limiting by Feishu, streaming updates for more than 10 minutes, and large repositories with many pages of checks.
 
@@ -134,4 +135,4 @@ Unless stated otherwise, these are results from real machines: an Apple M1 Pro w
 - **Only breaking the code shows whether a test works.** Of 47 decisions broken at random, the quick tests at first found 17, and 9 were found by no test at all. After additions the quick tests found 41 and none were missed. This only says something about these places and not about the share in the whole repository.
 - **Code that is covered is not necessarily protected.** Some tests ran the branch in question without asserting its result, which only showed when the code was broken.
 
-<!-- English version of docs/evidence.md at a65b92f305a7 -->
+<!-- English version of docs/evidence.md at d6b5e2ccb7d0 -->

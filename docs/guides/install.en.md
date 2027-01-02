@@ -187,6 +187,22 @@ The address of the admin console contains an access token. Anyone who has it can
 
 Everything can also be done on the command line; see `team-harness --help`. To try it only in a terminal, skip the Feishu step of the wizard and run `team-harness start`.
 
+### Runtime problems
+
+What goes wrong while the service runs is collected under "Runtime problems" on the "Service status" page: errors and warnings in the service log, failed tasks, and tool calls that did not work. Identical problems are merged into one line with the count and the last time, and are kept for 7 days. Those of the last 24 hours are also shown under "Overview".
+
+<img src="../assets/en/problems.png" alt="Runtime problems on the Service status page: the bot that analyzes them every day, then each problem with its count and task, and the bug report that can be submitted or copied">
+
+A bot can analyze and fix them:
+
+1. Click "Choose", and select an admin and a bot.
+2. This admin gets a card in their private chat in Feishu. Once they click "Agree", the first analysis starts.
+3. After that, the service checks every day at 9:00 and only starts an analysis if there are new problems or known ones became much more frequent. You can also click "Analyze now" at any time.
+
+The analysis runs in this admin's private chat, with their access and the quota of the bot's model. Changes that need approval still need it. What cannot be handled automatically is listed: who has to do what, where, and how to check that it is solved. Names, repositories, addresses and credentials are removed before anything is handed to the bot; from groups that can read sensitive repositories it only gets the kind of problem and the count.
+
+If the cause is a bug of Team Harness, the bot prepares a report. It is never sent automatically. Check the text under "Service status", then click "Submit an issue" to open the filled-in GitHub page. Without a GitHub account, click "Copy" and pass it on to the developers.
+
 ## Automatic repair
 
 Opening the setup wizard or the admin console checks the environment of this machine, such as system dependencies, the sandbox and restrictions on user namespaces.
@@ -318,4 +334,4 @@ While you have it, the bot does not handle new messages in that thread. Afterwar
 - **Google Antigravity**: direct mode only. Run `team-harness --direct --agent antigravity`; see [Use Google Antigravity](direct.en.md#use-google-antigravity).
 - **Direct mode**: uses the agent on this machine and its sign-in, without a sandbox or approvals; see [Direct mode](direct.en.md).
 
-<!-- English version of docs/guides/install.md at a6ae7a1f296f -->
+<!-- English version of docs/guides/install.md at 3816a1df047d -->

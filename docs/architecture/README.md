@@ -50,7 +50,7 @@
 | gateway | 逐请求裁决、请求头注入凭据、模型中继与记账、网络线路 | [gateway.md](../modules/gateway.md)、[line.md](../modules/line.md) |
 | tools | 服务端工具的声明、目录和调用 | [tools.md](../modules/tools.md) |
 | policy | 主体、读写权限、权限来源、审批、审计 | [policy.md](../modules/policy.md) |
-| config | 配置和凭据存放、Harness 仓库、安装向导和后台、CLI、部署 | [config.md](../modules/config.md)、[reload](../modules/reload.md) |
+| config | 配置和凭据存放、Harness 仓库、安装向导和后台、CLI、部署 | [config.md](../modules/config.md)、[reload](../modules/reload.md)、[运行问题](../modules/problems.md) |
 | computers | 成员自己的电脑：入口端口、配对、断开和重连，在上面运行一轮 | [computers.md](../modules/computers.md) |
 | host | 服务装在 Mac 或 Windows 上时，虚拟机外面的程序：启动停止、地址、端口、更新自己；单独运行，不在图里 | [host.md](../modules/host.md) |
 | task-page | 任务页：登录、加密、端口和网页 | [task-page.md](../modules/task-page.md) |

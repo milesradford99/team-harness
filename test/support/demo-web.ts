@@ -25,9 +25,11 @@ import { Grants } from '../../src/policy/index.ts';
 import { CLI, NODE_ARGS, skipDefaultSetup } from './brain.ts';
 import { DemoJobs } from './demo-background.ts';
 import { actionTicket, demoPending } from './demo-pending.ts';
+import { demoProblems } from './demo-problems.ts';
 import { GROUPS, PEOPLE, PRICES, SQL_TURN, seed } from './demo-seed.ts';
 import { demoVersions } from './demo-versions.ts';
 import { say } from './demo-words.ts';
+import { fakeSystemd } from './fake-systemd.ts';
 import { APP_ID, APP_SECRET, MockFeishu } from './mock-feishu.ts';
 import { MockModel } from './mock-model.ts';
 
@@ -109,6 +111,9 @@ if (fresh) {
   writeFileSync(join(dataDir, 'prices.json'), JSON.stringify(PRICES), { mode: 0o600 });
   startPulse(state.db, () => true);
   demoPending(state.db, state.secrets);
+  // The log on the page must be the demo's, not that of the service really running on this machine.
+  Object.assign(process.env, fakeSystemd(dataDir));
+  demoProblems(state, dataDir, `feishu:${PEOPLE[0]?.[0]}`);
   // There is no real service: whatever is changed counts as applied.
   const log = appliedLog(state);
   // Trying "Uninstall and delete data" really deletes the demo data.

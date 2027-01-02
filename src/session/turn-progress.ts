@@ -1,4 +1,5 @@
 // Where each thing the executor reports goes on the request's card, and how the turn ends.
+import type { DatabaseSync } from 'node:sqlite';
 import type { TurnEvent } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import type { TopicAccess } from './access.ts';
@@ -14,9 +15,11 @@ import type { ScheduleRuns } from './schedule-runs.ts';
 import { stampSteps } from './step-view.ts';
 import type { SessionStore, Turn } from './store.ts';
 import type { TaskSide } from './task-side.ts';
+import { ToolErrors } from './tool-errors.ts';
 import type { Role } from './turn-setup.ts';
 
 export interface TurnProgressOptions {
+  db: DatabaseSync;
   store: SessionStore;
   bots: Bots;
   replies: Replies;
@@ -40,9 +43,11 @@ export type Result = Ending & { error?: string; unread?: true };
 
 export class TurnProgress {
   readonly #o: TurnProgressOptions;
+  readonly #errors: ToolErrors;
 
   constructor(o: TurnProgressOptions) {
     this.#o = o;
+    this.#errors = new ToolErrors(o.db);
   }
 
   output(turn: Turn): TurnOutput {
@@ -99,6 +104,9 @@ export class TurnProgress {
           v.now = ev.now;
           v.steps = stampSteps(v.steps, ev.steps, Date.now());
         });
+        break;
+      case 'toolFailed':
+        this.#errors.add(turn.id, ev.tool, ev.said ?? '');
         break;
       case 'writing':
         update({ writing: ev.text });

@@ -13,6 +13,7 @@ import type { Drafts } from './drafts.ts';
 import { expiring, loginsEnding } from './key-expiry.ts';
 import type { Alarm } from './line.ts';
 import { SystemNotices } from './notices.ts';
+import type { ProblemWatch } from './problem-watch.ts';
 import type { ToolDrafts } from './tool-drafts.ts';
 import { ToolLogins } from './tool-logins.ts';
 import { ToolNotices } from './tool-notices.ts';
@@ -49,6 +50,8 @@ export interface WatchOptions {
   alarms: Alarm[];
   /** Looks whether there is an account to ask the admins about (D-105). */
   accounts: { tend(): Promise<void> };
+  /** Whether problems of the service should be analyzed now (D-136). */
+  problems: Pick<ProblemWatch, 'tend' | 'press'>;
   /** A group was enabled, or in direct mode someone was authorized. */
   opened: (key: string) => void;
   /** Someone waiting for an approval got lasting access in the meantime and need not wait any longer (D-112). */
@@ -109,7 +112,10 @@ export class Watch {
   /** A card for a draft or a notice was clicked; returns undefined for other cards. */
   press(card: string, button: string, by: Identity): PressResult | undefined {
     const harness = this.#o.harness();
-    const r = harness?.drafts.press(card, button, by) ?? harness?.tools.press(card, button, by);
+    const r =
+      harness?.drafts.press(card, button, by) ??
+      harness?.tools.press(card, button, by) ??
+      this.#o.problems.press(card, button, by);
     return (
       r ??
       Object.values(this.#sources).reduce<PressResult | undefined>((a, s) => a ?? s.press(card, button, by), undefined)
@@ -134,6 +140,7 @@ export class Watch {
     this.#met();
     await this.#o.accounts.tend();
     await this.#alarms();
+    await this.#o.problems.tend();
     if (!harness) return;
     if (Date.now() - this.#refreshed > REFRESH_MS) {
       this.refreshed();

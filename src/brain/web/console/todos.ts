@@ -1,7 +1,7 @@
 // The overview: what needs attention now and what can wait, with buttons for what can be done right there.
 import { snapshotState } from '../../../executor/index.ts';
 import { plural, tr } from '../../../lang/index.ts';
-import { type PastTurn, shortClock, whyNot } from '../../../session/index.ts';
+import { type PastTurn, shortClock } from '../../../session/index.ts';
 import { pickOf } from '../../account-pick.ts';
 import { loginWarnings } from '../../key-expiry.ts';
 import { expiryWarning } from '../../keys.ts';
@@ -10,7 +10,7 @@ import { ToolDrafts } from '../../tool-drafts.ts';
 import { accountOf } from '../accounts.ts';
 import { botsOf, botTitle, otherOf, stateOf } from '../bots.ts';
 import { settingsOf, type Web } from '../context.ts';
-import { DAY, FIRST, historyOf, keyOf } from '../data.ts';
+import { FIRST, historyOf, keyOf } from '../data.ts';
 import { openButton } from '../groups-list.ts';
 import { extras, stepsOf } from '../guide.ts';
 import { type Html, html, trHtml } from '../html.ts';
@@ -230,7 +230,7 @@ const drafts = (w: Web): Html[] =>
     });
   });
 
-function later(w: Web, turns: PastTurn[]): Html[] {
+function later(w: Web): Html[] {
   const out: Html[] = [];
   const trial = w.versions?.current?.trial;
   if (trial)
@@ -245,21 +245,6 @@ function later(w: Web, turns: PastTurn[]): Html[] {
         action: go('version', tr`View`),
       }),
     );
-  const failed = turns.filter((t) => t.status === 'failed' && Date.parse(t.createdAt) > Date.now() - DAY);
-  if (failed.length) {
-    // What the reasons are and how many of each, the most frequent first.
-    const why = [...Map.groupBy(whyNot(w.state.db, failed).values(), (x) => x)]
-      .sort(([, a], [, b]) => b.length - a.length)
-      .map(([said, l]) => (l.length > 1 ? tr`${said} (${l.length} times)` : said));
-    out.push(
-      row({
-        lamp: 'warn',
-        title: tr`${failed.length} ${plural(failed.length, 'task')} failed in the last 24 hours`,
-        note: why.join(tr`. `),
-        action: go('sessions?status=failed&days=1', tr`View`),
-      }),
-    );
-  }
   return out;
 }
 
@@ -306,6 +291,6 @@ export function todosOf(w: Web, turns: PastTurn[], names: Names): Todos {
       ...keys(w),
       ...logins(w),
     ],
-    later: [...later(w, turns), ...localRow(w), ...setup.later],
+    later: [...later(w), ...localRow(w), ...setup.later],
   };
 }

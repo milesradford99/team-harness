@@ -126,8 +126,8 @@ Run `team-harness doctor`, or look at "Service status" in the admin console, for
 - Whether this machine's Node.js, Go, Python and Rust work in the sandbox.
 - When the shared environment was built, or why it failed.
 
-The log under "Service status" lists errors and warnings first and merges identical ones with a count; expand "The whole log" for the original. You can also show only errors: `journalctl --user -u team-harness -p err`.
+Errors and warnings are summarized under [Runtime problems](install.en.md#runtime-problems) on the "Service status" page; the original is in the log there. You can also show only errors: `journalctl --user -u team-harness -p err`.
 
 For other tools, just ask the bot in a thread, for example "run `gh --version` and tell me the result".
 
-<!-- English version of docs/guides/platforms.md at c7f19263b9da -->
+<!-- English version of docs/guides/platforms.md at fddd7dbd84f0 -->
