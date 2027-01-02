@@ -6,12 +6,13 @@ import {
   type AgentKind,
   type Bot,
   type DirectRun,
+  LOGIN_OF,
   type ModelSettings,
   type RunSettings,
   whyDirect,
 } from '../../../config/index.ts';
 import { tr } from '../../../lang/index.ts';
-import { ownAccount } from '../../own-login.ts';
+import { loginLine, ownAccount } from '../../own-login.ts';
 import {
   agentNow,
   agentTiles,
@@ -25,11 +26,12 @@ import {
   loginNow,
   loginSelect,
   MACHINE,
+  NEW,
 } from '../account-form.ts';
 import { accountsOf, kept, type Mode } from '../accounts.ts';
 import { anyIn, anyOf, hrefOf, runOf, trialOf, tryRun } from '../bot-edit.ts';
 import { GONE } from '../bots.ts';
-import type { Act, Reply, Visit, Web } from '../context.ts';
+import { type Act, type Form, type Reply, settingsOf, type Visit, type Web } from '../context.ts';
 import { effortIn, effortSelect } from '../effort.ts';
 import { machineFine } from '../guide.ts';
 import { type Html, html, trHtml } from '../html.ts';
@@ -56,6 +58,19 @@ const modeNow = (b: Bot): Mode => (b.settings.direct ? 'direct' : 'sandbox');
 /** If the first one has switched modes before, what was entered for the other side is put back (D-78). */
 const before = (w: Web, b: Bot, mode: Mode) => (!b.id && mode !== modeNow(b) ? kept(w, mode) : undefined);
 
+/** When a network line is set up, lets this bot turn it on or off together with switching modes (D-89). */
+function lineField(w: Web, keep: Record<string, string>, preferOn: boolean): Html | '' {
+  const line = settingsOf(w)?.line;
+  if (!line) return '';
+  const on = keep.useLine ? keep.useLine === '1' : preferOn;
+  return html`<input type="hidden" name="line_set" value="1"><div class="f"><label class="tick"><input type="checkbox" name="useLine" value="1"${on && html` checked`}><span>${tr`Reach the model through the network line`}</span></label><span class="hint">${tr`Exit ${line.exit.ip} (${line.exit.region}). If unchecked, model requests leave directly from this machine.`}</span></div>`;
+}
+
+const lineIn = (f: Form): Pick<RunSettings, 'useLine'> =>
+  f.get('line_set') ? { useLine: f.get('useLine') === '1' } : {};
+const lineKeep = (f: Form): Record<string, string> =>
+  f.get('line_set') ? { useLine: f.get('useLine') === '1' ? '1' : '0' } : {};
+
 function boxForm(w: Web, b: Bot, v: Visit): Html {
   if (!machineFine(w, true)) {
     return alert(
@@ -78,6 +93,7 @@ ${form(
   fields,
   effortSelect({ agents: BOXED_AGENTS, now: v.keep.effort ?? current?.effort }),
   windowSelect(v.keep.context ?? current?.context),
+  lineField(w, v.keep, b.settings.line !== undefined),
   html`<div class="end">${trHtml`${button(tr`Verify and save`)}<a class="btn quiet" href="${hrefOf(b.id)}">Cancel</a>`}</div>`,
 )}`;
 }
@@ -91,13 +107,20 @@ function directForm(w: Web, b: Bot, v: Visit): Html {
   const agent = agentNow(v, was);
   // With another agent, the previous account and model no longer apply.
   const same = own && agent === (was ?? 'claude-code') ? own : undefined;
+  const account = keep.account || v.q.get('account') || loginNow(all, agent, same);
   const dir = keep.dir ?? own?.dir;
+  // When switching from sandbox mode to direct mode with an account that uses the network line, turn it on by default.
+  const preferLine =
+    b.settings.line !== undefined ||
+    (!b.settings.direct &&
+      LOGIN_OF[agent] !== undefined &&
+      (account === NEW || (account !== MACHINE && loginLine(w.state, account) !== undefined)));
   return html`${agentTiles(`${runAt(b.id, 'direct')}&`, agent)}
 ${form(
   'bot-direct',
   tr`Verifying, up to 3 minutes`,
   which(b.id),
-  loginSelect(all, agent, keep.account || v.q.get('account') || loginNow(all, agent, same)),
+  loginSelect(all, agent, account),
   html`<p class="soft small" style="margin-top:6px">${trHtml`Several bots can share an account or each use their own; manage them under <a href="accounts">Model accounts</a>. After a change to another Claude account, existing threads continue their conversation.`}</p>`,
   field('model', tr`Model name (optional)`, {
     value: keep.model ?? same?.model,
@@ -110,6 +133,7 @@ ${form(
       value: dir,
       hint: tr`All threads share this directory now. If you clear it, each thread uses a directory of its own with the connected repositories ready in it.`,
     }),
+  lineField(w, keep, preferLine),
   html`<div class="end">${trHtml`${button(b.settings.direct ? tr`Verify and save` : tr`Accept the risk and save`)}<a class="btn quiet" href="${hrefOf(b.id)}">Cancel</a>`}</div>`,
 )}`;
 }
@@ -144,7 +168,7 @@ export function doing(w: Web, b: Bot, v: Visit): { title: string; body: Html } |
 const saveBox: Act = async (w, f) => {
   const b = anyIn(w, f);
   if (!b) return GONE;
-  const keep = f.keep(...KEY_KEEP, 'agent');
+  const keep = { ...f.keep(...KEY_KEEP, 'agent'), ...lineKeep(f) };
   const again = (bad: string): Reply => ({
     go: runAt(b.id, 'sandbox'),
     bad: tr`The settings were not saved. ${bad}`,
@@ -160,7 +184,7 @@ const saveBox: Act = async (w, f) => {
   } catch (e) {
     return again((e as Error).message);
   }
-  const r = await tryRun(w, b.id, { agent, model }, { add, key });
+  const r = await tryRun(w, b.id, { agent, model, ...lineIn(f) }, { add, key });
   if ('bad' in r) return again(r.bad);
   w.key = undefined;
   return { go: hrefOf(b.id), good: tr`${moved(b, 'sandbox')}The model ${model.name} is verified. ${sight(r.images)}` };
@@ -206,13 +230,17 @@ const saveDirect: Act = async (w, f) => {
       ...{ ...(model ? { model } : {}), ...effortIn(f), ...windowIn(f), ...(account ? { account } : {}) },
       ...keptSpares(b.settings, agent, account),
     };
-    const keep = { ...f.keep('agent', 'model', 'effort', 'context', 'dir'), account: account ?? MACHINE };
-    return await goDirect(w, b, { agent, direct }, add, keep);
+    const keep = {
+      ...f.keep('agent', 'model', 'effort', 'context', 'dir'),
+      account: account ?? MACHINE,
+      ...lineKeep(f),
+    };
+    return await goDirect(w, b, { agent, direct, ...lineIn(f) }, add, keep);
   } catch (e) {
     return {
       go: runAt(b.id, 'direct'),
       bad: (e as Error).message,
-      keep: f.keep('agent', 'account', 'model', 'effort', 'context', 'dir'),
+      keep: { ...f.keep('agent', 'account', 'model', 'effort', 'context', 'dir'), ...lineKeep(f) },
     };
   }
 };

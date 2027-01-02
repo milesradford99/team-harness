@@ -66,6 +66,8 @@ export class MockGoogle {
   readonly seen: string[] = [];
   /** The sign-in was revoked on Google's side. */
   revoked = false;
+  /** The account needs first-time browser verification before model calls succeed. */
+  validationRequired = false;
   /** When above 0, the answer comes in parts split at empty lines, with this many milliseconds in between. */
   gap = 0;
   /** How much of the 5-hour quota is left; 0 means used up, and asking the model returns 429. */
@@ -120,6 +122,7 @@ export class MockGoogle {
       return [401, { error: { code: 401, status: 'UNAUTHENTICATED', message: 'Invalid Credentials' } }];
     }
     if (path.includes('retrieveUserQuotaSummary')) return [200, this.#quota()];
+    if (path.includes('enerateContent') && this.validationRequired) return [403, this.#needVerify()];
     if (path.includes('enerateContent') && this.left === 0) return [429, this.#spent()];
     if (path.includes('enerateContent')) return this.#generate(path, headers, JSON.parse(body));
     if (path.includes('countTokens')) return [200, { totalTokens: 100 }];
@@ -142,6 +145,12 @@ export class MockGoogle {
         { displayName: 'Claude and GPT models', buckets: others },
       ],
     };
+  }
+
+  #needVerify(): Json {
+    const metadata = { validation_url: 'https://accounts.google.com/signin/continue?sarp=1&mock=verify' };
+    const details = [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'VALIDATION_REQUIRED', metadata }];
+    return { error: { code: 403, status: 'PERMISSION_DENIED', message: 'Verify your account to continue.', details } };
   }
 
   #spent(): Json {
