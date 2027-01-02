@@ -38,11 +38,18 @@ export function runOf(w: Web, id: string | undefined): RunSettings {
   return { ...(agent ? { agent } : {}), ...(model ? { model } : {}), ...(direct ? { direct } : {}) };
 }
 
-/** Another way to run; whether it uses the line is a separate switch and stays as it was (D-89). */
+/** Another way to run; whether it uses the line stays as it was unless given (D-89). */
 const running = <T extends RunSettings>(
   { agent: _agent, model: _model, direct: _direct, ...kept }: T,
   run: RunSettings,
-) => ({ ...kept, ...run }) as T;
+) => {
+  if ('useLine' in run && run.useLine !== false) {
+    const { useLine: _, ...rest } = kept;
+    const { useLine: _r, ...next } = run;
+    return { ...rest, ...next } as T;
+  }
+  return { ...kept, ...run } as T;
+};
 
 const edited = (s: Settings, id: string | undefined, run: RunSettings): Settings =>
   id
@@ -68,8 +75,8 @@ export function setRun(w: Web, id: string | undefined, run: RunSettings, add: Ac
   if (!id && modeOf(w) !== to) park(w);
   const s = settingsOf(w) as Settings;
   const accounts = { ...s.accounts, ...add };
-  const { agent, model, direct, bots } = edited(s, id, run);
-  const own = id ? { bots } : { agent, model, direct };
+  const { agent, model, direct, useLine, bots } = edited(s, id, run);
+  const own = id ? { bots } : { agent, model, direct, useLine };
   change(w, { ...own, ...(Object.keys(accounts).length ? { accounts } : {}) });
 }
 

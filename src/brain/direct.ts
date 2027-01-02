@@ -116,12 +116,18 @@ interface Checking {
 }
 
 /**
- * The agent cannot be used: if the account's login no longer works, sign in again; anything else is changed on the
- * bot's page.
+ * The agent cannot be used: if the account's login no longer works, sign in again; if a network line is set up but
+ * turned off for this bot, say so; anything else is changed on the bot's page.
  */
-function unusable(problem: AgentProblem, account: string | undefined): Check {
+function unusable(problem: AgentProblem, account: string | undefined, offLine: boolean): Check {
   const c = agentCheck(problem);
   if (c.repair) return c;
+  if (offLine && !problem.spent) {
+    const fix = account
+      ? tr`The network line is turned off for this bot. Turn it on, or sign in again under "Model accounts"`
+      : tr`The network line is turned off for this bot. Turn it on, or sign in again as the current user`;
+    return { ...c, fix, at: 'bot' };
+  }
   return account && !problem.spent ? { ...c, at: 'account', who: account } : { ...c, at: 'bot' };
 }
 
@@ -153,6 +159,7 @@ export async function checkDirect(
     if (level !== 'ok') login.push({ level: 'warn', text: tr`Backup account "${name}": ${text}`, ...handle });
   }
   if (login.some((c) => c.level === 'fail')) return [...first, ...login];
+  const offLine = !line && readSettings(state.dataDir)?.line !== undefined;
   const r = await checkAgent(agent, ask && !line, { home, model, effort });
   return [
     ...first,
@@ -162,7 +169,7 @@ export async function checkDirect(
           level: 'ok',
           text: `${AGENT_NAMES[agent]} ${r.version} ${ask ? tr`verified` : tr`installed`}${model ? tr`, model ${model}` : ''}`,
         }
-      : unusable(r, account),
+      : unusable(r, account, offLine),
     ...(line && ask ? [await checkThroughLine(state, settings, line, password)] : []),
   ];
 }
