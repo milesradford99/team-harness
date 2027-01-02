@@ -3,7 +3,14 @@
 // task; each result is shown, and failed ones can be retried right away.
 import type { TurnModel } from '../../../contracts/index.ts';
 import { tr } from '../../../lang/index.ts';
-import { isPrivateDest, type Schedule, scheduleBot, scheduleTitle, type WishFor } from '../../../session/index.ts';
+import {
+  isPrivateDest,
+  onlyOwner,
+  type Schedule,
+  scheduleBot,
+  scheduleTitle,
+  type WishFor,
+} from '../../../session/index.ts';
 import { tryModel, withModel } from '../../models.ts';
 import { botsOf, botTitle } from '../bots.ts';
 import type { Act, Visit, Web } from '../context.ts';
@@ -205,10 +212,17 @@ export const batchActs: Record<string, Act> = {
     });
     if (!list.length) return { bad: tr`The selected scheduled tasks no longer exist.` };
     const allowEnable = f.get('allowEnable') === '1';
-    const entries =
-      what === 'model'
-        ? await batchModel(w, list, f.get('model'))
-        : batchSimple(w, list, what, f.get('bot'), allowEnable);
+    const why = (s: Schedule) => (what === 'pause' ? undefined : onlyOwner(s));
+    const open = list.filter((s) => !why(s));
+    const entries = [
+      ...(what === 'model'
+        ? await batchModel(w, open, f.get('model'))
+        : batchSimple(w, open, what, f.get('bot'), allowEnable)),
+      ...list.flatMap((s) => {
+        const note = why(s);
+        return note ? [{ id: s.id, title: scheduleTitle(s), ok: false, note }] : [];
+      }),
+    ];
     const ok = entries.filter((e) => e.ok).length;
     const keep = { batchResult: JSON.stringify({ what, entries } satisfies BatchReport) };
     if (!ok) return { go: 'schedules', bad: tr`${LABELS[what]}: nothing was submitted; the reasons are below.`, keep };

@@ -138,7 +138,9 @@ export class TaskNotices {
       mustAsk:
         store.countSinceHuman(task.threadKey, PROXY) >= MAX_PROXY
           ? 'you have already answered several questions of this task in a row'
-          : names.unheard(turn, about),
+          : task.computer && !about.thread.private
+            ? `the task works on the computer of ${owner}, so only they can answer it`
+            : names.unheard(turn, about),
       plain: questions ? askPlainly(v) : tellPlainly(v),
     };
   }

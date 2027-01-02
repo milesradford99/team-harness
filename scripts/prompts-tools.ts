@@ -12,9 +12,10 @@ import { TOOL_SKILL_FILE, toolSkill } from '../src/executor/tool-skill.ts';
 import { language } from '../src/lang/index.ts';
 import { BACKGROUND_TOOLS } from '../src/session/background-guide.ts';
 import { THREAD_CHAT_TOOL } from '../src/session/chat-reader.ts';
-import { COMPUTER_FIELD, COMPUTER_TOOLS, FRONT_TOOLS, LOOKUP_TOOLS } from '../src/session/front-guide.ts';
+import { COMPUTER_FIELD, COMPUTER_TOOLS, FRONT_TOOLS, LOOKUP_TOOLS, USE_COMPUTER } from '../src/session/front-guide.ts';
 import { PAST_TOOL } from '../src/session/past-reader.ts';
 import { PROJECT_TOOL } from '../src/session/projects.ts';
+import { ON_COMPUTER } from '../src/session/schedule-computers.ts';
 import { SCHEDULE_TOOLS } from '../src/session/schedule-guide.ts';
 import { TASK_TOOLS } from '../src/session/task-guide.ts';
 import { WAIT_TOOL } from '../src/session/waits.ts';
@@ -62,8 +63,8 @@ export const TOOL_LIST: Piece[] = [
   tool(
     'src/session/front-guide.ts',
     say(
-      'The main chat, in private chats if connecting computers is enabled; replaces the one above and has one more parameter.',
-      '主聊天，私聊中启用了连接电脑时，代替上面那一个，多一个参数。',
+      'The main chat, if connecting computers is enabled and the group cannot read sensitive repositories; replaces the one above and has one more parameter.',
+      '主聊天，启用了连接电脑、群不能读敏感仓库时，代替上面那一个，多一个参数。',
     ),
     {
       ...{ name: 'start_task', ...start },
@@ -74,6 +75,14 @@ export const TOOL_LIST: Piece[] = [
     'src/session/front-guide.ts',
     say('The main chat, in private chats if connecting computers is enabled.', '主聊天，私聊中启用了连接电脑时。'),
     COMPUTER_TOOLS,
+  ),
+  tool(
+    'src/session/front-guide.ts',
+    say(
+      'Threads in topic groups, if connecting computers is enabled and the group cannot read sensitive repositories.',
+      '话题群里的话题，启用了连接电脑、群不能读敏感仓库时。',
+    ),
+    { name: 'use_computer', ...USE_COMPUTER },
   ),
   ...tools('src/session/task-guide.ts', say('Tasks started from the main chat.', '主聊天派出的任务。'), TASK_TOOLS),
   tool(
@@ -105,6 +114,14 @@ export const TOOL_LIST: Piece[] = [
       '有人说话的一轮，主聊天和任务都有。任务的通知、自动开始的一轮没有。',
     ),
     SCHEDULE_TOOLS,
+  ),
+  tool(
+    'src/session/schedule-computers.ts',
+    say(
+      'The same, where the requester can use their own computer: this parameter is added to schedule_task.',
+      '同上，能用自己电脑的地方：schedule_task 多这一个参数。',
+    ),
+    { name: 'schedule_task', description: '', input: { computer: ON_COMPUTER } },
   ),
   ...tools(
     'src/executor/computer-tools.ts',

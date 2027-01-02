@@ -22,13 +22,12 @@ import {
   notPairedCard,
   pairedCard,
   refusedCard,
-  useDecided,
   usedCard,
-  useNotice,
 } from './cards.ts';
 import { Entry, ownIdentity } from './entry.ts';
 import { commands } from './install.ts';
 import { Pairing } from './pairing.ts';
+import { GONE, no, Permission } from './permission.ts';
 import { connectorProgram } from './program.ts';
 import { Station, type Wire } from './station.ts';
 import { ComputerStore, keyOf } from './store.ts';
@@ -63,14 +62,12 @@ export interface Computers extends ComputerDesk, ComputerPort {
   close(): void;
 }
 
-const no = (text: string): PressResult => ({ ok: false, text });
-const GONE = tr`This action is no longer valid`;
-
 class Home implements Computers {
   readonly #o: ComputersOptions;
   readonly #store: ComputerStore;
   readonly #entry: Entry;
   readonly #pairing: Pairing;
+  readonly #permission: Permission;
   readonly #program = connectorProgram();
   readonly #stations = new Map<string, Station>();
   readonly #wires = new Map<number, { computer: string; wire: Wire }>();
@@ -82,6 +79,7 @@ class Home implements Computers {
     this.#o = o;
     const { host, port, dataDir, log } = o;
     this.#store = new ComputerStore(o.db);
+    this.#permission = new Permission(this.#store, (id) => !!this.#stations.get(id)?.online);
     const own = ownIdentity(dataDir);
     this.#entry = new Entry({ dataDir, setup: { ...own, host, port }, log });
     this.#pairing = new Pairing({
@@ -131,9 +129,10 @@ class Home implements Computers {
   // ---- The session layer ----
 
   of = (owner: Identity) =>
-    this.#store
-      .of(keyOf(owner))
-      .map(({ id, name, system }) => ({ id, name, system, online: !!this.#stations.get(id)?.online }));
+    this.#store.of(keyOf(owner)).map(({ id, name, system, alwaysAt }) => ({
+      ...{ id, name, system, always: alwaysAt > 0 },
+      online: !!this.#stations.get(id)?.online,
+    }));
 
   connect(by: Identity): string {
     const person = keyOf(by);
@@ -150,7 +149,8 @@ class Home implements Computers {
     return tr`Connecting a computer for the first time needs the approval of an admin, who has been notified. Once approved, the next step is sent to you in a private chat.`;
   }
 
-  leave(by: Identity, name: string | undefined, forget: boolean): string {
+  /** The one they mean; without a name, the only one. */
+  #mine(by: Identity, name: string | undefined) {
     const mine = this.of(by);
     const found = name ? mine.filter((c) => c.name === name) : mine;
     const [c] = found;
@@ -158,6 +158,17 @@ class Home implements Computers {
       throw new Error(mine.length ? tr`There is no computer named "${name}".` : tr`No computer has been paired yet.`);
     if (found.length > 1)
       throw new Error(tr`Several computers are paired. Say which one: ${mine.map((x) => x.name).join(tr`, `)}.`);
+    return c;
+  }
+
+  withdraw(by: Identity, name: string | undefined): string {
+    const c = this.#mine(by, name);
+    for (const sessionKey of this.#permission.withdraw(c)) this.#stations.get(c.id)?.stop(sessionKey);
+    return tr`Every task asks for a confirmation again before using "${c.name}". What was running there because of the lasting permission was stopped.`;
+  }
+
+  leave(by: Identity, name: string | undefined, forget: boolean): string {
+    const c = this.#mine(by, name);
     if (forget) this.#store.remove(c.id, keyOf(by));
     this.#stations.get(c.id)?.drop(tr`The computer was disconnected`, true);
     this.#sync();
@@ -166,29 +177,8 @@ class Home implements Computers {
       : tr`"${c.name}" was disconnected, and the tasks running on it were stopped. It can only be connected again from that computer.`;
   }
 
-  check: ComputerDesk['check'] = ({ sessionKey, title }, id, who) => {
-    const c = this.#store.byId(id);
-    if (!c) return { ok: false, reason: tr`The computer is no longer paired, so the task cannot go on` };
-    if (keyOf(c.owner) !== keyOf(who))
-      return { ok: false, reason: tr`The computer "${c.name}" can only be used by ${c.owner.name}` };
-    if (!this.#stations.get(id)?.online)
-      return {
-        ok: false,
-        reason: tr`The computer "${c.name}" is not connected. Open "Team Harness" on that computer and try again`,
-      };
-    const said = this.#store.use(sessionKey, id);
-    if (said === 'yes') return { ok: true };
-    if (said === 'no') {
-      this.#store.forgetUse(sessionKey);
-      return { ok: false, reason: tr`You did not allow this task to use the computer "${c.name}"` };
-    }
-    this.#store.setUse(sessionKey, id, 'asked');
-    return {
-      ok: false,
-      reason: tr`Waiting for the owner of the computer to confirm`,
-      notice: useNotice(sessionKey, title, c),
-    };
-  };
+  check: ComputerDesk['check'] = (task, id, who) => this.#permission.check(task, id, who);
+  confirmed = (sessionKey: string, id: string, who: Identity) => this.#permission.confirmed(sessionKey, id, who);
 
   // ---- The executor ----
 
@@ -199,7 +189,8 @@ class Home implements Computers {
   }
 
   start(id: string, job: ComputerJob) {
-    return (this.#stations.get(id) ?? this.#station()).start(job);
+    const why = this.#permission.refusal(job.sessionKey);
+    return (this.#stations.get(id) ?? this.#station()).start(job, why);
   }
 
   // ---- Cards ----
@@ -207,10 +198,11 @@ class Home implements Computers {
   press(card: string, button: string, by: Identity): PressResult | undefined {
     const [, kind, id = ''] = /^(computer:allow|computer:pair|use:computer):(.+)$/.exec(card) ?? [];
     if (!kind) return undefined;
+    if (kind === 'use:computer') return this.#permission.press(id, button, by);
     if (button !== 'yes' && button !== 'no') return no(tr`There is no such action`);
     const yes = button === 'yes';
     if (kind === 'computer:allow') return this.#allow(id, yes, by);
-    return kind === 'computer:pair' ? this.#paired(id, yes, by) : this.#use(id, yes, by);
+    return this.#paired(id, yes, by);
   }
 
   #allow(person: IdentityKey, yes: boolean, by: Identity): PressResult {
@@ -233,15 +225,6 @@ class Home implements Computers {
     const c = this.#store.add(by, computer);
     this.#sync();
     return { ok: true, text: tr`Paired`, card: pairedCard(id, c) };
-  }
-
-  #use(sessionKey: string, yes: boolean, by: Identity): PressResult {
-    const c = this.#store.asked(sessionKey);
-    if (!c) return no(GONE);
-    if (keyOf(c.owner) !== keyOf(by)) return no(tr`Nothing changed: only ${c.owner.name} can confirm`);
-    this.#store.setUse(sessionKey, c.id, yes ? 'yes' : 'no');
-    const card = useDecided(sessionKey, c, yes);
-    return { ok: true, text: yes ? tr`The task may use it now` : tr`Rejected`, card, opened: `computer:${sessionKey}` };
   }
 
   // ---- Connections ----

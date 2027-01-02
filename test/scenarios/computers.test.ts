@@ -420,7 +420,7 @@ test('disconnected in Feishu, the computer does not come back by itself; once un
 test('a task uses the computer only after its owner confirms, and nobody else can; after a refusal it can ask again', async () => {
   const pc = computer();
   const id = await s.pair(zhang, pc);
-  const task = { sessionKey: 'feishu:t1', title: '整理桌面' };
+  const task = { sessionKey: 'feishu:t1', title: '整理桌面', from: 'private' as const };
   assert.match((s.computers.check(task, id, li) as { reason: string }).reason, /仅限 张三/);
   const asked = s.computers.check(task, id, zhang);
   assert.ok(!asked.ok && asked.notice);
@@ -429,8 +429,8 @@ test('a task uses the computer only after its owner confirms, and nobody else ca
   assert.equal(s.computers.press(card, 'yes', li)?.ok, false);
   assert.equal(s.computers.press(card, 'no', zhang)?.opened, 'computer:feishu:t1');
   assert.match((s.computers.check(task, id, zhang) as { reason: string }).reason, /未允许/);
-  const again = s.computers.check(task, id, zhang);
-  assert.ok(!again.ok && again.notice, 'asks again the next time it is needed');
+  const retry = s.computers.check(task, id, zhang);
+  assert.ok(!retry.ok && retry.notice, 'asks again the next time it is needed');
   const allowed = s.computers.press(card, 'yes', zhang)?.card?.lines.join('\n') ?? '';
   assert.match(allowed, /张三 已允许使用电脑“.+”，任务会继续执行。24 小时内对这个任务有效/);
   assert.deepEqual(s.computers.check(task, id, zhang), { ok: true });
@@ -439,6 +439,20 @@ test('a task uses the computer only after its owner confirms, and nobody else ca
     false,
     'every task asks separately',
   );
+
+  // Allowed for good from the private chat: withdrawing it stops what runs because of it, but not what was confirmed.
+  const other = { ...task, sessionKey: 'feishu:t2' };
+  assert.equal(s.computers.press('use:computer:feishu:t2', 'always', zhang)?.ok, true);
+  assert.deepEqual(s.computers.check(other, id, zhang), { ok: true });
+  const [own, relies] = [start(s, id, { sessionKey: task.sessionKey }), start(s, id, { sessionKey: other.sessionKey })];
+  for (const x of [own, relies]) await x.todo('echo', '在');
+  s.computers.withdraw(zhang, undefined);
+  await until('stopped', () => relies.got.code !== undefined);
+  assert.equal(own.got.code, undefined);
+  const again = start(s, id, { sessionKey: other.sessionKey });
+  await until('cannot start again', () => again.got.code !== undefined);
+  assert.match(again.got.error, /收回/);
+  assert.equal(s.computers.check(other, id, zhang).ok, false, 'asks again');
   pc.close();
   await until('disconnected', () => !s.online(zhang).length);
   assert.match((s.computers.check(task, id, zhang) as { reason: string }).reason, /未连接/);

@@ -3,7 +3,7 @@
 import { type Bot, EFFORT_NAMES } from '../../../config/index.ts';
 import type { TurnModel } from '../../../contracts/index.ts';
 import { tr } from '../../../lang/index.ts';
-import { isPrivateDest, type Schedule, scheduleBot, scheduleTitle } from '../../../session/index.ts';
+import { isPrivateDest, onlyOwner, type Schedule, scheduleBot, scheduleTitle } from '../../../session/index.ts';
 import { chosenModel, modelsOf, tryModel, withModel } from '../../models.ts';
 import { botsOf, botTitle } from '../bots.ts';
 import type { Act, Part, Web } from '../context.ts';
@@ -117,6 +117,8 @@ export function setupCard(w: Web, s: Schedule, names: Names): Html {
     [tr`Bot`, html`<a href="bots/${b?.id ?? FIRST}">${botTitle(w, curBot)}</a>${!b && tr` (deleted)`}`],
     [tr`Model`, modelText(b, s.model)],
   ]);
+  const why = onlyOwner(s);
+  if (why) return card(tr`Bot and model`, pad(about, html`<p class="soft small">${why}</p>`));
   if (!s.spec || s.state === 'deleted') return card(tr`Bot and model`, pad(about));
   const [last] = schedulesOf(w).runs(s.id, 1);
   const suspect =

@@ -33,6 +33,7 @@ import { scheduleDest } from './schedule-place.ts';
 import type { Scheduling } from './scheduling.ts';
 import type { SessionStore, Turn } from './store.ts';
 import type { TaskStore } from './task-store.ts';
+import { PAGE } from './turn-kinds.ts';
 
 const MAX_WORDS = 20;
 /** How many a search returns: checking groups and pull requests for more would take long. The page asks for more keywords. */
@@ -238,7 +239,7 @@ class TaskInbox implements Inbox {
     } catch (e) {
       return no(tr`Cannot post to the chat: ${(e as Error).message}`);
     }
-    handlers.message({ id: op, thread, sender: who, text, mentionsBrain: true });
+    handlers.message({ id: `${PAGE}${op}`, thread, sender: who, text, mentionsBrain: true });
     return { ok: true, text: tr`Sent` };
   }
 

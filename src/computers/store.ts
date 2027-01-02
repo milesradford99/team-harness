@@ -17,6 +17,8 @@ export interface Paired {
   pairedAt: number;
   /** When it was last seen connected; 0 if never. */
   seenAt: number;
+  /** When the owner allowed every task from their private chat to use it (D-134); 0 if they did not. */
+  alwaysAt: number;
 }
 
 export interface Permitted {
@@ -53,6 +55,8 @@ export class ComputerStore {
         session_key TEXT PRIMARY KEY, computer TEXT NOT NULL, said TEXT NOT NULL, at INTEGER NOT NULL
       );
     `);
+    const has = db.prepare(`SELECT 1 FROM pragma_table_info('computers') WHERE name = 'always_at'`).get();
+    if (!has) db.exec('ALTER TABLE computers ADD COLUMN always_at INTEGER NOT NULL DEFAULT 0');
   }
 
   permission(person: IdentityKey): Permitted | undefined {
@@ -99,6 +103,11 @@ export class ComputerStore {
     this.#db.prepare('UPDATE computers SET removed_at = ?, removed_by = ? WHERE id = ?').run(Date.now(), by, id);
   }
 
+  /** Lasting permission for tasks from the owner's private chat. It goes away with the pairing. */
+  setAlways(id: string, on: boolean) {
+    this.#db.prepare('UPDATE computers SET always_at = ? WHERE id = ?').run(on ? Date.now() : 0, id);
+  }
+
   seen(id: string, at: number) {
     this.#db.prepare('UPDATE computers SET seen_at = ? WHERE id = ?').run(at, id);
   }
@@ -108,18 +117,22 @@ export class ComputerStore {
     const r = this.#db
       .prepare('SELECT said FROM computer_uses WHERE session_key = ? AND computer = ? AND at > ?')
       .get(sessionKey, computer, Date.now() - USE_MS);
-    return r && r.said !== 'asked' ? (r.said as 'yes' | 'no') : undefined;
+    return r?.said === 'yes' || r?.said === 'no' ? r.said : undefined;
   }
 
-  /** Which computer this task is waiting for a confirmation on. */
-  asked(sessionKey: string): Paired | undefined {
+  /**
+   * Which computer this task is waiting for a confirmation on. offered: the card also offered to allow every later task
+   * from the private chat.
+   */
+  asked(sessionKey: string): { computer: Paired; offered: boolean } | undefined {
     const r = this.#db
-      .prepare("SELECT computer FROM computer_uses WHERE session_key = ? AND said = 'asked'")
+      .prepare("SELECT computer, said FROM computer_uses WHERE session_key = ? AND said IN ('asked', 'offered')")
       .get(sessionKey);
-    return r && this.byId(String(r.computer));
+    const computer = r && this.byId(String(r.computer));
+    return computer && { computer, offered: r.said === 'offered' };
   }
 
-  setUse(sessionKey: string, computer: string, said: 'asked' | 'yes' | 'no') {
+  setUse(sessionKey: string, computer: string, said: 'asked' | 'offered' | 'yes' | 'no') {
     this.#db
       .prepare('INSERT OR REPLACE INTO computer_uses (session_key, computer, said, at) VALUES (?, ?, ?, ?)')
       .run(sessionKey, computer, said, Date.now());
@@ -141,6 +154,7 @@ export class ComputerStore {
       fingerprint: fingerprint(String(r.cert)),
       pairedAt: Number(r.paired_at),
       seenAt: Number(r.seen_at),
+      alwaysAt: Number(r.always_at),
     }));
   }
 }
