@@ -42,6 +42,7 @@ export type {
   ComputerPlace,
   ComputerPort,
   ComputerProcess,
+  ComputerUseFrom,
   ModelAsk,
   ModelReply,
 } from './computers.ts';

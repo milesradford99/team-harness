@@ -26,6 +26,8 @@ Runs use your access. If the task has to write to a repository or system and you
 
 Direct mode does not need approval to write.
 
+A scheduled task can work on your own computer, for example "every day at 9 am, tidy the downloads folder on my computer"; see [Connect your own computer](computers.en.md#use-it). Once confirmed, every run can use that computer; admins can only pause or delete such a task. In sandbox mode it cannot use the team's repositories and systems.
+
 ## Results
 
 Results go to the chat where the scheduled task was arranged, with a new thread for each run. You can ask questions or give instructions in the thread.
@@ -33,6 +35,7 @@ Results go to the chat where the scheduled task was arranged, with a new thread 
 | Situation | What happens |
 |---|---|
 | Missed while the service was down | The most recent run is made up afterwards, unless it is late by more than half the interval or 12 hours |
+| The computer it needs is not connected | It runs once the computer is connected, unless it is late by more than half the interval or 12 hours; then you get a private message |
 | The previous run is not finished | This run is skipped |
 | It needs an answer or approval, or fails | You are mentioned in the thread |
 | It fails 3 times in a row | It is paused and you get a private message; fix the cause and click "Resume". An admin can also resume it in the admin console |
@@ -74,4 +77,4 @@ With many scheduled tasks, admins can send all results to one team group:
 - Moving only affects later runs, and you can move it back at any time.
 - Adding people and bots to the group needs the Feishu permission `im:chat.members:write_only`; without it, add them yourself. See [Connect Feishu](feishu.en.md).
 
-<!-- English version of docs/guides/schedules.md at 9c09a5a62ed4 -->
+<!-- English version of docs/guides/schedules.md at 56887e88ea72 -->

@@ -19,6 +19,8 @@ export interface Task {
    * On which of the requester's computers it runs (D-85); missing if on the service's own machine. Fixed once decided.
    */
   computer: string | undefined;
+  /** Not started by what the requester said in the chat: the lasting permission for the computer does not cover it. */
+  unheard: boolean;
   /** The line in the main chat: which message it is and which status it shows now. */
   ref: string | undefined;
   shown: string | undefined;
@@ -53,14 +55,14 @@ export class TaskStore {
     )`);
     // Which turns of tasks the front has seen in its present session, and how they were then (task-changes.ts).
     db.exec('CREATE TABLE IF NOT EXISTS front_seen (front_key TEXT PRIMARY KEY, rounds_json TEXT NOT NULL)');
-    addColumns(db, 'tasks', { ref: 'TEXT', shown: 'TEXT', computer: 'TEXT' });
+    addColumns(db, 'tasks', { ref: 'TEXT', shown: 'TEXT', computer: 'TEXT', unheard: 'INTEGER' });
   }
 
   /** Reserves a number first; open follows once the thread exists. */
-  add(frontKey: string, title: string, computer?: string): number {
+  add(frontKey: string, title: string, computer?: string, unheard = false): number {
     const r = this.#db
-      .prepare('INSERT INTO tasks (front_key, title, computer) VALUES (?, ?, ?)')
-      .run(frontKey, title, computer ?? null);
+      .prepare('INSERT INTO tasks (front_key, title, computer, unheard) VALUES (?, ?, ?, ?)')
+      .run(frontKey, title, computer ?? null, Number(unheard));
     return Number(r.lastInsertRowid);
   }
 
@@ -182,6 +184,7 @@ export class TaskStore {
       threadKey: String(r.thread_key),
       title: String(r.title),
       computer: r.computer ? String(r.computer) : undefined,
+      unheard: !!r.unheard,
       ref: r.ref ? String(r.ref) : undefined,
       shown: r.shown ? String(r.shown) : undefined,
     }));

@@ -108,13 +108,13 @@ export class SessionManager {
     const remind = (id: number) => this.#remind(id);
     const cold = new ColdTalk({ store, replies, bots, channel, busy, kick, follow, remind });
     const cards = new PrivateCards({ db, channel, log });
-    const computers = new MyComputers(bots, book, () => channel.botName?.());
     const chatOf = (turn: Turn) => tasks.chatOf(turn);
     const scheduling: Scheduling = new Scheduling({
       ...{ ...late, db, desk, bots, sessions: store, replies, cards, kick, follow, log, chatOf },
-      ...{ access: () => access, noticeMs: o.runNoticeMs, everyMs: o.lookEveryMs },
+      ...{ access: () => access, computers: () => computers, noticeMs: o.runNoticeMs, everyMs: o.lookEveryMs },
     });
     const { runs } = scheduling;
+    const computers = new MyComputers({ db, bots, tasks: book, store, channel, scheduling, access: () => access });
     const about = { store, replies, cards, computers, runs };
     const access = new TopicAccess({ ...about, desk, bots, channel, kick, follow, remind, log });
     const scope = (turn: Turn) => access.group(turn.thread);
@@ -135,7 +135,7 @@ export class SessionManager {
     });
     const shared = { store, channel, bots, replies, access, repos, attachments, log };
     const extras = { waits, scheduling: scheduling.tools, side, chatOf, toolIndex, projects };
-    const its = { schedules: runs, computerOf: computers.of, moved: computers.moved, supplementMs: o.supplementMs };
+    const its = { schedules: runs, computers, supplementMs: o.supplementMs };
     const runner = new TurnRunner({ ...shared, ...extras, ...its, notes: () => this.#notes, running });
     const tasks = new Tasks({
       ...{ tasks: book, view, store, channel, replies, attachments, bots, names, cold, busy, kick, follow, log },

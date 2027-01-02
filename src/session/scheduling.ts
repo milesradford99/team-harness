@@ -3,14 +3,17 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { AccessDesk, CardClick, CardFeedback, ChannelAdapter, ThreadRef, TurnTool } from '../contracts/index.ts';
 import type { TopicAccess } from './access.ts';
 import type { Bots } from './bots.ts';
+import type { MyComputers } from './my-computers.ts';
 import type { PrivateCards } from './private-cards.ts';
 import type { Replies } from './replies.ts';
 import type { ReplyView } from './reply-view.ts';
 import { RunThreads } from './run-threads.ts';
 import { entryCard, openingOf } from './schedule-cards.ts';
 import { ScheduleClock } from './schedule-clock.ts';
+import { ScheduleComputers } from './schedule-computers.ts';
 import { ScheduleMoves } from './schedule-move.ts';
 import { ScheduleNotifier } from './schedule-notify.ts';
+import { scheduleDest } from './schedule-place.ts';
 import { ScheduleRooms } from './schedule-rooms.ts';
 import { ScheduleRuns } from './schedule-runs.ts';
 import { ScheduleSetup } from './schedule-setup.ts';
@@ -29,6 +32,7 @@ export interface SchedulingOptions {
   replies: Replies;
   cards: PrivateCards;
   access: () => TopicAccess;
+  computers: () => MyComputers;
   bots: Pick<Bots, 'all'>;
   chatOf: (turn: Turn) => ThreadRef | undefined;
   kick: (threadKey: string) => void;
@@ -71,6 +75,7 @@ export class Scheduling {
   readonly channel: RunThreads;
   readonly runs: ScheduleRuns;
   readonly store: ScheduleStore;
+  readonly computers: ScheduleComputers;
   readonly schedules: Schedules;
   readonly clock: ScheduleClock;
 
@@ -83,6 +88,7 @@ export class Scheduling {
     const notifier = new ScheduleNotifier({ cards, botName: channel.botName, follow });
     this.runs = new ScheduleRuns({ ...o, notifier, refresh: (id) => channel.refresh(id) });
     const { runs } = this;
+    this.computers = new ScheduleComputers(store, runs);
     this.schedules = new Schedules({ ...{ store, desk, group, channel, cards, notifier, runs, follow, log } });
     const { schedules } = this;
     const refusal: TopicAccess['refusal'] = (thread, who) => o.access().refusal(thread, who);
@@ -92,7 +98,9 @@ export class Scheduling {
       ...{ store, schedules, desk, group, channel, cards, notifier, follow, log, rooms, setup },
       allowed: (thread, who) => o.access().allowed(thread, who),
     });
-    this.clock = new ScheduleClock({ ...o, access: { refusal }, notifier, schedules, runs, moves: this.#moves });
+    const away = (s: Schedule) =>
+      !!s.spec?.computer && o.computers().away({ thread: scheduleDest(s) }, s.owner, s.spec.computer.id);
+    this.clock = new ScheduleClock({ ...o, access: { refusal }, notifier, schedules, runs, moves: this.#moves, away });
   }
 
   /** Whether the click was on a card of a scheduled task; returns undefined if not. */

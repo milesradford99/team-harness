@@ -47,6 +47,10 @@ function changes(old: Spec | undefined, s: Spec): string[] {
     [whenText(old.when) !== whenText(s.when), tr`time: ${whenText(old.when)} → ${whenText(s.when)}`],
     [old.what !== s.what, tr`what to do was changed; check it below`],
     [old.quiet !== s.quiet, tr`results: ${reportText(old.quiet)} → ${reportText(s.quiet)}`],
+    [
+      old.computer?.id !== s.computer?.id,
+      tr`computer: ${old.computer?.name ?? tr`none`} → ${s.computer?.name ?? tr`none`}`,
+    ],
     [oneLine(old.writes) !== oneLine(s.writes), tr`writes to: ${oneLine(old.writes)} → ${oneLine(s.writes)}`],
   ];
   const lines = all.filter(([is]) => is).map(([, text]) => tr`Changed ${text}`);
@@ -73,6 +77,13 @@ export function planOf({ schedule: s, needs, admin, approver, caution }: PlanFac
         ? tr`approved when you confirm`
         : tr`needs approval from ${approver} after you confirm`;
   const writes = needs.map((n) => tr`Writes to ${refText(n.ref)}: ${say(n)}`);
+  const computer = d.computer
+    ? [
+        tr`Computer: works on "${d.computer.name}" as ${s.owner.name}. Confirming allows this for every run, until the content changes or it is deleted.`,
+        tr`Nobody is watching during a run, and web pages and files it reads may influence what it does on the computer.`,
+        ...(s.home.private ? [] : [tr`Everyone in this group can see the results, including what it reads there.`]),
+      ]
+    : [];
   return {
     id: planCard(s.id, d.version),
     tone: 'waiting',
@@ -86,6 +97,7 @@ export function planOf({ schedule: s, needs, admin, approver, caution }: PlanFac
       tr`To do: ${d.what}`,
       tr`Results: ${reportText(d.quiet)}, each run in its own thread`,
       tr`Access: uses the access of ${s.owner.name}${writes.length ? '' : tr`; does not write to any repository`}`,
+      ...computer,
       ...writes,
       ...(writes.length
         ? [

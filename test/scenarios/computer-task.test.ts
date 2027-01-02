@@ -1,7 +1,7 @@
 // Acceptance (D-85): the real Claude Code works on a member's computer: pairing in a private chat, handing out a task,
 // confirming, and the result and files coming back to the chat.
-// - INV-18: the computer is not touched without its owner's confirmation, and cannot be used from a group or someone
-//   else's private chat;
+// - INV-18: the computer is not touched without its owner's confirmation, and nobody else can use it; in groups and
+//   topics it works the same (D-134);
 // - INV-01, INV-07: the model key never reaches the computer, and model requests are recorded under this turn and its
 //   requester;
 // - INV-09: Stop also stops the processes on the computer.
@@ -63,6 +63,7 @@ describe("working on a member's computer", { timeout: 300_000 }, () => {
         },
         { text: '电脑上看到：{{result}}' },
       ],
+      ask: [{ tool: team('use_computer'), input: {} }, { text: '{{result}}' }],
       'front-long': [start('长任务'), { text: '开始' }],
       long: [{ tool: 'Bash', input: { command: 'sleep 7.8585', description: 'x' } }, { text: '不该到这里' }],
     });
@@ -161,11 +162,25 @@ describe("working on a member's computer", { timeout: 300_000 }, () => {
     await b.waitFor(/长任务 · 已停止/u, 20_000, at);
   });
 
-  it("INV-18: groups and other people's private chats cannot use this computer; no tasks can be handed to it once disconnected", async () => {
+  it('D-134: in a group its owner confirms in private and the result goes to the group; in a topic the conversation moves there with what was asked; nobody else can use it, and no tasks can be handed to it once disconnected', async () => {
     b.send('/chat');
-    await say('你好');
-    const inGroup = lab.mock.requests.at(-1)?.raw ?? '';
-    assert.doesNotMatch(inGroup, /manage_computer|<computers>/);
+    let at = await say(`SCRIPT:tidy ${name}`);
+    const inGroup = last('front-tidy')?.raw ?? '';
+    assert.match(inGroup, /<computers>/);
+    assert.doesNotMatch(inGroup, /manage_computer/);
+    const allow = async () => {
+      const asked = await b.waitFor(/\[私聊 pm-bob\] 卡片 use:computer:\w+: 任务“.+”需要使用电脑/u, 30_000, at);
+      b.send(`/click ${/use:computer:\w+/.exec(asked)?.[0]} yes`);
+    };
+    await allow();
+    await b.waitFor(/\[chat\] 机器人: ✓ 整理桌面 · 已完成/u, 60_000, at);
+
+    at = b.output.length;
+    b.send('/thread 打包');
+    b.send('SCRIPT:ask');
+    await allow();
+    await until(() => /You run on the requester's own computer/.test(last('ask')?.raw ?? ''), 60_000, 'moved there');
+    await b.waitFor(/\[打包\] 机器人: ✓/u, 60_000, at);
     b.send('/as qa-amy');
     b.send('/private');
     await say(`SCRIPT:tidy ${name}`);

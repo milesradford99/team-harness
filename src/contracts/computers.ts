@@ -13,9 +13,19 @@ export interface ComputerInfo {
   /** macOS, Windows or Linux, for people to read. */
   system: string;
   online: boolean;
+  /** The owner allowed every task from their private chat to use it, until they withdraw that (D-134). */
+  always: boolean;
 }
 
-/** For the session layer. Only its owner can use a computer, and only in their private chat with the bot. */
+/**
+ * Where a task that needs a computer comes from, which decides whether its owner has to confirm it (D-134).
+ * private: the owner asked for it in their private chat with the bot; unheard: it runs there, but not from words they
+ * sent in the chat, such as one from the task page; shared: others can talk in the chat and see the result; agreed: a
+ * run of a scheduled task whose content, including the computer, the owner confirmed.
+ */
+export type ComputerUseFrom = 'private' | 'unheard' | 'shared' | 'agreed';
+
+/** For the session layer. Only its owner can use a computer, whichever chat they ask in (INV-18). */
 export interface ComputerDesk {
   /** The computers this person has paired and not removed. */
   of(owner: Identity): ComputerInfo[];
@@ -30,14 +40,21 @@ export interface ComputerDesk {
    */
   leave(by: Identity, name: string | undefined, forget: boolean): string;
   /**
+   * From now on every task asks again, and what runs on the computer because of the lasting permission stops. Returns
+   * what to tell the agent; throws if there is no such computer.
+   */
+  withdraw(by: Identity, name: string | undefined): string;
+  /**
    * Asked before every turn: whether this task may use this computer now. If the owner has not confirmed it for this
-   * task yet, gives a notice for them to click in person.
+   * task yet, gives a notice for them to click in person. away: it is only not connected at the moment.
    */
   check(
-    task: { sessionKey: string; title: string },
+    task: { sessionKey: string; title: string; from: ComputerUseFrom },
     computer: string,
     who: Identity,
-  ): { ok: true } | { ok: false; reason: string; notice?: TicketNotice };
+  ): { ok: true } | { ok: false; reason: string; notice?: TicketNotice; away?: true };
+  /** Whether they confirmed it for this session before, it still counts, and the computer is connected. Never asks. */
+  confirmed(sessionKey: string, computer: string, who: Identity): boolean;
 }
 
 /** The place prepared for this turn on the computer. Paths are written the way that computer writes them. */

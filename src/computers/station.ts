@@ -44,6 +44,7 @@ export class Station {
   readonly #graceMs: number;
   readonly #log: (msg: string) => void;
   readonly #runs = new Map<string, Run>();
+  readonly #sessions = new Map<Run, string>();
   #link: { id: string; link: Link } | undefined;
   #wire: Wire | undefined;
   #reader: FrameReader | undefined;
@@ -128,19 +129,29 @@ export class Station {
     wire?.drop();
   }
 
-  start(job: ComputerJob): Run {
+  /** Stops what this session runs there; the computer stays connected. */
+  stop(sessionKey: string) {
+    for (const [run, of] of this.#sessions) if (of === sessionKey) run.kill();
+  }
+
+  /** why: it may not start, and this is the reason. */
+  start(job: ComputerJob, why?: string): Run {
     const id = randomBytes(8).toString('hex');
     const run = new Run(id, job, (head, body) => {
       if (this.#link?.link.send(head, body) === false)
         this.drop(tr`Too much piled up while the computer was disconnected`);
     });
-    if (!this.online) {
+    if (why || !this.online) {
       // The caller had no chance to listen yet, so says it a moment later.
-      setImmediate(() => run.finish(1, tr`The computer is not connected`));
+      setImmediate(() => run.finish(1, why ?? tr`The computer is not connected`));
       return run;
     }
     this.#runs.set(id, run);
-    run.once('exit', () => this.#runs.delete(id));
+    this.#sessions.set(run, job.sessionKey);
+    run.once('exit', () => {
+      this.#runs.delete(id);
+      this.#sessions.delete(run);
+    });
     run.begin();
     return run;
   }

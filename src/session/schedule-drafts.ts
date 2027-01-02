@@ -32,5 +32,7 @@ export function replaceCard({ channel, follow, log }: CardOptions, { card: at }:
 }
 
 /** Whether two versions do the same work, so that access granted to one also fits the other (D-103). */
-export const sameWork = (a: Spec, b: Pick<Spec, 'what' | 'writes'>) =>
-  a.what === b.what && a.writes.map(refText).sort().join() === b.writes.map(refText).sort().join();
+export const sameWork = (a: Spec, b: Pick<Spec, 'what' | 'writes' | 'computer'>) =>
+  a.what === b.what &&
+  a.computer?.id === b.computer?.id &&
+  a.writes.map(refText).sort().join() === b.writes.map(refText).sort().join();

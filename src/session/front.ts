@@ -225,7 +225,7 @@ export class Front {
     const calls: Record<FrontTool, TurnTool['call']> = {
       start_task: async ({ title, note, computer: name }) => {
         const computer = text(name);
-        const on = computer && computers.pick(turn, said.commander, computer);
+        const on = computer && computers.pick(turn, said.commander, computer).id;
         return this.#start(f, String(title), text(note), on);
       },
       send_to_task: async ({ task: id, note }) => {
