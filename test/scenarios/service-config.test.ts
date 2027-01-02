@@ -96,7 +96,7 @@ describe('restarting the service from the admin console', { timeout: 180_000 }, 
     line.slowMs = 0;
     assert.match(unitText(), /ANTHROPIC_API_KEY=mine/);
     assert.match(unitText(), /ANTHROPIC_BASE_URL=https:\/\/model\.test/);
-    const [, troubles = '', all = ''] = text((await w.open('status')).body).split(/最近 \d+ 行中的问题|全部日志/);
+    const [, troubles = '', all = ''] = text((await w.open('status')).body).split(/运行问题 近 7 天|全部日志/);
     assert.match(
       troubles,
       /注意 \[后台任务\] 不可用(?!.*共 1 次)/,
