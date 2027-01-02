@@ -139,8 +139,8 @@ export class Watch {
     }
     this.#met();
     await this.#o.accounts.tend();
-    await this.#o.problems.tend();
     await this.#alarms();
+    await this.#o.problems.tend();
     if (!harness) return;
     if (Date.now() - this.#refreshed > REFRESH_MS) {
       this.refreshed();

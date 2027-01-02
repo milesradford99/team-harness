@@ -162,11 +162,12 @@ export class ProblemWatch {
 
   async #analyze(w: Watching) {
     const { state, problems, assign } = this.#o;
+    // Recorded first: whatever goes wrong below, it is not tried again every few seconds.
+    this.#row.set({ run: false, last: { at: this.#now(), kinds: 0 }, trouble: undefined });
     const all = problems?.() ?? problemsSince(state, this.#now() - LOOKED_MS);
     const list = (w.run ? all.filter((p) => !p.minor) : unhandled(all, w.handed)).slice(0, MAX_LISTED);
     const last = { at: this.#now(), kinds: list.length };
-    // Recorded first: whatever goes wrong below, it is not tried again every few seconds.
-    this.#row.set({ run: false, last, trouble: undefined });
+    this.#row.set({ last });
     if (!list.length) return;
     const at = w.who.indexOf(':');
     const name = new AccessHistory(state.db).nameOf(w.who);
