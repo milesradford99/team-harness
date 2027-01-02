@@ -15,6 +15,7 @@ import {
   scheduleBot,
   scheduleDest,
   scheduleTitle,
+  triggerOf,
   whenText,
 } from '../../../session/index.ts';
 import { botsOf, botTitle } from '../bots.ts';
@@ -59,6 +60,7 @@ export function stateChip(s: Schedule): Html {
 
 export const nextText = (s: Schedule) => {
   if (s.state === 'asking') return tr`starts once approved`;
+  if (s.state === 'active' && s.spec && triggerOf(s.spec.when)) return tr`when a message matches`;
   return s.nextAt ? `${when(s.nextAt)}${s.skip ? tr` (will be skipped)` : ''}` : '–';
 };
 

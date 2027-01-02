@@ -42,7 +42,7 @@ export {
   type Spec,
   whyNoRunFor,
 } from './schedule-store.ts';
-export { nextRun, stampIn, whenText } from './schedule-time.ts';
+export { isOver, nextRun, stampIn, triggerOf, whenText } from './schedule-time.ts';
 export { runText, STATE_TEXT } from './schedule-tools.ts';
 export type { Wish, WishFor, WishKind, WishState } from './schedule-wishes.ts';
 export { SessionStore, threadKeyOf } from './store.ts';

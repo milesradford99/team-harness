@@ -6,6 +6,7 @@ import { tr } from '../lang/index.ts';
 import type { MyComputers } from './my-computers.ts';
 import type { ScheduleRuns } from './schedule-runs.ts';
 import type { ScheduleStore, Spec } from './schedule-store.ts';
+import { triggerOf } from './schedule-time.ts';
 import type { Turn } from './store.ts';
 
 export type ComputerNames = Pick<MyComputers, 'offered' | 'pick' | 'use'>;
@@ -26,13 +27,17 @@ export function computerOf(
   computers: ComputerNames,
   turn: Turn,
   given: unknown,
-  want: Pick<Spec, 'writes' | 'computer'>,
+  want: Pick<Spec, 'writes' | 'computer' | 'when'>,
   moved: boolean,
 ): Spec['computer'] {
   const name = typeof given === 'string' ? given.trim() : '';
   const old = name ? undefined : want.computer;
   const c = name && !/^(none|无)$/i.test(name) ? computers.pick(turn, turn.commander, name, true) : old;
   if (!c) return undefined;
+  if (triggerOf(want.when))
+    throw new Error(
+      'A task that runs for messages cannot use a computer, because others write the messages and nobody checks them first. Give computer "none" to go on without it, and tell the user.',
+    );
   if (moved)
     throw new Error(
       'It was moved to the team group, where a computer cannot be used. Ask an admin to move it back first, or schedule a new one.',

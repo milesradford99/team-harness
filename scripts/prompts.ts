@@ -358,7 +358,16 @@ const TURNS: Piece[] = [
       'Placed before what the requester confirmed, when a run starts by itself. The line about only wanting a message when there is something new is there if they chose that. <last_result> is there if the last run had a conclusion.',
       '到点自动开始时，放在发起人确认过的内容前面。“只想在有新内容时收到消息”一行只在他选了有新内容才发送时有；<last_result> 在有上一次的结论时有。',
     ),
-    text: `${runBrief({ title: '‹name›', planned: '‹planned time›', now: '‹current time›', quiet: true, last: { at: '‹time›', said: '‹last conclusion›' } })}\n\n‹what the requester confirmed›`,
+    text: `${runBrief({ title: '‹name›', planned: '‹planned time›', now: '‹current time›', quiet: true, messages: [], last: { at: '‹time›', said: '‹last conclusion›' } })}\n\n‹what the requester confirmed›`,
+  },
+  {
+    title: say('A run of a scheduled task, started by a message', '定时任务的一次运行，由消息触发'),
+    from: 'src/session/schedule-guide.ts',
+    when: say(
+      'The same place, when a matching message in the group started it (D-135). More that arrive during the run come with one sentence that says so.',
+      '位置相同，由群里匹配的消息触发时（D-135）。运行中又收到的，前面加一句说明。',
+    ),
+    text: `${runBrief({ title: '‹name›', planned: '', now: '‹current time›', quiet: false, messages: [{ message: 'm', sender: '‹sender›', text: '‹message›', at: new Date(2026, 0, 1).getTime() }], last: undefined })}\n\n‹what the requester confirmed›`,
   },
   {
     title: say('Thread: new messages since the last round', '话题：上一轮之后的新消息'),

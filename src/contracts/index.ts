@@ -32,6 +32,7 @@ export type {
   HistoryPage,
   Identity,
   InboundMessage,
+  Posted,
   SpaceInfo,
   ThreadRef,
 } from './channel.ts';

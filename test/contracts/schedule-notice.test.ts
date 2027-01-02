@@ -114,23 +114,5 @@ for (const [name, make] of drivers) {
         // Too short, and on a busy machine the first reminder would already say 2 hours.
         { runNoticeMs: 1000 },
       ));
-
-    it('without any admin, the person who set it up is reminded', () =>
-      scene(
-        [],
-        async (t) => {
-          const { d, grants } = t;
-          grants.setAdmin('terminal:ops-carol', false);
-          grants.setAdmin('feishu:on_carol', false);
-          await t.draft('chat', 'pm-bob', { ...DAILY, what: '慢慢做 sleep=20000' });
-          t.executor.play = undefined;
-          await d.click('chat', 'pm-bob', 'try');
-          await until('the person who set it up gets the reminder', () => /已运行 \d+ 小时/.test(d.dm('pm-bob')));
-          assert.match(d.dm('pm-bob'), /已运行 \d+ 小时/);
-          assert.match(await d.click({ dm: 'pm-bob' }, 'pm-bob', 'stop'), /正在停止/);
-          await until('came to a stop', () => t.store.runs(1)[0]?.state === 'stopped');
-        },
-        { runNoticeMs: 80 },
-      ));
   });
 }

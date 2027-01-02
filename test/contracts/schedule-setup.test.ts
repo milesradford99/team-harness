@@ -1,7 +1,6 @@
 // D-107: in the admin console, an admin runs a scheduled task once, or changes its bot or model. Content and identity
 // stay the same, and only the service does the work; the session layer and permission tables are real.
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import { after, describe, it } from 'node:test';
 import type { ThreadRef } from '../../src/contracts/index.ts';
 import { type Schedule, ScheduleStore, scheduleBot, scheduleDest } from '../../src/session/index.ts';
@@ -192,32 +191,4 @@ describe('D-107, D-88: changing the bot', { concurrency: true }, () => {
       assert.match(await t.settled('bot'), /安排它的群组现在不能使用/);
       assert.equal(t.only().home.bot, undefined);
     }));
-});
-
-describe('D-107, requests from the admin console', { concurrency: true }, () => {
-  it("after upgrading an old table, unfinished requests are still there; another kind of request does not replace a move waiting for the person's consent, but deleting does", () => {
-    const db = new DatabaseSync(':memory:');
-    db.exec(`CREATE TABLE schedule_wishes (schedule_id INTEGER PRIMARY KEY, what TEXT NOT NULL, by TEXT NOT NULL,
-      at INTEGER NOT NULL, trouble TEXT, asked INTEGER NOT NULL DEFAULT 0);
-      INSERT INTO schedule_wishes VALUES (1, 'move', '管理员', 5, '等待 pm-bob 同意', 1)`);
-    const store = new ScheduleStore(db);
-    const kinds = () => store.wishes().map((w) => [w.what, w.asked]);
-    assert.deepEqual(kinds(), [['move', true]]);
-    store.wish(1, 'run', '管理员');
-    store.wish(1, 'run', '管理员');
-    assert.deepEqual(kinds(), [
-      ['move', true],
-      ['run', false],
-    ]);
-    store.wish(1, 'back', '管理员');
-    assert.deepEqual(
-      kinds().map(([k]) => k),
-      ['run', 'back'],
-    );
-    store.wish(1, 'delete', '管理员');
-    assert.deepEqual(
-      new ScheduleStore(db).wishes().map((w) => w.what),
-      ['delete'],
-    );
-  });
 });

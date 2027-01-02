@@ -19,7 +19,7 @@ import { sameOne } from './running.ts';
 import { cardOf, planDone, titleOf } from './schedule-cards.ts';
 import { joinCard, moveCard, type ScheduleNotifier } from './schedule-notify.ts';
 import { scheduleBot, scheduleDest } from './schedule-place.ts';
-import { type Room, type ScheduleRooms, Trouble } from './schedule-rooms.ts';
+import { type Room, type ScheduleRooms, stays, Trouble } from './schedule-rooms.ts';
 import type { ScheduleSetup } from './schedule-setup.ts';
 import { onlyOwner, type Schedule, type ScheduleStore } from './schedule-store.ts';
 import type { Wish } from './schedule-wishes.ts';
@@ -126,6 +126,7 @@ export class ScheduleMoves {
   async #move(s: Schedule, w: Wish, agreed: boolean) {
     const { store, schedules, rooms, cards, follow, log } = this.#o;
     try {
+      stays(s);
       const space = w.target ?? store.hall();
       if (!space) throw new Trouble(tr`No team group has been chosen yet`);
       const hall = await this.#check(s, space);
@@ -218,6 +219,7 @@ export class ScheduleMoves {
     const { store, rooms, setup, channel, log } = this.#o;
     if (!s.movedTo) return store.granted(s.id, 'back');
     try {
+      stays(s);
       const bot = scheduleBot(s);
       let dm = s.dm;
       if (s.home.private) {

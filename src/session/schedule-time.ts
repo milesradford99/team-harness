@@ -1,12 +1,30 @@
-// Times of scheduled tasks (D-101): when next, whether it is written correctly, and how to show it. Time zones and
+// When scheduled tasks run (D-101, D-135): when next, whether it is written correctly, and how to show it. Time zones and
 // daylight saving are handled by croner; all pure functions.
 import { Cron } from 'croner';
 import { tr } from '../lang/index.ts';
 
+/** Which messages start a run (D-135): from this sender, with any one of the words in them. */
+export interface Trigger {
+  /** id is opaque and comes from the history the bot reads (HistoryMessage.from). */
+  from: { id: string; name: string };
+  words: string[];
+  /** How many runs a day at most. */
+  max: number;
+}
+
 /**
- * cron: a cycle in five fields; at: a single local time, written as "2026-12-28 15:00". zone is an IANA time zone name.
+ * cron: a cycle in five fields; at: a single local time, written as "2026-12-28 15:00"; on: whenever a matching message
+ * is posted, so it has no next time. zone is an IANA time zone name.
  */
-export type When = { cron: string; zone: string } | { at: string; zone: string };
+export type When = { cron: string; zone: string } | { at: string; zone: string } | { on: Trigger; zone: string };
+
+export const triggerOf = (w: When): Trigger | undefined => ('on' in w ? w.on : undefined);
+const plain = (text: string) => text.toLowerCase();
+/** Whether one of the words is in the text, in whatever case. */
+export const hasWord = ({ words }: Pick<Trigger, 'words'>, text: string): boolean =>
+  words.some((w) => plain(text).includes(plain(w)));
+/** The planned time is gone for good. One that waits for messages has none. */
+export const isOver = (w: When, now: number): boolean => !triggerOf(w) && nextRun(w, now) === undefined;
 
 /** Guards against spending money without end while nobody is watching: at most 96 times a day. */
 export const MIN_GAP_MS = 15 * 60_000;
@@ -17,16 +35,18 @@ const DAYS = [tr`Sun`, tr`Mon`, tr`Tue`, tr`Wed`, tr`Thu`, tr`Fri`, tr`Sat`];
 
 export const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-const jobOf = (w: When) =>
+const jobOf = (w: Exclude<When, { on: Trigger }>) =>
   'cron' in w
     ? new Cron(w.cron, { timezone: w.zone, mode: '5-part', paused: true })
     : new Cron(`${w.at.replace(' ', 'T')}:00`, { timezone: w.zone, paused: true });
 
-/** The next few times after after; fewer if there are no more. */
+/** The next few times after after; fewer if there are no more, and none if it waits for messages. */
 export const nextRuns = (w: When, after: number, n: number): number[] =>
-  jobOf(w)
-    .nextRuns(n, new Date(after))
-    .map((d) => d.getTime());
+  'on' in w
+    ? []
+    : jobOf(w)
+        .nextRuns(n, new Date(after))
+        .map((d) => d.getTime());
 
 export const nextRun = (w: When, after: number): number | undefined => nextRuns(w, after, 1)[0];
 
@@ -48,6 +68,7 @@ export function whyBad(w: When, now: number): string | undefined {
   } catch {
     return `The time zone ${w.zone} does not exist. Use an IANA time zone name, such as Asia/Shanghai.`;
   }
+  if ('on' in w) return undefined;
   if ('at' in w) {
     if (!AT.test(w.at)) return 'Write at as a local time like "2026-12-28 15:00".';
     try {
@@ -111,8 +132,14 @@ function words(cron: string): string {
   return tr`cron: ${cron}`;
 }
 
+export const quoted = (text: string) => tr`"${text}"`;
+/** Such as `when "etfpulse" posts a message with "A" or "B", at most 20 times a day`. */
+const messageText = ({ from, words, max }: Trigger) =>
+  tr`when "${from.name}" posts a message with ${words.map(quoted).join(tr` or `)}, at most ${max} times a day`;
+
 /** Such as "every day 09:00"; the time zone is only written if it differs from the service's. */
 export function whenText(w: When): string {
+  if ('on' in w) return messageText(w.on);
   const text = 'cron' in w ? words(w.cron) : tr`once, ${w.at}`;
   return w.zone === localZone() ? text : tr`${text} (${w.zone})`;
 }

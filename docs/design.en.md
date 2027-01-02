@@ -162,12 +162,12 @@ When there are so many platforms to wait for that each needs its own check, swit
 
 ### P-16 Standing tasks need confirmation in person
 
-A scheduled task is drafted by the agent and takes effect only after the requester confirms it; from then on its content counts as the requester's words. A scheduled task cannot create another one.
+A scheduled task is drafted by the agent and takes effect only after the requester confirms it; from then on its content counts as the requester's words. A scheduled task cannot create another one. One started by messages in a group is read-only, because every run brings in something others wrote.
 
 Scheduled tasks bring no additional access. The real new risk is that a sentence in a chat or on a web page leads the agent to leave a standing task behind, and that is exactly what the confirmation is for. An admin can change which bot and model run it, because the content, identity and access stay the same; only the person themselves can change the content.
 
-**Decisions**: D-101, D-107
-**Guaranteed by**: INV-15, `test/contracts/schedule.test.ts`, `test/contracts/schedule-setup.test.ts`
+**Decisions**: D-101, D-107, D-135
+**Guaranteed by**: INV-15, `test/contracts/schedule.test.ts`, `test/contracts/schedule-setup.test.ts`, `test/contracts/schedule-message.test.ts`
 
 ### P-17 The core knows neither the chat app nor the code platform
 
@@ -376,4 +376,4 @@ What has been published cannot be taken back, so it has to be stopped before it 
 - **When adding a decision**, add its number to the "Decisions" of the principle it belongs to. If none fits, it may only be a detail inside a module, or a new principle may be needed.
 - **When adding a principle**, write "Guaranteed by" first. If no check can be written, explain why and mark it "review"; there should be as few of these as possible.
 
-<!-- English version of docs/design.md at b62c27d0e80c -->
+<!-- English version of docs/design.md at 59ec2c7f070d -->

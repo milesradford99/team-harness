@@ -1,6 +1,6 @@
 # Scheduled tasks
 
-Have the bot run tasks on a schedule, such as summarizing commits every day, checking for production errors every hour, or reminding you at a certain time. This works in sandbox mode and direct mode.
+Have the bot run tasks on a schedule, such as summarizing commits every day, checking for production errors every hour, or reminding you at a certain time. It can also analyze [certain messages](#run-when-a-message-arrives) as soon as they are posted in a group. This works in sandbox mode and direct mode.
 
 ## Arrange one
 
@@ -15,6 +15,23 @@ The bot sends a card with the time, the next 3 runs, what to do and the access i
 - **Time zone**: the [time zone](install.en.md#time-zone) of the service, unless you say otherwise. Changing that later does not affect existing tasks: they keep running at the same moments, with their time zone written after the time.
 - **Interval**: at least 15 minutes. A run has no time limit; the admins (or you, if there are none) get a private message after every full hour, with a button to stop that run.
 - **Sending results**: every time, or only when there is something new.
+
+## Run when a message arrives
+
+Some messages in a group need a look as soon as they arrive, such as alerts, market notices or announcements from other bots. **Quote one of them** in the main chat and say what to do, for example:
+
+- "Whenever one of these comes in, analyze the cause and the impact"
+- "When a CI failure is posted, find the commit that caused it, at most 10 times a day"
+
+The card shows the sender, the words to look for and which recent messages would have started it. It takes effect once you confirm.
+
+- **Matching**: only messages of this sender in the main chat that contain any one of the words. Replies in threads, messages that mention the bot and messages from Team Harness's own bots do not start it.
+- **Several in a row**: the first one is analyzed at once. Those that arrive meanwhile are added to that run. Later ones are analyzed together, at least 15 minutes after the last start.
+- **How often**: at most 20 times a day unless you give another number. Beyond that, messages are only recorded and you get a private message.
+- **Read-only**: others write the messages, so such a task cannot change repositories or systems, cannot use members' computers and keeps no notes. Direct mode has no sandbox and cannot enforce this, which the card says.
+- **Not available**: running it now, moving it to the team group and changing the bot. Messages posted while the service is down may be missed.
+
+Messages from other bots need the Feishu permission `im:message.group_msg.include_bot:read`. See [Connect Feishu](feishu.en.md).
 
 ## Access
 
@@ -77,4 +94,4 @@ With many scheduled tasks, admins can send all results to one team group:
 - Moving only affects later runs, and you can move it back at any time.
 - Adding people and bots to the group needs the Feishu permission `im:chat.members:write_only`; without it, add them yourself. See [Connect Feishu](feishu.en.md).
 
-<!-- English version of docs/guides/schedules.md at 56887e88ea72 -->
+<!-- English version of docs/guides/schedules.md at 1cdd27b6a575 -->

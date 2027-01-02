@@ -28,7 +28,7 @@ export interface ClipOptions {
   where?: 'thread';
 }
 
-export function clip({ id, text, clipped }: HistoryMessage, o?: ClipOptions): string {
+export function clip({ id, text, clipped }: Pick<HistoryMessage, 'id' | 'text' | 'clipped'>, o?: ClipOptions): string {
   const max = o?.max ?? MAX_CHARS;
   if (clipped || text.length <= max + TOLERANCE) return text;
   const place = o?.where ? `where="${o.where}", ` : '';

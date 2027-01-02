@@ -5,7 +5,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Identity, JobRef, ResourceRef, ThreadRef, TurnModel } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
-import type { When } from './schedule-time.ts';
+import { triggerOf, type When } from './schedule-time.ts';
 import { ScheduleWishes } from './schedule-wishes.ts';
 import { addColumns, atomic } from './schema.ts';
 
@@ -38,7 +38,7 @@ export interface Draft extends Spec {
 }
 
 /**
- * draft: never confirmed; asking: waiting for an admin to grant access; active: runs on time; paused: does not run, why
+ * draft: never confirmed; asking: waiting for an admin to grant access; active: runs on time or on a message; paused: does not run, why
  * has the reason;
  * ended: a one-time task that has run; deleted: gone, the record stays for the admin console.
  */
@@ -47,7 +47,7 @@ export type ScheduleState = 'draft' | 'asking' | 'active' | 'paused' | 'ended' |
 export interface Schedule {
   id: number;
   state: ScheduleState;
-  /** When it runs next, in milliseconds; missing if it is not active. */
+  /** When it runs next, in milliseconds; missing if it is not active or waits for messages. */
   nextAt?: number | undefined;
   owner: Identity;
   /** In which chat it was scheduled and by which bot; always the main chat. */
@@ -138,6 +138,7 @@ export const jobOf = (s: Schedule, { rev, title }: Pick<Spec, 'rev' | 'title'>):
 export function whyNoRun(s: Schedule, busy: boolean): string | undefined {
   if (!s.spec) return tr`This scheduled task has not been confirmed yet`;
   if (s.state === 'asking') return tr`It is still waiting for an admin to approve write access`;
+  if (triggerOf(s.spec.when)) return tr`It runs when a matching message is posted, and there is none to work on now`;
   if (busy) return tr`It is running. Wait for this run to finish`;
   return s.runFirst ? tr`It is about to run; no need to click again` : undefined;
 }
@@ -283,6 +284,12 @@ export class ScheduleStore extends ScheduleWishes {
     const where = `schedule_id = ? AND turn_id IS NOT NULL AND id < ? ${only} ORDER BY id DESC LIMIT 1`;
     return this.#runs(where, scheduleId, before)[0];
   };
+
+  /** When the runs since then really started. */
+  started = (scheduleId: number, since: number): number[] =>
+    this.#runs('schedule_id = ? AND started_at >= ? AND turn_id IS NOT NULL', scheduleId, since).map(
+      (r) => r.startedAt,
+    );
 
   /** Which run a thread in the chat is. */
   at({ space, thread, bot }: ThreadRef): Run | undefined {

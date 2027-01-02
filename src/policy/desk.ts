@@ -113,7 +113,7 @@ class Access implements AccessDesk, Authorizer {
     if (req.readOnly) {
       return {
         decision: 'deny',
-        reason: tr`This is a read-only session for comparing notes and cannot change anything. Answer directly.`,
+        reason: tr`This session is read-only and cannot change anything or ask for approval. Answer with what you have.`,
       };
     }
     const once = need.action && useOnce(this.#rel, req, need.ref, need.action);

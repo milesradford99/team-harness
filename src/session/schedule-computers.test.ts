@@ -8,6 +8,7 @@ import type { Turn } from './store.ts';
 
 const turn = {} as Turn;
 const old = { id: 'c1', name: 'mac' };
+const when = { cron: '0 9 * * *', zone: 'UTC' };
 const names = (use: 'moves' | 'reaches') =>
   ({
     use: () => use,
@@ -17,7 +18,7 @@ const names = (use: 'moves' | 'reaches') =>
 
 it('keeps the computer it had unless another one or none is named', () => {
   const ask = (given: unknown, computer = undefined as typeof old | undefined) =>
-    computerOf(names('moves'), turn, given, { writes: [], computer }, false);
+    computerOf(names('moves'), turn, given, { writes: [], computer, when }, false);
   assert.equal(ask(undefined), undefined);
   assert.deepEqual(ask(undefined, old), old);
   assert.deepEqual(ask('win', old), { id: 'c2', name: 'win' });
@@ -26,9 +27,19 @@ it('keeps the computer it had unless another one or none is named', () => {
 
 it('cannot also write to repositories when the whole agent moves, nor be used in the team group', () => {
   const writes = [{ system: 'github', name: 'acme/docs' }];
-  assert.throws(() => computerOf(names('moves'), turn, 'win', { writes }, false), /leave writes empty/);
-  assert.ok(computerOf(names('reaches'), turn, 'win', { writes }, false));
-  assert.throws(() => computerOf(names('moves'), turn, 'win', { writes: [] }, true), /moved to the team group/);
+  assert.throws(() => computerOf(names('moves'), turn, 'win', { writes, when }, false), /leave writes empty/);
+  assert.ok(computerOf(names('reaches'), turn, 'win', { writes, when }, false));
+  assert.throws(() => computerOf(names('moves'), turn, 'win', { writes: [], when }, true), /moved to the team group/);
+});
+
+it('one that runs for messages cannot use a computer, whether it is named now or was there before (D-135)', () => {
+  const on = { from: { id: 'app:x', name: 'etfpulse' }, words: ['急涨'], max: 5 };
+  const ask = (given: unknown, computer = undefined as typeof old | undefined) =>
+    computerOf(names('reaches'), turn, given, { writes: [], computer, when: { on, zone: 'UTC' } }, false);
+  assert.equal(ask(undefined), undefined);
+  assert.throws(() => ask('win'), /cannot use a computer/);
+  assert.throws(() => ask(undefined, old), /cannot use a computer/);
+  assert.equal(ask('none', old), undefined);
 });
 
 it('a run is agreed to only while the task still has the content and the computer it started with', () => {
@@ -47,7 +58,7 @@ it('a run is agreed to only while the task still has the content and the compute
 
 it('an admin can neither run nor resume one on a computer, but can do so with any other', () => {
   const s = (computer?: typeof old) =>
-    ({ state: 'paused', auto: true, owner: { name: '张三' }, spec: { computer } }) as unknown as Schedule;
+    ({ state: 'paused', auto: true, owner: { name: '张三' }, spec: { computer, when } }) as unknown as Schedule;
   assert.equal(adminMayResume(s()), true);
   assert.equal(adminMayResume(s(old)), false);
   assert.equal(whyNoRunFor(s(), false), undefined);

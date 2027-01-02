@@ -248,6 +248,8 @@ export interface Driver {
   readonly adapter: ChannelAdapter;
   /** Sends a message in thread; the first use of a name opens a new thread. */
   say(thread: string, user: string, text: string, mention: boolean): Promise<void>;
+  /** Another bot posts something in the group's main chat, in Feishu a card. ageMs: how long ago, where that can be played. */
+  post(bot: string, text: string, ageMs?: number): Promise<void>;
   /** Speaks in the main chat place while quoting a card: the latest one containing card. */
   quote(place: string, user: string, card: string, text: string): Promise<void>;
   /** Sets the instructions of the group, in Feishu its announcement; empty removes them. One line, since the terminal reads line by line. */
@@ -298,6 +300,10 @@ function terminalDriver(): Driver {
     async say(thread, user, text, mention) {
       go(thread, user);
       line(mention ? text : `/say ${text}`);
+    },
+    async post(bot, text) {
+      line('/chat');
+      line(`/bot ${bot} ${text}`);
     },
     supplement(text) {
       line('/chat');
@@ -401,6 +407,10 @@ export async function feishuDriver(
       const { message } = mock.say({ chat, user: ids[user] ?? user, text, mention: mention && !isPrivate, ...how });
       if (!threadId && !main) threads.set(thread, message.thread_id as string);
       last = message;
+    },
+    async post(bot, text, ageMs = 0) {
+      const raw = { type: 'interactive', content: { header: { title: { tag: 'plain_text', content: text } } } };
+      last = mock.say({ chat, user: bot, text, bot: true, topicless: true, raw, ageMs }).message;
     },
     supplement: (text) => mock.announcements.set(chat, text ? [{ text: run(text) }] : []),
     async quote(place, user, card, text) {

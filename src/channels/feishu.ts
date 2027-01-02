@@ -30,6 +30,7 @@ import { feishuEarlier, feishuHistory, feishuMessage, type HistoryDeps, quotedMe
 import { type ApiTuning, DEFAULT_TUNING, FeishuHttp, SILENT, tokenCache } from './feishu-http.ts';
 import { FeishuNames, UNNAMED } from './feishu-names.ts';
 import { FeishuPlaces } from './feishu-places.ts';
+import { postedOf } from './feishu-posted.ts';
 import { FeishuSocket, SOCKET_TUNING, type SocketTuning } from './feishu-socket.ts';
 
 export interface FeishuOptions {
@@ -227,7 +228,9 @@ class FeishuChannel implements ChannelAdapter {
 
   async #deliver(handlers: ChannelHandlers, e: ReceiveEvent) {
     const m = e.message;
-    // Only listens to people: other bots are 'bot' in events (only the message list API says 'app').
+    const posted = postedOf(e, this.#bot.openId, this.#o.bot);
+    if (posted) handlers.posted(posted);
+    // Only people give commands: other bots are 'bot' in events (only the message list API says 'app').
     const from = e.sender?.sender_type === 'user' && this.#who(e.sender.sender_id);
     if (!from) return;
     const parsed = parseContent(m.message_type, m.content, m.mentions, this.#bot.openId);

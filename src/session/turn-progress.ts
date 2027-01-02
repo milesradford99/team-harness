@@ -9,6 +9,8 @@ import { planLine } from './plan-line.ts';
 import type { Replies } from './replies.ts';
 import type { Ending } from './reply-view.ts';
 import type { Running } from './running.ts';
+import type { ScheduleMessages } from './schedule-messages.ts';
+import type { ScheduleRuns } from './schedule-runs.ts';
 import { stampSteps } from './step-view.ts';
 import type { SessionStore, Turn } from './store.ts';
 import type { TaskSide } from './task-side.ts';
@@ -22,6 +24,8 @@ export interface TurnProgressOptions {
   notes: () => TopicNotes | undefined;
   running: Running;
   side: TaskSide;
+  schedules: ScheduleRuns;
+  arrivals: Pick<ScheduleMessages, 'listening' | 'heard'>;
   log: (msg: string) => void;
 }
 
@@ -73,17 +77,19 @@ export class TurnProgress {
 
   /** Where on the card each thing the executor reports goes. */
   async #show(turn: Turn, ev: Exclude<TurnEvent, { type: 'ended' }>, out: TurnOutput) {
-    const { store, replies, access, running, side } = this.#o;
+    const { store, replies, access, running, side, schedules, arrivals } = this.#o;
     const update = (change: Parameters<Replies['update']>[1]) => replies.update(turn.replyId, change);
     switch (ev.type) {
       case 'session':
         store.setAgentSession(turn.threadKey, this.#o.bots.of(turn).agent, ev.sessionId);
         running.listening(turn);
         side.mail.listening(turn);
+        arrivals.listening(turn);
         break;
       case 'heard':
         running.heard(turn, ev.id);
         side.mail.heard(ev.id);
+        arrivals.heard(turn, ev.id);
         break;
       case 'notice':
         out.warn(ev.text);
@@ -120,6 +126,8 @@ export class TurnProgress {
         break;
       case 'notes': {
         const notes = this.#o.notes();
+        // What others post must not end up in what every later session reads (D-135).
+        if (schedules.reading(turn)) return notes?.leaveOut(turn, ev.files);
         const news = access.sensitive(turn)
           ? notes?.skipHarvest(turn, ev.files, out)
           : await notes?.harvest(turn, ev.files, ev.names, out);

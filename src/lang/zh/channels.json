@@ -123,5 +123,7 @@
   "Choose one or more": "请选择（可多选）",
   "Choose one": "请选择",
   " (choose any number)": "（可多选）",
-  "{0}: /click {1} {2} {3}=\"…\"": "{0}：/click {1} {2} {3}=\"…\""
+  "{0}: /click {1} {2} {3}=\"…\"": "{0}：/click {1} {2} {3}=\"…\"",
+  "Receive what other bots post in a group": "接收群里其他机器人发的消息",
+  "Tasks that run for messages are not started by messages from other bots": "其他机器人发的消息不会触发“收到消息时运行”的任务"
 }

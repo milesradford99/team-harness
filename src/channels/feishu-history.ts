@@ -90,15 +90,16 @@ async function readable(d: HistoryDeps, chatId: string, items: ApiMessage[]): Pr
     const name = fromBrain
       ? 'Team Harness'
       : type === 'app'
-        ? tr`bot${robot(d.sibling?.(id), id)}`
+        ? tr`bot${robot(d.sibling?.(id) ?? m.sender.sender_name, id)}`
         : m.sender.sender_name || (await d.name(chatId, id));
-    return { ...parsed, fromBrain, name: name ?? UNNAMED };
+    const ours = fromBrain || (type === 'app' && d.sibling?.(id) !== undefined);
+    return { ...parsed, fromBrain, name: name ?? UNNAMED, ...(ours || !id ? {} : { from: `${type}:${id}` }) };
   };
   const inside = await forwards(d.api, items, say, d.warn);
   const messages: HistoryMessage[] = [];
   for (const m of items) {
     if (m.deleted) continue;
-    const { text, name, fromBrain, mentionsBrain } = await say(m);
+    const { text, name, fromBrain, mentionsBrain, from } = await say(m);
     const forwarded = inside.get(m.message_id);
     messages.push({
       id: m.message_id,
@@ -107,6 +108,7 @@ async function readable(d: HistoryDeps, chatId: string, items: ApiMessage[]): Pr
       clipped: forwarded !== undefined,
       fromBrain,
       ...(m.sender.sender_type === 'app' && !fromBrain ? { fromBot: true } : {}),
+      ...(from ? { from } : {}),
       mentionsBrain,
       attachments: attachmentsOf(m.message_id, m.msg_type, m.body?.content ?? ''),
       at: Number(m.create_time),

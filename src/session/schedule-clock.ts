@@ -5,6 +5,7 @@ import { tr } from '../lang/index.ts';
 import type { TopicAccess } from './access.ts';
 import type { PrivateCards } from './private-cards.ts';
 import { DRAFT_MS, planDone, titleOf } from './schedule-cards.ts';
+import type { ScheduleMessages } from './schedule-messages.ts';
 import type { ScheduleMoves } from './schedule-move.ts';
 import { hallCard, type ScheduleNotifier } from './schedule-notify.ts';
 import { scheduleBot, scheduleDest } from './schedule-place.ts';
@@ -43,6 +44,7 @@ export interface ScheduleClockOptions {
   /** Whether the computer it works on is only not connected at the moment (D-134). */
   away: (s: Schedule) => boolean;
   runs: ScheduleRuns;
+  messages: ScheduleMessages;
   moves: ScheduleMoves;
   follow: (p: Promise<unknown>) => void;
   log: (msg: string) => void;
@@ -97,7 +99,7 @@ export class ScheduleClock {
   }
 
   async #one(s: Schedule, now: number) {
-    const { store, schedules } = this.#o;
+    const { store, schedules, messages } = this.#o;
     if (s.draft && now - s.draft.at > DRAFT_MS) schedules.expire(s);
     if (!s.spec) return;
     if (s.runFirst && s.state !== 'asking') {
@@ -108,6 +110,7 @@ export class ScheduleClock {
       const fresh = store.set(s.id, { runFirst: undefined, state: over ? 'ended' : s.state });
       return this.#o.away(s) ? this.#notNow(fresh) : this.#start(fresh, now);
     }
+    messages.look(s);
     if (s.state === 'active' && s.nextAt !== undefined && s.nextAt <= now) await this.#due(s, s.spec, now);
   }
 

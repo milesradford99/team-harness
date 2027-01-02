@@ -58,6 +58,11 @@ export const FEISHU_NEEDS: FeishuNeed[] = [
     without: tr`The agent only sees the message that mentions the bot, without context`,
   },
   {
+    scope: 'im:message.group_msg.include_bot:read',
+    what: tr`Receive what other bots post in a group`,
+    without: tr`Tasks that run for messages are not started by messages from other bots`,
+  },
+  {
     scope: 'im:message:readonly',
     or: ['im:message'],
     what: tr`Read earlier messages in a thread`,

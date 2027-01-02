@@ -57,7 +57,7 @@ it('a private card whose answer was lost goes on being updated and is not sent t
     tuning: { timeoutMs: 500, backoffMs: 1 },
   });
   t.after(() => channel.stop());
-  await channel.start({ message() {}, click: () => ({ ok: true, text: '' }) });
+  await channel.start({ message() {}, posted: () => {}, click: () => ({ ok: true, text: '' }) });
   mock.fail('POST /im/v1/messages', 'lostResponse');
   const card = (title: string, tone: Card['tone']): Card => ({
     ...{ id: 'c', title, tone, live: true },

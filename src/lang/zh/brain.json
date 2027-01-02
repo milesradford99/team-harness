@@ -1666,6 +1666,7 @@
   "Cannot create the group.": "无法创建群组。",
   "The group \"{0}\" was created and chosen as the team group.": "群组“{0}”已创建，并选为团队公共群。",
   "starts once approved": "批准后开始",
+  "when a message matches": "收到匹配的消息时",
   " (will be skipped)": "（将跳过）",
   "Last {0} {1}: {2}": "最近 {0} 次：{2}",
   "a private chat": "私聊",

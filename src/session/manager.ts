@@ -111,7 +111,8 @@ export class SessionManager {
     const chatOf = (turn: Turn) => tasks.chatOf(turn);
     const scheduling: Scheduling = new Scheduling({
       ...{ ...late, db, desk, bots, sessions: store, replies, cards, kick, follow, log, chatOf },
-      ...{ access: () => access, computers: () => computers, noticeMs: o.runNoticeMs, everyMs: o.lookEveryMs },
+      ...{ access: () => access, computers: () => computers, running: () => running },
+      ...{ noticeMs: o.runNoticeMs, everyMs: o.lookEveryMs },
     });
     const { runs } = scheduling;
     const computers = new MyComputers({ db, bots, tasks: book, store, channel, scheduling, access: () => access });
@@ -119,8 +120,7 @@ export class SessionManager {
     const access = new TopicAccess({ ...about, desk, bots, channel, kick, follow, remind, log });
     const scope = (turn: Turn) => access.group(turn.thread);
     const repos = new TopicRepos({ desk, bots, store, replies, scope, log });
-    this.#repos = repos;
-    this.#locks = new TopicLocks(`${o.dataDir}/locks`);
+    [this.#repos, this.#locks] = [repos, new TopicLocks(`${o.dataDir}/locks`)];
     const attachments = new Attachments({ store, channel, bots, locks: this.#locks, log });
     const running = new Running({ store, replies, bots, attachments, follow });
     const names = new TaskBots({ channel, bots, refusal: access.refusal });
@@ -133,7 +133,7 @@ export class SessionManager {
       canRead: (thread, ref) => desk.canRead(access.group(thread), ref, thread.bot),
       busy,
     });
-    const shared = { store, channel, bots, replies, access, repos, attachments, log };
+    const shared = { store, channel, bots, replies, access, repos, attachments, log, arrivals: scheduling.messages };
     const extras = { waits, scheduling: scheduling.tools, side, chatOf, toolIndex, projects };
     const its = { schedules: runs, computers, supplementMs: o.supplementMs };
     const runner = new TurnRunner({ ...shared, ...extras, ...its, notes: () => this.#notes, running });
@@ -232,6 +232,7 @@ export class SessionManager {
       if (this.#queue.busy(key)) this.#running.arrived(key, id);
       this.#queue.kick(key);
     },
+    posted: (msg) => this.#scheduling.messages.posted(msg),
     click: (click: CardClick): CardFeedback => {
       if (this.#clicks.has(click.id)) return { ok: false, text: tr`This was already handled` };
       this.#clicks.add(click.id);

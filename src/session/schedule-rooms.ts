@@ -2,6 +2,8 @@
 // in it, it is added; only once everything worked is it enabled.
 import type { AccessDesk, ChannelAdapter, Identity, SpaceInfo, ThreadRef } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
+import type { Schedule } from './schedule-store.ts';
+import { triggerOf } from './schedule-time.ts';
 
 export interface ScheduleRoomsOptions {
   desk: AccessDesk;
@@ -27,6 +29,14 @@ export interface Room {
 
 /** It failed; the reason is for the admin. */
 export class Trouble extends Error {}
+
+/** One that waits for messages listens to one group through one bot, and the sender is only known there (D-135). */
+export function stays(s: Schedule) {
+  if (s.spec && triggerOf(s.spec.when))
+    throw new Trouble(
+      tr`It runs for messages in this group that its bot receives, so it cannot be moved or given another bot. ${s.owner.name} can set up a new one there instead`,
+    );
+}
 
 export class ScheduleRooms {
   readonly #o: ScheduleRoomsOptions;

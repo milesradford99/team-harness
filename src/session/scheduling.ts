@@ -8,9 +8,12 @@ import type { PrivateCards } from './private-cards.ts';
 import type { Replies } from './replies.ts';
 import type { ReplyView } from './reply-view.ts';
 import { RunThreads } from './run-threads.ts';
+import type { Running } from './running.ts';
 import { entryCard, openingOf } from './schedule-cards.ts';
 import { ScheduleClock } from './schedule-clock.ts';
 import { ScheduleComputers } from './schedule-computers.ts';
+import { ScheduleMessageStore } from './schedule-message-store.ts';
+import { ScheduleMessages } from './schedule-messages.ts';
 import { ScheduleMoves } from './schedule-move.ts';
 import { ScheduleNotifier } from './schedule-notify.ts';
 import { scheduleDest } from './schedule-place.ts';
@@ -28,12 +31,14 @@ export interface SchedulingOptions {
   desk: AccessDesk;
   channel: RunThreads;
   store: ScheduleStore;
+  arrivals: ScheduleMessageStore;
   sessions: SessionStore;
   replies: Replies;
   cards: PrivateCards;
   access: () => TopicAccess;
   computers: () => MyComputers;
-  bots: Pick<Bots, 'all'>;
+  bots: Pick<Bots, 'all' | 'of'>;
+  running: () => Running;
   chatOf: (turn: Turn) => ThreadRef | undefined;
   kick: (threadKey: string) => void;
   follow: (p: Promise<unknown>) => void;
@@ -51,9 +56,10 @@ export function lateThreads(o: {
   channel: ChannelAdapter;
   view: (replyId: number) => Readonly<ReplyView>;
   log: (msg: string) => void;
-}): { store: ScheduleStore; channel: RunThreads } {
+}): { store: ScheduleStore; arrivals: ScheduleMessageStore; channel: RunThreads } {
   const { db, view, log } = o;
   const store = new ScheduleStore(db);
+  const arrivals = new ScheduleMessageStore(db);
   const about = (run: Run) => {
     const s = store.get(run.scheduleId) as Schedule;
     return [s, s.spec as Spec] as const;
@@ -61,9 +67,9 @@ export function lateThreads(o: {
   const channel = new RunThreads({
     ...{ store, channel: o.channel, log },
     entry: (run) => entryCard(run, about(run)[1], view(run.turnId ?? 0), run.topic),
-    opening: (run) => openingOf(...about(run), run),
+    opening: (run) => openingOf(...about(run), run, arrivals.of(run.id)),
   });
-  return { store, channel };
+  return { store, arrivals, channel };
 }
 
 /** Whether this conversation is a run of a scheduled task. */
@@ -78,6 +84,7 @@ export class Scheduling {
   readonly computers: ScheduleComputers;
   readonly schedules: Schedules;
   readonly clock: ScheduleClock;
+  readonly messages: ScheduleMessages;
 
   constructor(o: SchedulingOptions) {
     this.#o = o;
@@ -86,7 +93,7 @@ export class Scheduling {
     const { store, channel, desk, cards, follow, log } = o;
     const group = (t: ThreadRef) => o.access().group(t);
     const notifier = new ScheduleNotifier({ cards, botName: channel.botName, follow });
-    this.runs = new ScheduleRuns({ ...o, notifier, refresh: (id) => channel.refresh(id) });
+    this.runs = new ScheduleRuns({ ...o, messages: o.arrivals, notifier, refresh: (id) => channel.refresh(id) });
     const { runs } = this;
     this.computers = new ScheduleComputers(store, runs);
     this.schedules = new Schedules({ ...{ store, desk, group, channel, cards, notifier, runs, follow, log } });
@@ -98,9 +105,12 @@ export class Scheduling {
       ...{ store, schedules, desk, group, channel, cards, notifier, follow, log, rooms, setup },
       allowed: (thread, who) => o.access().allowed(thread, who),
     });
+    this.messages = new ScheduleMessages({ ...o, messages: o.arrivals, runs, notifier });
+    const { messages } = this;
     const away = (s: Schedule) =>
       !!s.spec?.computer && o.computers().away({ thread: scheduleDest(s) }, s.owner, s.spec.computer.id);
-    this.clock = new ScheduleClock({ ...o, access: { refusal }, notifier, schedules, runs, moves: this.#moves, away });
+    const moves = this.#moves;
+    this.clock = new ScheduleClock({ ...o, messages, access: { refusal }, notifier, schedules, runs, moves, away });
   }
 
   /** Whether the click was on a card of a scheduled task; returns undefined if not. */
