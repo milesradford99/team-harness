@@ -60,6 +60,7 @@ before(async () => {
 afterEach(async () => {
   await lab.killBrains();
   google.revoked = false;
+  google.validationRequired = false;
   line.down = false;
   for (const list of [google.seen, line.vpn, line.isp, elsewhere]) list.length = 0;
 });
@@ -222,6 +223,75 @@ describe('a Google account signed in separately', { timeout: 600_000 }, () => {
     }
     line.down = false;
     await b.waitFor(/再来」/, 60_000);
+
+    // Switching a sandboxed bot with the network line turned off to direct Antigravity: defaults to using the line and
+    // passes; leaving the line off explains why.
+    const BOX = 'cli_00000000000000b2';
+    const swDir = lab.dir('gl-switch-');
+    configure(swDir, {
+      modelUrl: lab.modelUrl,
+      agent: 'antigravity',
+      direct: { account: ACCOUNT },
+      accounts: {
+        model: { type: 'key', name: '模拟服务', url: lab.modelUrl, auth: 'x-api-key' },
+        [ACCOUNT]: { type: 'antigravity', name: 'Google 账号' },
+      },
+      feishu: { appId: 'cli_a1b2c3d4e5f60718', domain: 'http://127.0.0.1:9' },
+      bots: [
+        {
+          name: '沙箱',
+          feishu: { appId: BOX, domain: 'http://127.0.0.1:9' },
+          model: { account: 'model', name: 'claude-sonnet-5-5' },
+          useLine: false,
+        },
+      ],
+      line: through,
+    });
+    writeSecrets(swDir, { model: 'sk-mock', 'line-isp': ISP.password });
+    setupAccess(swDir, [], ['admin add terminal:alice']);
+    await login(swDir, { proxy: line.proxy });
+    const swDb = new DatabaseSync(join(swDir, 'brain.db'), { timeout: 5000 });
+    swDb.exec('CREATE TABLE IF NOT EXISTS setup_marks (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    swDb.exec("INSERT OR REPLACE INTO setup_marks VALUES ('finished', '1'), ('model-ok', '1')");
+    swDb.close();
+    const swWeb = await webFor(swDir, away);
+    try {
+      const form = await swWeb.open(`bots/${BOX}?run=direct&agent=antigravity`);
+      assert.match(form.body, /name="useLine" value="1" checked/, 'defaults to using the line for a Google account');
+
+      const off = await swWeb.press('bot-direct', { bot: BOX, agent: 'antigravity', account: ACCOUNT, line_set: '1' });
+      assert.match(text(off.body), /配置未保存。无法使用 agy：[\s\S]*未开启网络线路/);
+
+      // Google requires first-time browser verification that agy acp cannot trigger: says so instead of telling people
+      // to sign in again.
+      google.validationRequired = true;
+      const need = await swWeb.press('bot-direct', {
+        ...{ bot: BOX, agent: 'antigravity', account: ACCOUNT, line_set: '1', useLine: '1' },
+      });
+      assert.match(
+        text(need.body),
+        /配置未保存。这个 Google 账号需要完成验证后，Antigravity 才能使用。请在外部的 Antigravity 客户端/,
+      );
+      assert.doesNotMatch(text(need.body), /在“模型账号”中重新登录/);
+      google.validationRequired = false;
+
+      const on = await swWeb.press('bot-direct', {
+        ...{ bot: BOX, agent: 'antigravity', account: ACCOUNT, line_set: '1', useLine: '1' },
+      });
+      assert.match(text(on.body), /已切换到直连模式。智能体验证通过/);
+      const bot = () => JSON.parse(readFileSync(join(swDir, 'config.json'), 'utf8')).bots[0];
+      assert.equal(bot().useLine, undefined, 'network line is now enabled for this bot');
+      assert.equal(bot().agent, 'antigravity');
+      assert.equal(bot().direct?.account, ACCOUNT);
+
+      const back = await swWeb.press('bot-sandbox', {
+        ...{ bot: BOX, account: 'model', name: 'claude-sonnet-5-5', agent: 'claude-code', line_set: '1' },
+      });
+      assert.match(text(back.body), /已切换到沙箱模式/);
+      assert.equal(bot().useLine, false);
+    } finally {
+      await swWeb.stop();
+    }
   });
 });
 

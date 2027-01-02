@@ -1666,6 +1666,7 @@
   "Cannot create the group.": "无法创建群组。",
   "The group \"{0}\" was created and chosen as the team group.": "群组“{0}”已创建，并选为团队公共群。",
   "starts once approved": "批准后开始",
+  "when a message matches": "收到匹配的消息时",
   " (will be skipped)": "（将跳过）",
   "Last {0} {1}: {2}": "最近 {0} 次：{2}",
   "a private chat": "私聊",
@@ -2937,5 +2938,7 @@
   "Change the time zone": "更换时区",
   "The settings cannot be read, so nothing was saved.": "无法读取配置，未保存。",
   "time clock hours UTC daylight saving": "时间 时钟 小时 UTC 夏令时 timezone",
-  "when a message matches": "收到匹配的消息时"
+  "Exit {0} ({1}). If unchecked, model requests leave directly from this machine.": "出口 {0}（{1}）。取消勾选后，模型请求直接从本机发出。",
+  "The network line is turned off for this bot. Turn it on, or sign in again under \"Model accounts\"": "这个机器人未开启网络线路。请开启网络线路，或在“模型账号”中重新登录",
+  "The network line is turned off for this bot. Turn it on, or sign in again as the current user": "这个机器人未开启网络线路。请开启网络线路，或以当前用户重新登录"
 }

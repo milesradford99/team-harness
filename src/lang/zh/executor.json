@@ -202,5 +202,7 @@
   "External tools": "外部工具",
   "Add a tool": "添加工具",
   "Verify connection": "验证连接",
-  "Configuration checks": "配置检查"
+  "Configuration checks": "配置检查",
+  "This Google account requires verification before Antigravity can use it": "这个 Google 账号需要完成验证后，Antigravity 才能使用",
+  "Sign in to this Google account in the Antigravity app (or interactive CLI) and send a message to trigger browser verification, then try again; signing in again here does not trigger it": "请在外部的 Antigravity 客户端（或交互式终端）中登录这个 Google 账号并发送一条消息触发浏览器验证，完成后再重试；在这里重新登录无法触发该验证"
 }
