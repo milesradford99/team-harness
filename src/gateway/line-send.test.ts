@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { type AddressInfo, connect, createServer, type Socket } from 'node:net';
 import { it } from 'node:test';
-import { sender } from '../../src/gateway/index.ts';
+import { sender } from './line-send.ts';
 
 // Before giving a connection to a request, Node 26 closes it if data has already arrived (so that leftovers of the last
 // answer are not taken for this one).

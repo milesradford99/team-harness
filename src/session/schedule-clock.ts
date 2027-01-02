@@ -40,6 +40,8 @@ export interface ScheduleClockOptions {
   cards: PrivateCards;
   notifier: ScheduleNotifier;
   schedules: Schedules;
+  /** Whether the computer it works on is only not connected at the moment (D-134). */
+  away: (s: Schedule) => boolean;
   runs: ScheduleRuns;
   moves: ScheduleMoves;
   follow: (p: Promise<unknown>) => void;
@@ -103,7 +105,8 @@ export class ScheduleClock {
       if (store.current(s.id)) return;
       // A one-time task whose time has passed ends after this run.
       const over = s.state === 'active' && s.nextAt === undefined;
-      return this.#start(store.set(s.id, { runFirst: undefined, state: over ? 'ended' : s.state }), now);
+      const fresh = store.set(s.id, { runFirst: undefined, state: over ? 'ended' : s.state });
+      return this.#o.away(s) ? this.#notNow(fresh) : this.#start(fresh, now);
     }
     if (s.state === 'active' && s.nextAt !== undefined && s.nextAt <= now) await this.#due(s, s.spec, now);
   }
@@ -120,6 +123,8 @@ export class ScheduleClock {
     if (s.skip && at === s.nextAt) runs.skip(s, at, 'skipped', tr`skipped on request`);
     else if (late) this.#missed(s, at);
     else if (current) runs.busy(s, at, current);
+    // Its computer is asleep or disconnected: looks again until it is back or the run is too late.
+    else if (this.#o.away(s)) return;
     else await this.#start(s, at);
     // Records this run before moving on to the next: if the service stops in between, the same run does not happen
     // twice after a restart. If they changed it meanwhile, the change counts.
@@ -128,15 +133,35 @@ export class ScheduleClock {
   }
 
   #missed(s: Schedule, at: number) {
-    const { runs, notifier } = this.#o;
-    runs.skip(s, at, 'missed', tr`the service was not running`);
+    const { runs, notifier, store } = this.#o;
     const spec = s.spec as Spec;
+    if (spec.computer) {
+      // Told once, not for every run while the computer stays off.
+      const again = store.runs(s.id, 1)[0]?.state === 'missed';
+      runs.skip(s, at, 'missed', tr`the computer or the service was not available in time`);
+      if (again && 'cron' in spec.when) return;
+      const lines = [
+        tr`It was planned for ${stampIn(spec.when.zone, at)}, but the computer "${spec.computer.name}" or the service was not available in time.`,
+        'cron' in spec.when
+          ? tr`It runs again at the next planned time if the computer is connected.`
+          : tr`If you still need it, schedule it again.`,
+      ];
+      return notifier.tellOwner(s, 'missed', tr`Did not run`, lines, { seq: at });
+    }
+    runs.skip(s, at, 'missed', tr`the service was not running`);
     // A recurring one runs again and the record is enough; for a one-time task nobody would know unless told.
     if ('cron' in spec.when) return;
     const lines = [
       tr`It was planned for ${stampIn(spec.when.zone, at)}, when the service was not running. If you still need it, schedule it again.`,
     ];
     notifier.tellOwner(s, 'missed', tr`Did not run`, lines, { seq: at });
+  }
+
+  /** Asked to run right away, but the computer is not connected: nobody wants it to start at some later moment. */
+  #notNow(s: Schedule) {
+    const name = s.spec?.computer?.name ?? '';
+    const lines = [tr`The computer "${name}" is not connected. Connect it, then ask for the run again.`];
+    this.#o.notifier.tellOwner(s, 'missed', tr`Did not run`, lines);
   }
 
   /**

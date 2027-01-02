@@ -17,6 +17,7 @@ import { tr } from '../lang/index.ts';
 import type { Can } from './inbox-allowed.ts';
 import { clip } from './inbox-kinds.ts';
 import { cardOf, DRAFT_MS, pausedCard, planCard, planOf, refText, reportText, titleOf } from './schedule-cards.ts';
+import { CONFIRM_IN_CHAT } from './schedule-computers.ts';
 import type { Change } from './schedule-guide.ts';
 import { scheduleBot, scheduleDest, scheduleGroup } from './schedule-place.ts';
 import type { Run, Schedule, ScheduleStore, Spec } from './schedule-store.ts';
@@ -42,6 +43,10 @@ const NONE = { lines: [], panels: [], words: [], answer: '', open: false };
 const RESUME: CardButton[] = [
   { label: tr`Run once first`, value: 'resume-try' },
   { label: tr`Resume`, value: 'resume', style: 'primary' },
+];
+const CONFIRM: CardButton[] = [
+  { label: tr`Confirm and run once first`, value: 'try' },
+  { label: tr`Confirm`, value: 'ok', style: 'primary' },
 ];
 const REMOVE: CardButton = {
   ...{ label: tr`Delete`, value: 'delete', style: 'danger' },
@@ -69,12 +74,7 @@ function kindOf(s: Schedule): InboxKind {
 }
 
 function buttonsOf(s: Schedule, kind: InboxKind, busy: boolean): CardButton[] {
-  if (kind === 'confirm')
-    return [
-      { label: tr`Cancel`, value: 'no' },
-      { label: tr`Confirm and run once first`, value: 'try' },
-      { label: tr`Confirm`, value: 'ok', style: 'primary' },
-    ];
+  if (kind === 'confirm') return [{ label: tr`Cancel`, value: 'no' }, ...(draftOf(s)?.computer ? [] : CONFIRM)];
   if (kind === 'halted' || kind === 'resting') return [REMOVE, ...RESUME];
   if (kind !== 'scheduled') return [REMOVE];
   return [
@@ -157,6 +157,7 @@ export class InboxSchedules {
       ...(next.length ? [tr`Next: ${next.join(tr`, `)}${s.skip ? tr`; the first of these will be skipped` : ''}`] : []),
       tr`To do: ${spec.what}`,
       tr`Results: ${reportText(spec.quiet)}`,
+      ...(spec.computer ? [tr`Computer: ${spec.computer.name}`] : []),
       ...(s.model ? [tr`Model: ${s.model.name}, chosen by an admin`] : []),
       tr`Runs in: ${placeOf(scheduleDest(s))}, in a new thread each time`,
       tr`Access: ${writes.join('\n') || tr`does not write to any repository`}`,
@@ -183,6 +184,7 @@ export class InboxSchedules {
   }
 
   #line(s: Schedule, kind: InboxKind, last: Run | undefined): string {
+    if (kind === 'confirm' && draftOf(s)?.computer) return CONFIRM_IN_CHAT;
     if (kind === 'confirm')
       return s.spec
         ? tr`A change is waiting for you to confirm; until then it runs as before`

@@ -2,7 +2,7 @@
 
 > - **负责**：把成员自己的 Mac、Windows 或 Linux 电脑接进来：看管端口、配对、断开和重连、谁的哪个任务能用、把一轮交给电脑上的连接程序。代码在 `src/computers/`，其中 `connector/` 是在电脑上运行的。
 > - **不负责**：一轮怎么组装、过程怎么显示（[executor](executor.md) 的 `on-computer.ts`、`computer-hands.ts`）；哪个任务用哪台电脑（[session](session.md)）；模型请求的判定和 Key（[gateway](gateway.md)）。
-> - **决策**：[D-85](../decisions/computers.md)、[D-95](../decisions/computers.md)，不变量 INV-18。给用户看的说明在[连接电脑](../guides/computers.md)。
+> - **决策**：[D-85、D-95、D-134](../decisions/computers.md)，不变量 INV-18。给用户看的说明在[连接电脑](../guides/computers.md)。
 
 只在服务装在 Linux 时可用，`config.json` 里写了 `computers` 才启用。沙箱模式和直连模式共用配对、连接和确认，不同的是智能体在哪：
 
@@ -60,7 +60,13 @@
 
 ## 谁能用
 
-`computers.ts` 的 `check` 在每一轮开始前问：是不是主人、连没连着、主人有没有为这个任务确认过（24 小时内有效）。没确认过就给主人发卡片，点了任务接着做；点了不允许，这一次停下，再要用时重新问。
+`permission.ts` 的 `check` 在每一轮开始前依次看：是不是主人、连没连着、主人同意过没有。会话层告诉它这一轮从哪来（`ComputerUseFrom`），来源怎么算同意见 [D-134](../decisions/computers.md)。
+
+- **逐个确认**：按会话记，24 小时内有效。没确认过就给主人发卡片，点了任务接着做；点了不允许，这一次停下，再要用时重新问。
+- **长期允许**：记在电脑上，随配对一起消失。只有私聊任务的卡片带这个按钮。收回时，靠它运行的当场停掉，直连的智能体在重新确认前也不能再起命令。
+- **定时任务**：运行记着开始时的电脑；内容、电脑或任务本身变了，就不算同意过。有人在它的话题里接着说，按普通的话处理。
+
+会话层这一侧：`my-computers.ts` 判断哪个聊天能用、这一轮从哪来、用哪台；`topic-computers.ts` 记话题群的话题用哪台；`schedule-computers.ts` 管定时任务。能读敏感仓库的群一律不能用。
 
 ## 风险
 

@@ -78,13 +78,22 @@ const FRONT: Piece[] = [
       'Private chats, if connecting computers is enabled; placed before "Boundaries".',
       '私聊，启用了连接电脑时，放在“边界”之前。',
     ),
-    text: frontComputer('moves'),
+    text: frontComputer('moves', true),
+  },
+  {
+    title: say('Their computer (the last lines that differ in a group)', '他的电脑（群里不同的最后几行）'),
+    from: 'src/session/front-guide.ts',
+    when: say(
+      'Groups that cannot read sensitive repositories, if connecting computers is enabled; replaces the last lines above.',
+      '启用了连接电脑、不能读敏感仓库的群，代替上面最后几行。',
+    ),
+    text: frontComputer('moves', false).split('\n').slice(8).join('\n'),
   },
   {
     title: say('Their computer (the line that differs in direct mode)', '他的电脑（直连模式中不同的一行）'),
     from: 'src/session/front-guide.ts',
     when: say('The bot is in direct mode; replaces the second item above.', '机器人是直连的，代替上面第二条。'),
-    text: frontComputer('reaches').split('\n')[5] ?? '',
+    text: frontComputer('reaches', true).split('\n')[5] ?? '',
   },
   {
     title: say('Server-side tools (main chat)', '服务端工具（主聊天）'),
@@ -279,7 +288,7 @@ const task = {
   steps: ['‹step›'],
   said: '‹latest conclusion›',
 };
-const computers = [{ id: '1', name: '‹computer›', system: 'macOS', online: true }];
+const computers = [{ id: '1', name: '‹computer›', system: 'macOS', online: true, always: true }];
 const day = new Date(2026, 0, 1).getTime();
 const { steps: _, said: __, ...line } = task;
 const entry = { ...line, bot: '‹the bot that runs it›', rounds: 2, at: day, ran: day, pr: '‹pull request URL›' };
@@ -304,8 +313,8 @@ const TURNS: Piece[] = [
     title: say('Main chat: someone speaks', '主聊天：有人说话'),
     from: 'src/session/front-prompt.ts',
     when: say(
-      'A command in the main chat. <quoted> is added if it quotes a message. <task_changes> is only there if tasks have changes the main chat has not seen, also for the two below. A task only has bot if another bot runs it. <computers> is only there in private chats, if connecting computers is enabled.',
-      '主聊天里的一条命令。引用了消息时另有 <quoted>；<task_changes> 只在任务有主聊天还没看过的变化时有，下面两种也一样；任务的 bot 只在由另一个机器人执行时有；<computers> 只在私聊、启用了连接电脑时有。',
+      'A command in the main chat. <quoted> is added if it quotes a message. <task_changes> is only there if tasks have changes the main chat has not seen, also for the two below. A task only has bot if another bot runs it. <computers> is only there if connecting computers is enabled, and not in groups that can read sensitive repositories.',
+      '主聊天里的一条命令。引用了消息时另有 <quoted>；<task_changes> 只在任务有主聊天还没看过的变化时有，下面两种也一样；任务的 bot 只在由另一个机器人执行时有；<computers> 只在启用了连接电脑时有，能读敏感仓库的群没有。',
     ),
     text: messagePrompt(input, { id: 'm', from: who, text: '‹original message›' }),
   },

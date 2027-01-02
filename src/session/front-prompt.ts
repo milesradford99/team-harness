@@ -139,7 +139,10 @@ const computersBlock = (all: ComputerInfo[] | undefined) =>
         block(
           'computers',
           all
-            .map((c) => `<computer name="${attr(c.name)}" system="${c.system}" online="${c.online ? 'yes' : 'no'}" />`)
+            .map(
+              (c) =>
+                `<computer name="${attr(c.name)}" system="${c.system}" online="${c.online ? 'yes' : 'no'}"${c.always ? ' always="yes"' : ''} />`,
+            )
             .join('\n') || '(No computer has been paired)',
         ),
       ]

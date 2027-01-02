@@ -48,8 +48,8 @@ export interface TopicAccessOptions {
   log: (msg: string) => void;
 }
 
-/** left: a turn that continues by itself, and the requester is no longer in the group. */
-type Blocked = Extract<ReturnType<AccessDesk['room']>, { ok: false }> & { left?: true };
+/** left: a turn that continues by itself, and the requester is no longer in the group; away: see ComputerDesk.check. */
+type Blocked = Extract<ReturnType<AccessDesk['room']>, { ok: false }> & { left?: true; away?: true };
 
 /** A queued or waiting task whose bot is gone when its turn comes: it must not go to another bot (INV-19). */
 const GONE = tr`This bot has been deleted or paused, so the task was not run`;
@@ -132,17 +132,17 @@ export class TopicAccess {
       replies.update(turn.replyId, { phase: 'refused', facts: [GONE] });
       return true;
     }
-    let r = await this.#standing(turn);
-    const use = r ?? computers.check(turn);
-    if (!use.ok) r = use;
-    if (!r) return false;
-    if (runs.refused(turn, r.reason)) {
+    const r: Blocked | { ok: true } = (await this.#standing(turn)) ?? computers.check(turn);
+    if (r.ok) return false;
+    // The computer was only disconnected just now: this run failed, but the scheduled task itself is fine (D-134).
+    const away = r.away && !!runs.job(turn);
+    if (!away && runs.refused(turn, r.reason)) {
       store.setStatus(turn.id, 'rejected', r.reason);
       replies.update(turn.replyId, { phase: 'refused', facts: [r.reason] });
       return true;
     }
     const { notice } = r;
-    if (r.left) {
+    if (r.left || away) {
       store.setStatus(turn.id, 'failed', r.reason);
       replies.update(turn.replyId, (v) => end(v, { how: 'failed', said: r.reason }, 0));
       return true;
@@ -332,5 +332,5 @@ export class TopicAccess {
 
   claim = (turn: Turn, ref: ResourceRef) => this.#o.desk.claim(this.group(turn.thread), turn.commander, ref);
 
-  sensitive = (turn: Turn) => this.#o.desk.sensitive(this.group(turn.thread));
+  sensitive = (turn: Pick<Turn, 'thread'>) => this.#o.desk.sensitive(this.group(turn.thread));
 }

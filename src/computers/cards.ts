@@ -1,6 +1,6 @@
 // Cards about computers: asking an admin to approve, the command for the owner, comparing the numbers, and whether a
 // task may use one. They state the facts; names reported by computers have been cleaned.
-import type { Card, Identity, TicketNotice } from '../contracts/index.ts';
+import type { Card, ComputerUseFrom, Identity, TicketNotice } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import type { Pending } from './pairing.ts';
 import { keyOf, type Paired } from './store.ts';
@@ -67,7 +67,7 @@ export const confirmCard = (p: Pending): Card => ({
 
 export const pairedCard = (id: string, c: Paired): Card =>
   card(`computer:pair:${id}`, 'done', tr`Paired: ${c.name}`, [
-    tr`While the connection window on the computer is open, you can have me use this computer here. Each task asks for your confirmation before using it for the first time.`,
+    tr`While the connection window on the computer is open, you can have me use this computer here. In groups, and here until you allow it for good, each task asks for your confirmation before using it for the first time.`,
     c.system === 'Windows'
       ? tr`Closing the window disconnects it. To connect again, double-click "Team Harness" on the desktop; it need not be paired again.`
       : tr`Closing the window disconnects it. To connect again, run \`~/.team-harness-computer/connect.command\` in a terminal; it need not be paired again.`,
@@ -88,9 +88,22 @@ export const usedCard = (id: string): Card =>
 const STOP = tr`You can stop the task or close the connection window on the computer at any time.`;
 
 /** When a task uses this computer for the first time, its owner confirms it. */
-export function useNotice(sessionKey: string, task: string, c: Paired): TicketNotice {
+export function useNotice(sessionKey: string, task: string, c: Paired, from: ComputerUseFrom): TicketNotice {
   const lines = [
     tr`If you allow it, the agent can run commands, read and write files and control the screen on this computer as you. This applies to this task for 24 hours.`,
+    ...(from === 'shared'
+      ? [
+          tr`This task runs in a group. Everyone there can see its progress, its result and the files it sends, including what it reads on your computer.`,
+        ]
+      : []),
+    ...(from === 'unheard' && c.alwaysAt
+      ? [tr`This task was not started by a message you sent in the chat, so it still needs your confirmation.`]
+      : []),
+    ...(from === 'private'
+      ? [
+          tr`"Always allow here" applies to every later task you ask for in a private chat, until you withdraw it by saying so. Tasks may then act on content from web pages and files before you notice.`,
+        ]
+      : []),
     STOP,
   ];
   return {
@@ -101,17 +114,23 @@ export function useNotice(sessionKey: string, task: string, c: Paired): TicketNo
       ...card(useCard(sessionKey), 'waiting', tr`The task "${task}" needs to use the computer "${c.name}"`, lines),
       buttons: [
         { label: tr`Allow`, value: 'yes', style: 'primary' },
+        ...(from === 'private' ? [{ label: tr`Always allow here`, value: 'always' }] : []),
         { label: tr`Do not allow`, value: 'no' },
       ],
     },
   };
 }
-export const useDecided = (sessionKey: string, c: Paired, yes: boolean): Card =>
-  yes
-    ? card(useCard(sessionKey), 'done', tr`This task may use your computer`, [
-        tr`${c.owner.name} allowed the use of the computer "${c.name}", and the task continues. This applies to this task for 24 hours.`,
-        STOP,
+export const useDecided = (sessionKey: string, c: Paired, yes: boolean, always = false): Card =>
+  always
+    ? card(useCard(sessionKey), 'done', tr`Tasks from your private chats may use your computer`, [
+        tr`The task continues. From now on, tasks you ask for in a private chat can use the computer "${c.name}" without asking. Groups, topics and the task page still ask every time.`,
+        tr`To withdraw this, tell the bot in a private chat: "ask me again before using my computer".`,
       ])
-    : card(useCard(sessionKey), 'info', tr`This task may not use your computer`, [
-        tr`${c.owner.name} did not allow the use of the computer "${c.name}", so the task does nothing on it. If it is needed after all, say so in the thread of the task, and you will be asked again.`,
-      ]);
+    : yes
+      ? card(useCard(sessionKey), 'done', tr`This task may use your computer`, [
+          tr`${c.owner.name} allowed the use of the computer "${c.name}", and the task continues. This applies to this task for 24 hours.`,
+          STOP,
+        ])
+      : card(useCard(sessionKey), 'info', tr`This task may not use your computer`, [
+          tr`${c.owner.name} did not allow the use of the computer "${c.name}", so the task does nothing on it. If it is needed after all, say so in the thread of the task, and you will be asked again.`,
+        ]);

@@ -8,7 +8,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, it } from 'node:test';
-import { createHarnessRepo, DEFAULT_SETUP } from '../../src/config/index.ts';
+import { DEFAULT_SETUP } from './default-setup.ts';
+import { createHarnessRepo } from './harness.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'th-setup-'));
 after(() => rmSync(dir, { recursive: true, force: true }));

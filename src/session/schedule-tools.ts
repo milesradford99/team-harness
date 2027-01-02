@@ -4,6 +4,7 @@ import type { Identity, ResourceRef, ThreadRef, ToolField, TurnTool } from '../c
 import { tr } from '../lang/index.ts';
 import { sameOne } from './running.ts';
 import { refText, reportText, titleOf } from './schedule-cards.ts';
+import { type ComputerNames, computerOf, ON_COMPUTER } from './schedule-computers.ts';
 import { CHANGES, MAX_NAME, MAX_WHAT, SCHEDULE_TOOLS, type ScheduleTool } from './schedule-guide.ts';
 import { scheduleBot, scheduleDest } from './schedule-place.ts';
 import type { Run, Schedule, ScheduleState, ScheduleStore, Spec } from './schedule-store.ts';
@@ -24,6 +25,8 @@ export interface ScheduleToolsOptions {
    * thread.
    */
   chatOf: (turn: Turn) => ThreadRef | undefined;
+  /** The requester's own computers (D-134). */
+  computers: () => ComputerNames;
 }
 
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
@@ -74,8 +77,10 @@ function writesOf(v: unknown, old: ResourceRef[]): ResourceRef[] {
   });
 }
 
+type Want = Omit<Spec, 'version' | 'rev'>;
+
 /** Combines what was given with the original; if something is wrong, says how to fix it. */
-function specOf(i: Input, old: Spec | undefined): Omit<Spec, 'version' | 'rev'> {
+function specOf(i: Input, old: Spec | undefined): Want {
   const title = text(i.title) ?? old?.title;
   const what = text(i.what) ?? old?.what;
   if (!title || !what) throw new Error('A new one needs title and what.');
@@ -88,7 +93,7 @@ function specOf(i: Input, old: Spec | undefined): Omit<Spec, 'version' | 'rev'> 
   const bad = whyBad(when, Date.now());
   if (bad) throw new Error(bad);
   const quiet = i.report === undefined ? (old?.quiet ?? false) : i.report === 'news';
-  return { title, what, when, quiet, writes: writesOf(i.writes, old?.writes ?? []) };
+  return { title, what, when, quiet, writes: writesOf(i.writes, old?.writes ?? []), computer: old?.computer };
 }
 
 /** One that continues after a restart or interruption is still doing the interrupted turn. */
@@ -151,7 +156,8 @@ export function scheduleTools(o: ScheduleToolsOptions, turn: Turn): TurnTool[] {
         throw new Error(
           `Only ${base.owner.name} can change this scheduled task, because it runs with their permissions.`,
         );
-      const want = specOf(i, base?.draft ?? base?.spec);
+      const given = specOf(i, base?.draft ?? base?.spec);
+      const want = { ...given, computer: computerOf(o.computers(), said, i.computer, given, !!base?.movedTo) };
       const { id, needs } = await schedules.draft(commander, chatOf(turn) ?? thread, want, base);
       const ask = needs.filter((n) => n.state === 'ask').map((n) => refText(n.ref));
       const more = ask.length
@@ -177,8 +183,9 @@ export function scheduleTools(o: ScheduleToolsOptions, turn: Turn): TurnTool[] {
       return `"${titleOf(s)}": ${r.text}.`;
     },
   };
+  const more = o.computers().offered(said) ? { computer: ON_COMPUTER } : {};
   return Object.entries(SCHEDULE_TOOLS).map(([name, t]) => ({
-    ...{ name, ...t, input: t.input as Record<string, ToolField> },
+    ...{ name, ...t, input: { ...t.input, ...(name === 'schedule_task' ? more : {}) } as Record<string, ToolField> },
     call: calls[name as ScheduleTool],
   }));
 }
@@ -199,6 +206,7 @@ function lineOf(
     `${whenText(spec.when)}, ${reportText(spec.quiet)}`,
     ...[`scheduled by ${s.owner.name}`, state],
     ...(via ? [`run by "${via}"`] : []),
+    ...(spec.computer ? [`works on the computer "${spec.computer.name}"`] : []),
     ...(s.nextAt ? [`next run ${stampIn(spec.when.zone, s.nextAt)}${s.skip ? ' (will be skipped)' : ''}`] : []),
     ...(last ? [`last run ${stampIn(spec.when.zone, last.plannedAt)} ${runText(last)}`] : []),
     `content: ${spec.what.replace(/\s+/g, ' ').slice(0, 200)}`,
