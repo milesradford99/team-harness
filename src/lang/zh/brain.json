@@ -2994,5 +2994,6 @@
   "Deleted.": "已删除。",
   "See what goes wrong and have a bot analyze it": "查看运行问题，交给机器人分析",
   "runtime problems errors failures bug report issue automatic fix": "运行问题 报错 失败 错误 缺陷 报告 issue 自动修复",
-  "How the service is running, the configuration checks, problems and the log.": "服务的运行情况、配置检查、运行问题和日志。"
+  "How the service is running, the configuration checks, problems and the log.": "服务的运行情况、配置检查、运行问题和日志。",
+  "The card is sent as soon as the service is running": "服务运行后立即发送卡片"
 }

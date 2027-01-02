@@ -13,6 +13,7 @@ import { startWeb } from '../../src/brain/index.ts';
 import { Secrets } from '../../src/config/index.ts';
 import { configure } from '../support/brain.ts';
 import { DemoJobs } from '../support/demo-background.ts';
+import { demoProblems } from '../support/demo-problems.ts';
 import { PEOPLE, seed } from '../support/demo-seed.ts';
 import { fakeSystemd } from '../support/fake-systemd.ts';
 import { text } from '../support/web-client.ts';
@@ -31,6 +32,7 @@ before(async () => {
   Object.assign(process.env, fakeSystemd(dataDir));
   configure(dataDir, { modelUrl: 'http://127.0.0.1:9' });
   seed(db, dataDir);
+  demoProblems({ db, dataDir, secrets: new Secrets(dataDir) }, dataDir, `feishu:${PEOPLE[0]?.[0]}`);
   jobs = new DemoJobs(db, dataDir);
   const runner = { start: () => [], stop: () => false, installed: () => true };
   web = await startWeb({ dataDir, db, secrets: new Secrets(dataDir) }, { runner, jobs, catalog: catalog() });
@@ -169,4 +171,25 @@ it('D-102, background jobs: lists who started them, from which task, the URL and
     (await fetch(new URL(`part/background-log?id=${id}`, web.url))).headers.get('x-done'),
     `background/${id}`,
   );
+});
+
+it('D-136: the overview has the problems of the last day and the Status page all of them, with the bug reports; the choice of who and which bot is only on the Status page', async () => {
+  const overview = text((await read('')).body);
+  assert.match(overview, /近 24 小时的运行问题.*立即分析.*工具 orders-db query 调用失败.*4 次/);
+  assert.doesNotMatch(overview, /缺陷报告|关闭/);
+  const status = await read('status');
+  const shown = text(status.body);
+  assert.match(shown, /无法更新卡片 reply:954.*3 次.*已交给机器人/);
+  assert.match(shown, /任务中调用 wait 失败.*可自行恢复或属于正常情况.*任务中调用 Bash 失败.*23 次/);
+  assert.match(status.body, /href="https:\/\/github\.com\/milesradford99\/team-harness\/issues\/new\?title=/);
+  const act = (name: string, body = {}) =>
+    fetch(new URL(`do/${name}`, web.url), {
+      method: 'POST',
+      headers: { origin: new URL(web.url).origin, referer: new URL('status', web.url).href },
+      body: new URLSearchParams(body),
+    }).then(async (r) => text(await r.text()));
+  assert.match(await act('problems-off'), /已关闭.*交给机器人分析并修复.*选择机器人/);
+  assert.match(await act('problems-ask', { who: 'feishu:nobody', bot: 'first' }), /已不存在/);
+  const [who, name] = [`feishu:${PEOPLE[0]?.[0]}`, PEOPLE[0]?.[1]];
+  assert.match(await act('problems-ask', { who, bot: 'first' }), new RegExp(`等待 ${name} 在飞书中同意`));
 });

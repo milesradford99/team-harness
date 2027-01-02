@@ -49,15 +49,21 @@ const bare = (error: string) =>
     .replace(/ · resets .*$/m, '')
     .trim();
 
-/** The quota of a subscription is used up; it comes back by itself (D-104). */
-const QUOTA = /hit your .{0,40}limit|usage limit reached/i;
+/**
+ * The quota of a subscription is used up; it comes back by itself (D-104). Not an API key without credit, which someone
+ * has to top up.
+ */
+const QUOTA =
+  /hit your .{0,40}limit|usage limit reached|quota of the .{1,60} is used up|(?<!模型服务)的\S{0,12}额度已用完/i;
 
 const kindOf = (s: Seen) => `${s.source}:${s.safe.replace(/\b[\da-f]{7,}\b/gi, '#').replace(/\d+/g, '#')}`;
 
-/** The same problem once, those that need attention first and then the latest. */
+const rank = (p: Problem) => (p.minor ? 2 : p.level === 'bad' ? 0 : 1);
+
+/** The same problem once: those that need attention first, errors before warnings, then the latest. */
 export function groupProblems(all: Seen[]): Problem[] {
   const out = new Map<string, Problem>();
-  for (const s of all.toSorted((a, b) => a.at - b.at)) {
+  for (const s of all.toSorted((a, b) => a.at - b.at || (a.turn ?? 0) - (b.turn ?? 0))) {
     const id = kindOf(s);
     const before = out.get(id);
     const turns = [...new Set([...(s.turn ? [s.turn] : []), ...(before?.turns ?? [])])].slice(0, MAX_TURNS);
@@ -67,7 +73,7 @@ export function groupProblems(all: Seen[]): Problem[] {
       minor: s.minor && (before?.minor ?? true),
     });
   }
-  return [...out.values()].sort((a, b) => Number(a.minor) - Number(b.minor) || b.last - a.last);
+  return [...out.values()].sort((a, b) => rank(a) - rank(b) || b.last - a.last);
 }
 
 /** Everything since a moment, in milliseconds. log is only given by tests. */
@@ -138,7 +144,7 @@ function fromTurns(
       ...{ source: 'task', level: 'bad', text, at: Date.parse(t.createdAt), turn: t.id },
       safe: exclusive(t.group) ? said : safe(text),
       // A later round of the same request worked, or it will by itself.
-      minor: end === 'done' || QUOTA.test(why) || outageOf(said) === 'line',
+      minor: end === 'done' || QUOTA.test(text) || outageOf(said) === 'line',
     };
   });
 }

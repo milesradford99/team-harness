@@ -1,7 +1,7 @@
 # 模块：会话
 
 > - **负责**：空间、线程和会话的对应关系，一轮的生命周期（取锁、核对转录、启动、resume、结束），命令排队。
-> - **不负责**：进程和沙箱怎么起（executor）、消息怎么从渠道进来（channels）；前台见 [front.md](front.md)，定时任务见 [schedules.md](schedules.md)，等待和关注 PR 见 [waits.md](waits.md)，后台任务见 [background.md](background.md)。
+> - **不负责**：进程和沙箱怎么起（executor）、消息怎么从渠道进来（channels）；前台见 [front.md](front.md)，定时任务见 [schedules.md](schedules.md)，等待和关注 PR 见 [waits.md](waits.md)，后台任务见 [background.md](background.md)，分析运行问题见 [problems.md](problems.md)。
 > - **相关决策和不变量**：决策表和不变量表里"模块"一栏含 `session` 的行
 >
 > 只写现在有的，没做的在[路线图](../../ROADMAP.md)。

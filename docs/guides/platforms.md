@@ -126,6 +126,6 @@
 - 本机的 Node.js、Go、Python 和 Rust 在沙箱内是否可用。
 - 共用环境的构建时间和失败原因。
 
-“运行状态”的日志先列出错误和提醒，相同的合并为一行并注明次数，展开“全部日志”可以查看原文。也可以只看错误：`journalctl --user -u team-harness -p err`。
+错误和提醒汇总在“运行状态”的[运行问题](install.md#运行问题)中，原文在日志里查看。也可以只看错误：`journalctl --user -u team-harness -p err`。
 
 其他工具可以在话题中直接询问机器人，例如“运行 `gh --version`，告诉我结果”。

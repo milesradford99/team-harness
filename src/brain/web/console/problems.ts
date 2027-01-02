@@ -85,7 +85,10 @@ function analysis(w: Web, brief: boolean): Html | undefined {
     return row({
       lamp: 'wait',
       title: tr`Waiting for ${name} to agree in Feishu`,
-      note: tr`The bot sent them a private card`,
+      note:
+        now.state === 'new'
+          ? tr`The card is sent as soon as the service is running`
+          : tr`The bot sent them a private card`,
       ...(brief ? {} : { action: off(tr`Cancel`) }),
     });
   const busy = watched.busy() || now.run;
@@ -107,7 +110,7 @@ function reports(w: Web): Html | undefined {
       action: html`<div class="acts">${out(issueLink(r), tr`Submit an issue`, 'btn quiet mini')}<button type="button" class="btn quiet mini" data-copy="${`${r.title}\n\n${r.body}`}">${tr`Copy`}</button>${press('problems-report-delete', tr`Delete`, { kind: 'quiet mini', with: { id: String(r.id) } })}</div>`,
     }),
   );
-  return html`${pad(html`<h3>${tr`Bug reports for Team Harness`}</h3><p class="soft small">${tr`Written by the bot; nothing has been sent. Names, addresses and credentials were removed, but please check the text before you submit it. Without a GitHub account, copy it and pass it on to the developers.`}</p>`)}${rows(list)}`;
+  return html`${pad(html`<p><b>${tr`Bug reports for Team Harness`}</b></p><p class="soft small">${tr`Written by the bot; nothing has been sent. Names, addresses and credentials were removed, but please check the text before you submit it. Without a GitHub account, copy it and pass it on to the developers.`}</p>`)}${rows(list)}`;
 }
 
 /** brief: for the overview, which has nothing to say if all was well for a day. */

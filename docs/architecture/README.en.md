@@ -50,7 +50,7 @@ There can be several **bots**, each with its own Feishu app, agent, model and ru
 | gateway | Deciding each request, adding credentials to headers, model relay and usage, the network line | [gateway.md](../modules/gateway.md), [line.md](../modules/line.md) |
 | tools | Declaring, listing and calling server-side tools | [tools.md](../modules/tools.md) |
 | policy | Subjects, read and write access, where access comes from, approvals, audit | [policy.md](../modules/policy.md) |
-| config | Storing configuration and credentials, the Harness repository, the setup wizard and admin console, the command line, deployment | [config.md](../modules/config.md), [reload](../modules/reload.md) |
+| config | Storing configuration and credentials, the Harness repository, the setup wizard and admin console, the command line, deployment | [config.md](../modules/config.md), [reload](../modules/reload.md), [runtime problems](../modules/problems.md) |
 | computers | Members' own computers: the entry port, pairing, disconnecting and reconnecting, running a turn there | [computers.md](../modules/computers.md) |
 | host | With the service on a Mac or Windows computer, the program outside the virtual machine: starting and stopping it, addresses, ports, updating itself; runs on its own, not in the diagram | [host.md](../modules/host.md) |
 | task-page | The task page: sign-in, encryption, port and web page | [task-page.md](../modules/task-page.md) |
@@ -79,4 +79,4 @@ There can be several **bots**, each with its own Feishu app, agent, model and ru
 | An injection encodes what the agent read into allowed read requests (public websites can be read by default, so it can go to any public host); web search terms go to the model provider; allowed hosts that fetch on request, such as the Go module proxy, can act as relays | Accepted (D-38, D-60). Groups that can read sensitive resources only get the built-in sites and cannot search the web |
 | Whoever takes over the machine of the service has every credential | A dedicated account per system, with the least access possible; extra conditions where only an administrator account is available (D-57). Only the system account of the service can read the credential file (D-62). Agents are in the sandbox and cannot read it. Long-term access granted to a person expires after 90 days |
 
-<!-- English version of docs/architecture/README.md at 935bac598319 -->
+<!-- English version of docs/architecture/README.md at e77d81ca8200 -->
