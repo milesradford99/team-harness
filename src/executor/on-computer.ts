@@ -102,6 +102,9 @@ async function askModel(o: Sandboxed, req: TurnRequest, ask: ModelAsk): Promise<
   for (const h of verdict.removeHeaders ?? []) sent.delete(h);
   for (const [k, v] of verdict.setHeaders ?? []) sent.set(k, v);
   const body = method === 'GET' || method === 'HEAD' ? {} : { body: new Uint8Array(ask.body) };
+  // 0.0.0.0 in the address is for the proxy of the sandbox. This request starts outside it, where only 127.0.0.1 is
+  // exempt from the proxy of this machine.
+  url.hostname = '127.0.0.1';
   const res = await fetch(url, { method, headers: sent, signal: ask.signal, ...body });
   const back = Object.fromEntries(
     [...res.headers].filter(([k]) => !/^(content-(length|encoding)|connection|transfer-encoding|keep-alive)$/.test(k)),
