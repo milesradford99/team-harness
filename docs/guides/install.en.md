@@ -191,6 +191,8 @@ Everything can also be done on the command line; see `team-harness --help`. To t
 
 What goes wrong while the service runs is collected under "Runtime problems" on the "Service status" page: errors and warnings in the service log, failed tasks, and tool calls that did not work. Identical problems are merged into one line with the count and the last time, and are kept for 7 days. Those of the last 24 hours are also shown under "Overview".
 
+<img src="../assets/en/problems.png" alt="Runtime problems on the Service status page: the bot that analyzes them every day, then each problem with its count and task, and the bug report that can be submitted or copied">
+
 A bot can analyze and fix them:
 
 1. Click "Choose", and select an admin and a bot.
@@ -332,4 +334,4 @@ While you have it, the bot does not handle new messages in that thread. Afterwar
 - **Google Antigravity**: direct mode only. Run `team-harness --direct --agent antigravity`; see [Use Google Antigravity](direct.en.md#use-google-antigravity).
 - **Direct mode**: uses the agent on this machine and its sign-in, without a sandbox or approvals; see [Direct mode](direct.en.md).
 
-<!-- English version of docs/guides/install.md at 5eda3941e798 -->
+<!-- English version of docs/guides/install.md at 3816a1df047d -->
