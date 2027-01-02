@@ -20,7 +20,7 @@ import { mainOf, type Notice, TaskNotices } from './task-notices.ts';
 import type { Task, TaskStore } from './task-store.ts';
 import type { TaskView } from './task-view.ts';
 import { samePlace } from './thread-key.ts';
-import { ASKED, ENDED, FORWARD, numberOf, PROXY, RELAYED, TASK } from './turn-kinds.ts';
+import { ASKED, ENDED, FORWARD, numberOf, PAGE, PROXY, RELAYED, TASK } from './turn-kinds.ts';
 
 /**
  * The images are sent before it starts, so the thread shows the original words, the images and the progress in that
@@ -72,6 +72,12 @@ const briefOf = ({ said, chat, earlier }: Origin, note: string | undefined) => (
   ...(note ? { note } : {}),
 });
 
+/** Whether this turn of the front was not started by words sent in the chat: a notice from a task, or the task page. */
+const unheard = (store: SessionStore, turn: Turn): boolean => {
+  const said = store.turn(turn.replyId) ?? turn;
+  return [ASKED, ENDED, PAGE].some((k) => said.messageId.startsWith(k));
+};
+
 export class Tasks {
   readonly #o: TasksOptions;
   readonly #entries: TaskEntries;
@@ -93,7 +99,7 @@ export class Tasks {
     const { tasks, store, channel, kick, log } = this.#o;
     const { turn, said } = from;
     const main = turn.thread;
-    const id = tasks.add(turn.threadKey, title, computer);
+    const id = tasks.add(turn.threadKey, title, computer, unheard(store, turn));
     let ref: string | undefined;
     try {
       ref = await this.#entries.open(main, id, title);

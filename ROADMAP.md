@@ -44,7 +44,7 @@
 
 从办公室里的开发团队，到任何地方的团队。
 
-- 群聊和定时任务能用本人的电脑（[#3](https://github.com/milesradford99/team-harness/issues/3)）；不在内网也能使用，中转只转发密文（[#5](https://github.com/milesradford99/team-harness/issues/5)）。
+- 成员的电脑不在内网也能使用，中转只转发密文（[#5](https://github.com/milesradford99/team-harness/issues/5)）。
 - Mac 和 Windows 桌面应用（[#10](https://github.com/milesradford99/team-harness/issues/10)）。
 - 不使用 git 的团队：先用真实流程评估，再定是否正式支持（[#22](https://github.com/milesradford99/team-harness/issues/22)）。
 - 飞书以外的聊天软件（P-17）。

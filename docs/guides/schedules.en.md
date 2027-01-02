@@ -28,7 +28,7 @@ The card shows the sender, the words to look for and which recent messages would
 - **Matching**: only messages of this sender in the main chat that contain any one of the words. Replies in threads, messages that mention the bot and messages from Team Harness's own bots do not start it.
 - **Several in a row**: the first one is analyzed at once. Those that arrive meanwhile are added to that run. Later ones are analyzed together, at least 15 minutes after the last start.
 - **How often**: at most 20 times a day unless you give another number. Beyond that, messages are only recorded and you get a private message.
-- **Read-only**: others write the messages, so such a task cannot change repositories or systems and keeps no notes. Direct mode has no sandbox and cannot enforce this, which the card says.
+- **Read-only**: others write the messages, so such a task cannot change repositories or systems, cannot use members' computers and keeps no notes. Direct mode has no sandbox and cannot enforce this, which the card says.
 - **Not available**: running it now, moving it to the team group and changing the bot. Messages posted while the service is down may be missed.
 
 Messages from other bots need the Feishu permission `im:message.group_msg.include_bot:read`. See [Connect Feishu](feishu.en.md).
@@ -43,6 +43,8 @@ Runs use your access. If the task has to write to a repository or system and you
 
 Direct mode does not need approval to write.
 
+A scheduled task can work on your own computer, for example "every day at 9 am, tidy the downloads folder on my computer"; see [Connect your own computer](computers.en.md#use-it). Once confirmed, every run can use that computer; admins can only pause or delete such a task. In sandbox mode it cannot use the team's repositories and systems.
+
 ## Results
 
 Results go to the chat where the scheduled task was arranged, with a new thread for each run. You can ask questions or give instructions in the thread.
@@ -50,6 +52,7 @@ Results go to the chat where the scheduled task was arranged, with a new thread 
 | Situation | What happens |
 |---|---|
 | Missed while the service was down | The most recent run is made up afterwards, unless it is late by more than half the interval or 12 hours |
+| The computer it needs is not connected | It runs once the computer is connected, unless it is late by more than half the interval or 12 hours; then you get a private message |
 | The previous run is not finished | This run is skipped |
 | It needs an answer or approval, or fails | You are mentioned in the thread |
 | It fails 3 times in a row | It is paused and you get a private message; fix the cause and click "Resume". An admin can also resume it in the admin console |
@@ -91,4 +94,4 @@ With many scheduled tasks, admins can send all results to one team group:
 - Moving only affects later runs, and you can move it back at any time.
 - Adding people and bots to the group needs the Feishu permission `im:chat.members:write_only`; without it, add them yourself. See [Connect Feishu](feishu.en.md).
 
-<!-- English version of docs/guides/schedules.md at c397989bbdb8 -->
+<!-- English version of docs/guides/schedules.md at 1cdd27b6a575 -->

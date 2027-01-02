@@ -108,19 +108,19 @@ export class SessionManager {
     const remind = (id: number) => this.#remind(id);
     const cold = new ColdTalk({ store, replies, bots, channel, busy, kick, follow, remind });
     const cards = new PrivateCards({ db, channel, log });
-    const computers = new MyComputers(bots, book, () => channel.botName?.());
     const chatOf = (turn: Turn) => tasks.chatOf(turn);
     const scheduling: Scheduling = new Scheduling({
       ...{ ...late, db, desk, bots, sessions: store, replies, cards, kick, follow, log, chatOf },
-      ...{ access: () => access, running: () => running, noticeMs: o.runNoticeMs, everyMs: o.lookEveryMs },
+      ...{ access: () => access, computers: () => computers, running: () => running },
+      ...{ noticeMs: o.runNoticeMs, everyMs: o.lookEveryMs },
     });
     const { runs } = scheduling;
+    const computers = new MyComputers({ db, bots, tasks: book, store, channel, scheduling, access: () => access });
     const about = { store, replies, cards, computers, runs };
     const access = new TopicAccess({ ...about, desk, bots, channel, kick, follow, remind, log });
     const scope = (turn: Turn) => access.group(turn.thread);
     const repos = new TopicRepos({ desk, bots, store, replies, scope, log });
-    this.#repos = repos;
-    this.#locks = new TopicLocks(`${o.dataDir}/locks`);
+    [this.#repos, this.#locks] = [repos, new TopicLocks(`${o.dataDir}/locks`)];
     const attachments = new Attachments({ store, channel, bots, locks: this.#locks, log });
     const running = new Running({ store, replies, bots, attachments, follow });
     const names = new TaskBots({ channel, bots, refusal: access.refusal });
@@ -135,7 +135,7 @@ export class SessionManager {
     });
     const shared = { store, channel, bots, replies, access, repos, attachments, log, arrivals: scheduling.messages };
     const extras = { waits, scheduling: scheduling.tools, side, chatOf, toolIndex, projects };
-    const its = { schedules: runs, computerOf: computers.of, moved: computers.moved, supplementMs: o.supplementMs };
+    const its = { schedules: runs, computers, supplementMs: o.supplementMs };
     const runner = new TurnRunner({ ...shared, ...extras, ...its, notes: () => this.#notes, running });
     const tasks = new Tasks({
       ...{ tasks: book, view, store, channel, replies, attachments, bots, names, cold, busy, kick, follow, log },

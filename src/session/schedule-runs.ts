@@ -150,6 +150,7 @@ export class ScheduleRuns {
         state: 'running',
         main,
         rev: spec.rev,
+        computer: spec.computer?.id,
         ...(fallback ? { fallback } : {}),
       });
       if (id === undefined) return undefined;

@@ -21,7 +21,7 @@ import { joinCard, moveCard, type ScheduleNotifier } from './schedule-notify.ts'
 import { scheduleBot, scheduleDest } from './schedule-place.ts';
 import { type Room, type ScheduleRooms, stays, Trouble } from './schedule-rooms.ts';
 import type { ScheduleSetup } from './schedule-setup.ts';
-import type { Schedule, ScheduleStore } from './schedule-store.ts';
+import { onlyOwner, type Schedule, type ScheduleStore } from './schedule-store.ts';
 import type { Wish } from './schedule-wishes.ts';
 import type { Schedules } from './schedules.ts';
 
@@ -61,6 +61,8 @@ export class ScheduleMoves {
       if (w.what === 'bot') return setup.handle(s, w);
       return;
     }
+    const no = ['move', 'bot', 'model'].includes(w.what) && onlyOwner(s);
+    if (no) return store.hold(s.id, w.what, no);
     if (w.what === 'move') return this.#move(s, w, false);
     if (w.what === 'run' || w.what === 'bot' || w.what === 'model') return setup.handle(s, w);
     if (w.what === 'back') return this.#back(s, w);

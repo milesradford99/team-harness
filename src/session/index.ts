@@ -35,6 +35,7 @@ export {
   adminMayResume,
   autoPaused,
   jobOf,
+  onlyOwner,
   type Run,
   type Schedule,
   ScheduleStore,

@@ -2,14 +2,16 @@
 // connected to the real session layer; the rules for when it runs are in src/session/schedule-messages.test.ts.
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
-import type { NoteBook } from '../../src/contracts/index.ts';
+import type { NoteBook, TurnRequest } from '../../src/contracts/index.ts';
 import { drivers, feishuDriver, REPO, removeDirs, until } from '../support/channel-drivers.ts';
+import { pairedComputers } from '../support/computers-scene.ts';
 import { APP_ID } from '../support/mock-feishu.ts';
 import { pause, type Scene, said, sceneOn, use, WRITES } from '../support/schedule-scene.ts';
 
 after(removeDirs);
 
 const WATCH = { title: '异动分析', what: '分析异动原因', words: '放量急涨\n涨超', daily: 5, report: 'always' };
+const BOB = { channel: 'terminal', id: 'pm-bob', name: 'pm-bob' };
 const CARD = '紫金矿业 26.18｜放量急涨';
 /** Lets messages that must not start anything arrive. */
 const settle = async (t: Scene) => {
@@ -72,7 +74,9 @@ for (const [name, make] of drivers) {
           /<trigger_message from="[^"]*etfpulse[^"]*" at="[^"]+">\n.*江西铜业[\s\S]*分析异动原因$/,
         );
         assert.equal(r.prompt.split('</trigger_message>').length, 2, 'the message cannot close its own block');
-        assert.ok(r.readOnly && !r.tools?.some((x) => x.name === 'create_project'));
+        assert.ok(r.readOnly && !r.computer);
+        const offered = (name: string) => (x: TurnRequest | undefined) => !!x?.tools?.some((y) => y.name === name);
+        for (const name of ['create_project', 'use_computer']) assert.ok(!offered(name)(r), name);
         const need = { kind: 'resource', ref: REPO, access: 'write' } as const;
         const v = access.authorize({ ...r, need, request: 'git push' });
         assert.ok(v.decision === 'deny' && !v.ticket, 'refused without asking anyone');
@@ -83,12 +87,16 @@ for (const [name, make] of drivers) {
         await d.say('task1', 'pm-bob', '再说细一点', true);
         await until('a person goes on', () => taken.length === 1);
         assert.ok(!executor.turns.at(-1)?.readOnly, 'their own words are their own turn');
+        assert.ok(offered('use_computer')(executor.turns.at(-1)), 'and may ask for their computer (D-134)');
         assert.deepEqual(taken[0], ['卡片里的话'], 'known already, so it is not taken for theirs');
         await t.draft('chat', 'pm-bob', { id: only().id, cron: '0 9 * * *' });
         await d.click('chat', 'pm-bob', 'ok');
         assert.ok(only().nextAt, 'by time again');
       };
-      return sceneOn(make)([() => gate.promise.then(() => '铜关税公告推动上涨。')], play, { book });
+      return sceneOn(make)([() => gate.promise.then(() => '铜关税公告推动上涨。')], play, {
+        book,
+        computers: pairedComputers(BOB).desk,
+      });
     });
   });
 }

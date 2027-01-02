@@ -6,7 +6,7 @@ import type { Replies } from './replies.ts';
 import { end } from './reply-view.ts';
 import type { Retries } from './retries.ts';
 import type { SessionStore, Turn } from './store.ts';
-import { WAKE } from './turn-kinds.ts';
+import { COMPUTER, WAKE } from './turn-kinds.ts';
 import type { Result } from './turn-progress.ts';
 
 export interface EndsWith {
@@ -38,7 +38,11 @@ export function finish({ store, replies, retries }: EndsWith, turn: Turn, ending
   if (next?.status === 'pending') {
     // Approved or answered while it was running: the next turn is already queued, so the card keeps showing it as
     // working.
-    const now = next.messageId.startsWith(WAKE) ? tr`The result is in; continuing` : tr`Approved; continuing`;
+    const now = next.messageId.startsWith(WAKE)
+      ? tr`The result is in; continuing`
+      : next.messageId.startsWith(COMPUTER)
+        ? tr`Asking to use the computer`
+        : tr`Approved; continuing`;
     return replies.proceed(turn.replyId, now, (v) => end(v, how, ms));
   }
   const then = how.how === 'failed' ? retries.failed(turn, how.said, how.spent) : undefined;

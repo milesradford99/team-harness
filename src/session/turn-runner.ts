@@ -5,6 +5,7 @@ import { tr } from '../lang/index.ts';
 import { ChatReader, THREAD_CHAT_TOOL } from './chat-reader.ts';
 import { startsOver } from './cold-talk.ts';
 import { SAYS } from './front-guide.ts';
+import type { MyComputers } from './my-computers.ts';
 import type { TurnOutput } from './notes.ts';
 import { leave, pastTool } from './past-reader.ts';
 import type { Topic, Turn } from './store.ts';
@@ -15,10 +16,8 @@ import { type Role, TurnSetup, type TurnSetupOptions } from './turn-setup.ts';
 export interface TurnRunnerOptions extends TurnInputOptions, TurnSetupOptions, TurnProgressOptions {
   /** For which main chat this turn, handed over by the front, is working. */
   chatOf: (turn: Turn) => ThreadRef | undefined;
-  /** On which of the requester's computers this task runs (D-85). */
-  computerOf: (turn: Turn) => string | undefined;
-  /** The whole agent moves to that computer, instead of staying here and operating it (D-95). */
-  moved: (turn: Turn) => boolean;
+  /** Whether the turn works on the requester's computer, and the tool to ask for it (D-85, D-95, D-134). */
+  computers: Pick<MyComputers, 'of' | 'moved' | 'settle' | 'ask'>;
 }
 
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
@@ -46,14 +45,15 @@ export class TurnRunner {
     const out = this.output(turn);
     if (role) return this.#ask(turn, command, out, signal, role);
     // The service handles commands like comparing notes itself, without asking the agent (returns undefined).
-    const notes = this.#o.moved(turn) ? undefined : this.#o.notes();
+    const notes = this.#o.computers.moved(turn) ? undefined : this.#o.notes();
     const forAgent = notes ? await notes.command(turn, command, out) : command;
     return forAgent === undefined ? { how: 'ok' } : this.#ask(turn, forAgent, out, signal);
   }
 
   async #ask(turn: Turn, command: string, out: TurnOutput, signal: AbortSignal, role?: Role): Promise<Result> {
-    const { store, bots, attachments, side, computerOf, chatOf, schedules } = this.#o;
+    const { store, bots, attachments, side, computers, chatOf, schedules } = this.#o;
     const executor = bots.of(turn);
+    computers.settle(turn);
     const topic = store.topic(turn.threadKey);
     const over = startsOver(topic, executor.lastContext(turn.sessionKey));
     const resume = over ? undefined : this.#resume(turn, topic, out);
@@ -64,7 +64,7 @@ export class TurnRunner {
     const input = await (role ? this.#input.forFront(start, role) : this.#input.forTask(start, command, extra));
     const opening = { turn, topic, prompt: input.text, out };
     const given = await this.#given(opening, extra, past, role, executor, signal);
-    const computer = computerOf(turn);
+    const computer = computers.of(turn);
     const model = schedules.model(turn);
     // Others' words started it, so the service refuses every write (D-135). In direct mode nothing can, as on its card.
     const readOnly = !!schedules.reading(turn) && executor.canReadOnly;
@@ -105,12 +105,14 @@ export class TurnRunner {
   ) {
     if (role) return this.#setup.front(opening, role, executor);
     const chat = extra ? undefined : this.#chatTool(opening.turn, signal);
-    if (this.#o.moved(opening.turn)) return this.#setup.away(opening.turn, extra, chat);
+    if (this.#o.computers.moved(opening.turn)) return this.#setup.away(opening.turn, extra, chat);
+    // Started by what others wrote: it only looks, so it cannot ask for the owner's computer either (D-135).
+    const look = !!this.#o.schedules.reading(opening.turn);
     return this.#setup.here(
       opening,
       extra,
-      [chat, past].filter((t): t is TurnTool => !!t),
-      !!this.#o.schedules.reading(opening.turn),
+      [chat, past, ...(look ? [] : this.#o.computers.ask(opening.turn))].filter((t): t is TurnTool => !!t),
+      look,
     );
   }
 
@@ -129,8 +131,8 @@ export class TurnRunner {
 
   /** For looking things up in earlier conversations; on a member's computer the records are not here. */
   #past(turn: Turn, resume: string | undefined) {
-    const { store, bots, moved } = this.#o;
-    return moved(turn) ? undefined : pastTool(store.topic(turn.threadKey), bots.of(turn), resume);
+    const { store, bots, computers } = this.#o;
+    return computers.moved(turn) ? undefined : pastTool(store.topic(turn.threadKey), bots.of(turn), resume);
   }
 
   /**

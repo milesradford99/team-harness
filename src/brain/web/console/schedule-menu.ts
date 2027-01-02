@@ -5,6 +5,7 @@
 
 import { tr } from '../../../lang/index.ts';
 import {
+  onlyOwner,
   type Run,
   type Schedule,
   scheduleBot,
@@ -60,7 +61,7 @@ export function doable(w: Web, s: Schedule, names: Names): Doable[] {
       ...{ what: 'pause', label: tr`Pause` },
       note: tr`It no longer runs automatically, and the person who arranged it is told. ${own} or an admin can resume it.`,
     });
-  if (s.spec && !stays && hall && s.movedTo !== hall && s.home.space !== hall) {
+  if (s.spec && !stays && hall && s.movedTo !== hall && s.home.space !== hall && !onlyOwner(s)) {
     const bot = scheduleBot(s);
     const willHost = needsBotEnable(w, hallOf(s, hall), bot);
     const hostNote = willHost

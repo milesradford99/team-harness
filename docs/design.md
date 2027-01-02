@@ -243,7 +243,7 @@
 共用一个可写的环境，两个话题会相互破坏，替换掉一个常用程序还能借用下一个人的权限。把某个话题的环境直接保存为快照，则没有人知道其中多了什么，也无法重建。项目普遍需要容器或多种系统并存时，改为容器执行器，脚本可以沿用。
 
 **依据**：D-05、D-75、D-127
-**保证**：INV-13、`src/executor/repo-command.test.ts`、`test/scenarios/environment.test.ts`、`test/contracts/default-setup.test.ts`
+**保证**：INV-13、`src/executor/repo-command.test.ts`、`test/scenarios/environment.test.ts`、`src/config/default-setup.test.ts`
 
 ### P-25 没有远程仓库的代码也有归属
 
@@ -265,12 +265,12 @@
 
 ### P-27 成员的电脑始终由本人掌控
 
-成员可以让智能体在自己的电脑上工作。连接由电脑主动发起，双方验证身份；只有主人能够使用，每个任务先经主人确认，随时可以断开。电脑不可信：它不能让服务执行命令或读取文件，也得不到团队的凭据。
+成员可以让智能体在自己的电脑上工作。连接由电脑主动发起，双方验证身份；无论在私聊、群组还是定时任务中，只有主人能够使用，且须经主人本人同意，随时可以收回和断开。电脑不可信：它不能让服务执行命令或读取文件，也得不到团队的凭据。
 
 要求每台电脑开放远程登录，服务一旦被攻破，所有电脑随之失守。智能体在成员电脑上没有沙箱，这是能力的代价，界面写明。需要在公网使用，或让他人使用自己的电脑时，重新设计。
 
-**依据**：D-85、D-95
-**保证**：INV-18、`test/scenarios/computers.test.ts`、`test/scenarios/computer-direct.test.ts`
+**依据**：D-85、D-95、D-134
+**保证**：INV-18、`test/contracts/computers-where.test.ts`、`test/scenarios/computers.test.ts`、`test/scenarios/computer-direct.test.ts`
 
 ## 七、团队知识
 

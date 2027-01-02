@@ -28,6 +28,8 @@ export interface Spec {
   quiet: boolean;
   /** Which resources to write to. What it can read goes by the chat and is not listed. */
   writes: ResourceRef[];
+  /** On which of the requester's computers it works (D-134); missing if on the service's own machine. */
+  computer?: { id: string; name: string } | undefined;
 }
 
 /** One waiting for the requester to confirm. */
@@ -105,6 +107,8 @@ export interface Run {
    * midway does not bring in new access.
    */
   rev: number;
+  /** Which computer this run works on, whatever the scheduled task is changed to later. */
+  computer?: string | undefined;
   /** Which main chat it runs in. */
   main: ThreadRef;
   /** The thread, opened only when there is something to say, and the line in the main chat. */
@@ -145,7 +149,16 @@ export function whyNoRun(s: Schedule, busy: boolean): string | undefined {
 export const whyNoRunFor = (s: Schedule, busy: boolean): string | undefined =>
   s.state === 'paused' && !s.auto
     ? tr`It was paused by a person and can only run after being resumed`
-    : whyNoRun(s, busy);
+    : (onlyOwner(s) ?? whyNoRun(s, busy));
+
+/**
+ * One that works on a member's computer acts there as them, so an admin can only pause or delete it (D-134): running it
+ * or changing what runs it and who sees the result is up to the owner. undefined for the others.
+ */
+export const onlyOwner = (s: Schedule): string | undefined =>
+  s.spec?.computer || s.draft?.computer
+    ? tr`It works on the computer of ${s.owner.name}, so only they can run or change it; an admin can pause or delete it`
+    : undefined;
 
 /**
  * The service paused it and someone has to look at it; not counting those where an admin did not approve the write
@@ -157,7 +170,8 @@ export const autoPaused = (s: Schedule): boolean => s.state === 'paused' && !!s.
  * If the person who scheduled it paused it, they do not want it to run in their name, so only they can resume it; an
  * admin can resume the others in the console (D-112).
  */
-export const adminMayResume = (s: Schedule): boolean => s.state === 'paused' && !!(s.auto || s.byAdmin);
+export const adminMayResume = (s: Schedule): boolean =>
+  s.state === 'paused' && !!(s.auto || s.byAdmin) && !onlyOwner(s);
 
 type Row = Record<string, string | number | null>;
 const parse = <T>(v: string | number | null | undefined) => (v ? (JSON.parse(String(v)) as T) : undefined);
@@ -189,6 +203,7 @@ export class ScheduleStore extends ScheduleWishes {
     CREATE INDEX IF NOT EXISTS schedule_runs_by_message ON schedule_runs (${MESSAGE});
     CREATE TABLE IF NOT EXISTS schedule_hall (one INTEGER PRIMARY KEY CHECK (one = 1), space TEXT NOT NULL)`);
     addColumns(db, 'schedule_runs', { rev: 'INTEGER NOT NULL DEFAULT 0', fallback: 'INTEGER NOT NULL DEFAULT 0' });
+    addColumns(db, 'schedule_runs', { computer: 'TEXT' });
   }
 
   atomic = <T>(work: () => T): T => atomic(this.#db, work);
@@ -220,14 +235,17 @@ export class ScheduleStore extends ScheduleWishes {
 
   /** Records a run; returns undefined if there is one for the same planned time, so a restart does not repeat it. */
   begin(
-    r: Pick<Run, 'scheduleId' | 'plannedAt' | 'state' | 'main' | 'rev'> & { note?: string; fallback?: boolean },
+    r: Pick<Run, 'scheduleId' | 'plannedAt' | 'state' | 'main' | 'rev' | 'computer'> & {
+      note?: string;
+      fallback?: boolean;
+    },
   ): number | undefined {
     const now = Date.now();
     const ended = RUNNING.includes(r.state) ? null : now;
     const got = this.#db
       .prepare(
-        `INSERT OR IGNORE INTO schedule_runs (schedule_id, planned_at, state, main_json, rev, note, fallback, started_at, ended_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR IGNORE INTO schedule_runs (schedule_id, planned_at, state, main_json, rev, note, fallback, computer, started_at, ended_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         r.scheduleId,
@@ -237,6 +255,7 @@ export class ScheduleStore extends ScheduleWishes {
         r.rev,
         r.note ?? '',
         Number(!!r.fallback),
+        r.computer ?? null,
         now,
         ended,
       );
@@ -322,6 +341,7 @@ export class ScheduleStore extends ScheduleWishes {
       turnId: r.turn_id === null ? undefined : Number(r.turn_id),
       note: String(r.note),
       ...(r.fallback ? { fallback: true } : {}),
+      ...(r.computer ? { computer: String(r.computer) } : {}),
       startedAt: Number(r.started_at),
       endedAt: r.ended_at === null ? undefined : Number(r.ended_at),
     }));

@@ -20,6 +20,13 @@ export const RESTART = 'restart:';
 export const AGAIN = 'again:';
 /** The first turn of a task the front started, followed by the task number (D-69). */
 export const TASK = 'task:';
+/** The agent asked to use the requester's computer in this thread, followed by the turn that asked (D-134). */
+export const COMPUTER = 'computer:';
+/**
+ * Said on the task page, followed by the number of that operation. A person did speak, but the page is easier to get
+ * into than their chat account (D-134).
+ */
+export const PAGE = 'page:';
 /** Words the front forwarded to a task, followed by the front's turn. */
 export const FORWARD = 'forward:';
 /** The front answered the task's question, followed by the turn that asked. */
@@ -39,7 +46,7 @@ export const ASKED = 'asked:';
 export const ENDED = 'ended:';
 
 /** Started by themselves, without anyone speaking or clicking. They do not count as the requester speaking again. */
-export const AUTOMATIC = [REDO, WAKE, RESTART, AGAIN, PROXY, PEER, SCHEDULE, ASKED, ENDED];
+export const AUTOMATIC = [REDO, COMPUTER, WAKE, RESTART, AGAIN, PROXY, PEER, SCHEDULE, ASKED, ENDED];
 
 /**
  * Nobody is present when it starts: whether the requester still may has to be checked again (INV-14). One that redoes

@@ -115,7 +115,15 @@ for (const [name, make] of drivers) {
         const waits = await shown();
         assert.match(waits?.lines.join('\n') ?? '', /行情助手[\s\S]*只读/);
         assert.ok(!waits?.buttons.some((x) => x.value === 'run'), 'no message to work on yet (D-135)');
+        store.set(only().id, { state: 'paused' });
+        assert.deepEqual(
+          (await shown())?.buttons.map((x) => x.value),
+          ['delete', 'resume'],
+          'nor to run first',
+        );
         store.set(only().id, { spec });
+        assert.ok((await shown())?.buttons.some((x) => x.value === 'resume-try'));
+        store.set(only().id, { state: 'active' });
         assert.equal((await press('pm-bob', await plan('pm-bob'), 'delete')).ok, true);
         assert.deepEqual(await list('pm-bob'), []);
       }));

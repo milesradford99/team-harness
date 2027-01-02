@@ -23,7 +23,22 @@ The first time downloads about 200 MB. The computer has to be on the same intern
 
 ## Use it
 
-Message the bot privately and say that it should work on your computer, for example "on my computer, sort the screenshots on the desktop by date". You are asked to confirm once, before a task first uses the computer.
+Say that it should work on your computer, for example "on my computer, sort the screenshots on the desktop by date". This works in private chats, groups and scheduled tasks, always with your own consent. The card to confirm is in your private chat with the bot:
+
+| Where you ask | How you confirm |
+|---|---|
+| Private chat | Once for each task, or choose "Always allow here" |
+| Group | Once for each task; in topic groups, once for each topic |
+| [Scheduled task](schedules.en.md) | Together with the scheduled task. Later runs do not ask again; changing the content or the computer does |
+| [Task page](tasks.en.md) | You can start a task there, but have to confirm on the card in the chat |
+
+- **How long it lasts**: a confirmation is valid for 24 hours. After that, you are asked again when the same task or topic needs the computer.
+- **Withdraw the lasting permission**: send "ask me again before using my computer" in the private chat. Tasks relying on it stop using the computer.
+- **In groups**: everyone there can see the progress, the result and the files sent, including what was read on your computer. Nobody else can have the bot use it. In sandbox mode, once a task uses the computer, others cannot continue it in its thread either.
+- **Scheduled tasks**: if the computer is not connected at the time, the run starts once it is. A run late by more than half the interval or 12 hours counts as missed, and you get a private message.
+- Groups that can read sensitive repositories cannot use members' computers.
+
+Manage your computer:
 
 - **Disconnect**: close the window on the computer, or send "disconnect my computer". Running tasks stop.
 - **Connect again**: on macOS and Linux, run `~/.team-harness-computer/connect.command` in a terminal; on macOS and Windows you can also double-click "Team Harness" on the desktop. This can only be done on the computer, and you need not pair again.
@@ -34,7 +49,8 @@ Message the bot privately and say that it should work on your computer, for exam
 ## Good to know
 
 - The agent runs as your own user on the computer and can do whatever you can, including opening websites you are signed in to. There is no sandbox, so only give it tasks you are comfortable with.
-- Only you can use your computer. Admins and other members cannot.
+- Only you can use your computer. Admins and other members cannot. Admins can withdraw the connection, and pause or delete scheduled tasks that use your computer, but not run or change them.
+- After "Always allow here", or for a scheduled task, the agent does not ask before working on the computer. Web pages and files it reads may influence what it does, so only use this for tasks you are comfortable with.
 - Neither the team's credentials nor the agent's sign-in are sent to your computer.
 
 ## Differences between the two modes
@@ -49,4 +65,4 @@ Message the bot privately and say that it should work on your computer, for exam
 
 **Risk in direct mode**: the agent can work on the server and also reads content on your computer. If the computer is infected, or a web page contains misleading instructions, the server may be affected. Do not use it on files and web pages from unknown sources.
 
-<!-- English version of docs/guides/computers.md at fd38d481b523 -->
+<!-- English version of docs/guides/computers.md at 926dcd00b026 -->

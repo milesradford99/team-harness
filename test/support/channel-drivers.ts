@@ -17,11 +17,14 @@ import type {
   ChangeState,
   ChangeWatcher,
   ChannelAdapter,
+  ComputerDesk,
   Executor,
+  Identity,
   LastContext,
   NoteBook,
   OutFile,
   PastEntry,
+  PressResult,
   Question,
   ResourceRef,
   TaskPageDesk,
@@ -91,7 +94,8 @@ export type Played = string | Question[] | { said: string; questions: Question[]
 class FakeExecutor implements Executor {
   readonly agent = 'fake';
   readonly canReadOnly = true;
-  readonly reaches = false;
+  /** Direct: stays on the server and reaches the requester's computer. */
+  reaches = false;
   readonly blind = undefined;
   background: ((sessionKey: string) => string) | undefined;
   /** Every turn that starts from now on never ends. */
@@ -478,6 +482,10 @@ export async function setup(
     direct?: string;
     /** Notes when a Harness repository is connected. */
     book?: NoteBook;
+    /** Members' computers, with the clicks on their cards. */
+    computers?: ComputerDesk & {
+      press(...click: [card: string, button: string, by: Identity]): PressResult | undefined;
+    };
   } = {},
 ) {
   const { DatabaseSync } = await import('node:sqlite');
@@ -494,6 +502,7 @@ export async function setup(
   const access: AccessDesk & Authorizer = createDesk({
     db,
     direct: (bot) => bot !== undefined && bot === o.direct,
+    adminCards: (...click) => o.computers?.press(...click),
     onTicket: (t, notice, turnId) => sessions.announce(t, notice, turnId),
   });
   const none = async () => ({ repos: [], failed: [] });
@@ -509,7 +518,8 @@ export async function setup(
         return typeof v === 'function' ? v.bind(of) : v;
       },
     });
-    const first = { executor, shelf, outages: o.outages, accounts: o.accounts };
+    const { outages, accounts, computers } = o;
+    const first = { executor, shelf, outages, accounts, computers };
     return { first, others: helper ? { [helper]: { executor: direct ? bare : executor, shelf } } : {} };
   };
   /** A new brain process takes over the same database; with another lock directory, the old process counts as dead. */

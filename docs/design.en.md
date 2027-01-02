@@ -243,7 +243,7 @@ One script describes the team's environment, which is built from scratch into a 
 In one shared writable environment, two threads would break each other's work, and replacing a common program could borrow the access of the next person. If the environment of a thread were saved as the snapshot, nobody would know what else was in it, and it could not be rebuilt. If projects commonly need containers or several systems side by side, switch to a container executor; the script can stay.
 
 **Decisions**: D-05, D-75, D-127
-**Guaranteed by**: INV-13, `src/executor/repo-command.test.ts`, `test/scenarios/environment.test.ts`, `test/contracts/default-setup.test.ts`
+**Guaranteed by**: INV-13, `src/executor/repo-command.test.ts`, `test/scenarios/environment.test.ts`, `src/config/default-setup.test.ts`
 
 ### P-25 Code without a remote repository has a home too
 
@@ -265,12 +265,12 @@ Actions we wrapped ourselves would never be enough, and organizing by scenario w
 
 ### P-27 Members stay in control of their own computers
 
-A member can let the agent work on their own computer. The computer opens the connection, and both sides verify each other's identity. Only the owner can use it, each task needs the owner's confirmation first, and it can be disconnected at any time. The computer is not trusted: it cannot make the service run commands or read files, and it does not get the team's credentials.
+A member can let the agent work on their own computer. The computer opens the connection, and both sides verify each other's identity. In private chats, groups and scheduled tasks alike, only the owner can use it and only with their own consent, which they can withdraw at any time, as they can disconnect it. The computer is not trusted: it cannot make the service run commands or read files, and it does not get the team's credentials.
 
 If every computer had to allow remote login, one compromised service would take all of them with it. On a member's computer the agent has no sandbox. That is the price of what it can do, and the interface says so. If it has to work over the public internet, or others have to use someone's computer, design it anew.
 
-**Decisions**: D-85, D-95
-**Guaranteed by**: INV-18, `test/scenarios/computers.test.ts`, `test/scenarios/computer-direct.test.ts`
+**Decisions**: D-85, D-95, D-134
+**Guaranteed by**: INV-18, `test/contracts/computers-where.test.ts`, `test/scenarios/computers.test.ts`, `test/scenarios/computer-direct.test.ts`
 
 ## 7. Team knowledge
 
@@ -376,4 +376,4 @@ What has been published cannot be taken back, so it has to be stopped before it 
 - **When adding a decision**, add its number to the "Decisions" of the principle it belongs to. If none fits, it may only be a detail inside a module, or a new principle may be needed.
 - **When adding a principle**, write "Guaranteed by" first. If no check can be written, explain why and mark it "review"; there should be as few of these as possible.
 
-<!-- English version of docs/design.md at 444bb9fff916 -->
+<!-- English version of docs/design.md at 59ec2c7f070d -->

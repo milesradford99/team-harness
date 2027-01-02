@@ -17,6 +17,7 @@ import { tr } from '../lang/index.ts';
 import type { Can } from './inbox-allowed.ts';
 import { clip } from './inbox-kinds.ts';
 import { cardOf, DRAFT_MS, pausedCard, planCard, planOf, refText, reportText, titleOf } from './schedule-cards.ts';
+import { CONFIRM_IN_CHAT } from './schedule-computers.ts';
 import type { Change } from './schedule-guide.ts';
 import { scheduleBot, scheduleDest, scheduleGroup } from './schedule-place.ts';
 import type { Run, Schedule, ScheduleStore, Spec } from './schedule-store.ts';
@@ -40,6 +41,7 @@ const RUN = /^run:(\d+)$/;
 const NONE = { lines: [], panels: [], words: [], answer: '', open: false };
 
 const RESUME: CardButton = { label: tr`Resume`, value: 'resume', style: 'primary' };
+const CONFIRM: CardButton = { label: tr`Confirm`, value: 'ok', style: 'primary' };
 const REMOVE: CardButton = {
   ...{ label: tr`Delete`, value: 'delete', style: 'danger' },
   confirm: tr`This cannot be undone. The access granted to it is withdrawn as well. Past runs stay in the chat.`,
@@ -70,14 +72,12 @@ function kindOf(s: Schedule): InboxKind {
 function buttonsOf(s: Schedule, kind: InboxKind, busy: boolean): CardButton[] {
   // One that waits for messages has nothing to work on until one comes.
   const waits = triggered(draftOf(s) ?? s.spec);
-  if (kind === 'confirm')
-    return [
-      { label: tr`Cancel`, value: 'no' },
-      ...(waits ? [] : [{ label: tr`Confirm and run once first`, value: 'try' }]),
-      { label: tr`Confirm`, value: 'ok', style: 'primary' },
-    ];
-  if (kind === 'halted' || kind === 'resting')
-    return [REMOVE, ...(waits ? [] : [{ label: tr`Run once first`, value: 'resume-try' }]), RESUME];
+  const first = (label: string, value: string): CardButton[] => (waits ? [] : [{ label, value }]);
+  if (kind === 'confirm') {
+    const yes = [...first(tr`Confirm and run once first`, 'try'), CONFIRM];
+    return [{ label: tr`Cancel`, value: 'no' }, ...(draftOf(s)?.computer ? [] : yes)];
+  }
+  if (kind === 'halted' || kind === 'resting') return [REMOVE, ...first(tr`Run once first`, 'resume-try'), RESUME];
   if (kind !== 'scheduled') return [REMOVE];
   return [
     REMOVE,
@@ -159,6 +159,7 @@ export class InboxSchedules {
       ...(next.length ? [tr`Next: ${next.join(tr`, `)}${s.skip ? tr`; the first of these will be skipped` : ''}`] : []),
       tr`To do: ${spec.what}`,
       tr`Results: ${reportText(spec.quiet)}`,
+      ...(spec.computer ? [tr`Computer: ${spec.computer.name}`] : []),
       ...(s.model ? [tr`Model: ${s.model.name}, chosen by an admin`] : []),
       tr`Runs in: ${placeOf(scheduleDest(s))}, in a new thread each time`,
       tr`Access: ${writes.join('\n') || (triggered(spec) ? tr`read-only` : tr`does not write to any repository`)}`,
@@ -185,6 +186,7 @@ export class InboxSchedules {
   }
 
   #line(s: Schedule, kind: InboxKind, last: Run | undefined): string {
+    if (kind === 'confirm' && draftOf(s)?.computer) return CONFIRM_IN_CHAT;
     if (kind === 'confirm')
       return s.spec
         ? tr`A change is waiting for you to confirm; until then it runs as before`
