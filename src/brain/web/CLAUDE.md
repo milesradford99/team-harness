@@ -132,6 +132,7 @@
 - `console/prompt-view.ts`：提示词怎么分段显示，`npm run docs:prompts` 也用
 - `console/site-login.ts`：网站登录：安装浏览器组件，登录画面，检查和退出（D-93）
 - `console/tool-login.ts`：登录授权：说明、跳到对方的页面、跳回来核对账号，确认后才保存（D-97）
+- `console/problems.ts`：运行问题：同一种合并成一条，交给机器人分析，缺陷报告；概览放近 24 小时的，运行状态放全部（D-136）
 - `console/system.ts`：运行状态：服务的状态、配置检查、日志
 - `console/uninstall.ts`：运行状态里的卸载：保留还是删除数据，确认，卸载之后的最后一页（D-125）
 - `console/fix.ts`：检查出来的每一项配什么按钮（D-117）

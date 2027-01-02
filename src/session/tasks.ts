@@ -5,6 +5,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import type { ChannelAdapter, HistoryMessage, Identity, ThreadRef } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
+import type { Analysis } from './analysis.ts';
 import type { Attachments } from './attachments.ts';
 import { type Bots, sameBot } from './bots.ts';
 import type { ColdTalk } from './cold-talk.ts';
@@ -78,6 +79,14 @@ const unheard = (store: SessionStore, turn: Turn): boolean => {
   return [ASKED, ENDED, PAGE].some((k) => said.messageId.startsWith(k));
 };
 
+/** The first turn of a task and the message that opens its thread. */
+interface Beginning extends Pick<Turn, 'prompt' | 'attachments' | 'brief'> {
+  who: Identity;
+  opening: string;
+  computer: string | undefined;
+  unheard: boolean;
+}
+
 export class Tasks {
   readonly #o: TasksOptions;
   readonly #entries: TaskEntries;
@@ -96,25 +105,37 @@ export class Tasks {
    * words and the note; after that it is like any thread.
    */
   async start(from: Origin, title: string, note?: string, computer?: string): Promise<Task> {
-    const { tasks, store, channel, kick, log } = this.#o;
     const { turn, said } = from;
-    const main = turn.thread;
-    const id = tasks.add(turn.threadKey, title, computer, unheard(store, turn));
+    const task = await this.#begin(turn.thread, title, {
+      ...{ computer, unheard: unheard(this.#o.store, turn), opening: openingText(said, note) },
+      ...{ who: said.commander, prompt: said.prompt, attachments: said.attachments, brief: briefOf(from, note) },
+    });
+    const first = this.#o.store.first(task.threadKey);
+    if (first) this.#link(turn, title, first.thread);
+    return task;
+  }
+
+  /** Starts one that no turn of the front asked for: what its requester agreed to beforehand (D-136). */
+  assign = (main: ThreadRef, { title, problems, ...a }: Analysis): Promise<Task> =>
+    this.#begin(main, title, { ...a, computer: undefined, unheard: true, attachments: [], brief: { problems } });
+
+  async #begin(main: ThreadRef, title: string, b: Beginning): Promise<Task> {
+    const { tasks, store, channel, kick, log } = this.#o;
+    const id = tasks.add(threadKeyOf(channel.name, main), title, b.computer, b.unheard);
     let ref: string | undefined;
     try {
       ref = await this.#entries.open(main, id, title);
-      const topic = await channel.open({ ...main, ref }, openingText(said, note));
+      const topic = await channel.open({ ...main, ref }, b.opening);
       const thread = { ...topic, ...sameBot(main) };
       const threadKey = threadKeyOf(channel.name, thread);
       tasks.open(id, threadKey, ref);
-      const first = store.enqueue(threadKey, `${TASK}${id}`, thread, said.commander, said.prompt, {
-        attachments: said.attachments,
-        brief: briefOf(from, note),
+      const first = store.enqueue(threadKey, `${TASK}${id}`, thread, b.who, b.prompt, {
+        attachments: b.attachments,
+        brief: b.brief,
       });
       if (first === undefined) throw new Error(tr`The thread is already in use`);
       await Promise.race([this.#showImages(first), delay(IMAGES_FIRST_MS, undefined, { ref: false })]);
       kick(threadKey);
-      this.#link(turn, title, thread);
       return tasks.byId(id) as Task;
     } catch (e) {
       log(tr`Cannot start task ${id}: ${(e as Error).message}`);

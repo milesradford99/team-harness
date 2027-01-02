@@ -18,6 +18,12 @@ export function sentIn(m: SDKMessage): Sent | undefined {
   return { input, cacheRead: read ?? 0, cacheCreation: creation ?? 0 };
 }
 
+/** The text of a result: Claude Code gives a string or a list of blocks. */
+const saidIn = (content: unknown): string =>
+  Array.isArray(content)
+    ? content.flatMap((b: { type: string; text?: string }) => (b.type === 'text' ? [b.text ?? ''] : [])).join('\n')
+    : String(content ?? '');
+
 export function readMessage(progress: Progress, m: SDKMessage): TurnEvent[] {
   if (m.type === 'stream_event' && !m.parent_tool_use_id) return stream(progress, m.event);
   if (m.type === 'assistant' && !m.parent_tool_use_id) {
@@ -27,8 +33,14 @@ export function readMessage(progress: Progress, m: SDKMessage): TurnEvent[] {
   }
   if (m.type === 'user' && !m.parent_tool_use_id) {
     const blocks = Array.isArray(m.message.content) ? m.message.content : [];
-    const ids = blocks.flatMap((b) => (b.type === 'tool_result' ? [b.tool_use_id] : []));
-    return progress.results(ids, m.tool_use_result);
+    const results = blocks.filter((b) => b.type === 'tool_result');
+    return [
+      ...results.flatMap((b) => (b.is_error ? progress.failed(b.tool_use_id, saidIn(b.content)) : [])),
+      ...progress.results(
+        results.map((b) => b.tool_use_id),
+        m.tool_use_result,
+      ),
+    ];
   }
   return [];
 }

@@ -23,6 +23,7 @@ import { approvalsPage, changesPage } from './console/log.ts';
 import { overview } from './console/overview.ts';
 import { pendingActs } from './console/pending.ts';
 import { grantPreview, peopleActs, peopleList, peoplePage, personPage } from './console/people.ts';
+import { problemActs } from './console/problems.ts';
 import { projectActs, projectZip } from './console/projects.ts';
 import { promptActs, promptsPage, promptsPart } from './console/prompts.ts';
 import { repoActs, repoPage, reposPage } from './console/repos.ts';
@@ -266,6 +267,7 @@ export const ACTS: Record<string, Act> = {
   ...siteActs,
   ...accessActs,
   ...systemActs,
+  ...problemActs,
   ...timezoneActs,
   ...keyActs,
   ...promptActs,

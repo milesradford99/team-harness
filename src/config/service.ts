@@ -166,9 +166,13 @@ export function followParent() {
 /** The command for viewing the log. */
 export const LOG_COMMAND = 'journalctl --user -u team-harness -n 50 -f';
 
-/** The last entries of the log, oldest first; empty if there is none or it cannot be read. */
-export function recentLog(lines: number): LogLine[] {
-  const last = ['-n', String(lines)];
+/**
+ * The last entries of the log, oldest first; empty if there is none or it cannot be read. since: only errors and
+ * warnings written after this moment, in milliseconds.
+ */
+export function recentLog(lines: number, since?: number): LogLine[] {
+  const from = since === undefined ? [] : ['--since', `@${Math.floor(since / 1000)}`, '-p', 'warning'];
+  const last = ['-n', String(lines), ...from];
   const only = ['--no-pager', '-o', 'json', '--output-fields=MESSAGE,PRIORITY'];
   try {
     return fromJournal(run('journalctl', '--user', '-u', 'team-harness', ...last, ...only));

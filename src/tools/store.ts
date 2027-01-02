@@ -160,6 +160,13 @@ export class ToolStore {
   calls = (o: { tool?: string; limit?: number } = {}): PastCall[] =>
     this.#calls('WHERE (?1 IS NULL OR tool = ?1) ORDER BY id DESC LIMIT ?2', o.tool ?? null, o.limit ?? 100);
 
+  /** Calls since a moment that did not work, and those refused for good: an open request is waiting for an approval. */
+  troubles = (since: number): PastCall[] =>
+    this.#calls(
+      `WHERE at > ? AND (outcome = 'failed' OR (outcome = 'denied' AND ticket = '')) ORDER BY id`,
+      new Date(since).toISOString(),
+    );
+
   callsOfTurn = (turnId: number): PastCall[] => this.#calls('WHERE turn_id = ? ORDER BY id', turnId);
 
   #calls(rest: string, ...params: (string | number | null)[]): PastCall[] {

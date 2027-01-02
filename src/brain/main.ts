@@ -25,6 +25,8 @@ import { expiryWarning } from './keys.ts';
 import type { Alarm } from './line.ts';
 import { followLocalClicks, metBy } from './local-clicks.ts';
 import { logTo } from './log.ts';
+import { ProblemReports } from './problem-reports.ts';
+import { ProblemWatch } from './problem-watch.ts';
 import { claimRun, startPulse } from './pulse.ts';
 import { keepRecycling } from './recycle.ts';
 import { Reload, type Using } from './reload.ts';
@@ -101,13 +103,13 @@ export async function runBrain({ state, user }: BrainOptions) {
     ...{ crew: generation, book: harness?.book, requests: (key) => now.generation.requests(key) },
     ...{ pushed: hasPushed.bind(null, dataDir), keep: keeper(state, now) },
     ...{ ...hurried(), background: await background(state, () => now.settings) },
-    log: logTo(tr`Sessions`),
+    ...{ log: logTo(tr`Sessions`), keepReport: new ProblemReports(state).keep },
   });
 
   accounts = accountCards(state, now, sessions, channel.name);
   const { tell: send, settle: replace, opened, local: clicked } = sessions;
   watch = new Watch({
-    harness: () => now.harness,
+    ...{ harness: () => now.harness, problems: problemWatch(state, sessions, channel.name) },
     ...{ db, accounts, alarms, secrets, loginEveryMs: hurried().lookEveryMs },
     ...{ channel: channel.name, send, replace, opened, met: metBy(clicked), log: logTo(tr`Administration`) },
   });
@@ -169,6 +171,10 @@ const accountCards = ({ db, dataDir }: State, using: Using, cards: SessionManage
     admins: () => new Grants(db, 'brain').admins().filter((p) => p.startsWith(`${channel}:`)),
     refreshMs: hurried().lookEveryMs,
   });
+
+/** Hands the service's problems to an agent once an admin agreed (D-136). */
+const problemWatch = (state: State, { tell, settle, assign }: SessionManager, channel: string) =>
+  new ProblemWatch({ state, channel, tell, settle, assign });
 
 /** How the old conversation is kept when a thread gets a new session. */
 const keeper =

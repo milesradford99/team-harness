@@ -16,6 +16,7 @@ import { missingGuide } from './missing-guide.ts';
 import { UNSEEN } from './no-images.ts';
 import { noteReads } from './note-reads.ts';
 import { ASK, ASK_TOOL, NO_QUESTION, questionsOf } from './pi-ask.ts';
+import type { Message, PiEvent } from './pi-events.ts';
 import { readPiLine } from './pi-record.ts';
 import { needProgram } from './programs.ts';
 import { Progress, plainError, QUESTION_SENT } from './progress.ts';
@@ -32,32 +33,6 @@ const TOOL = 'team-harness:tool:';
 /** If the tool failed, the answer starts with this (same as in pi-extension.ts). */
 const FAILED = 'team-harness:failed:';
 const PICTURES = 'team-harness:pictures:';
-
-interface Usage {
-  input: number;
-  output: number;
-  cacheRead: number;
-  cacheWrite: number;
-  cost?: { total?: number };
-}
-interface Message {
-  role: string;
-  content: { type: string; text?: string }[] | string;
-  stopReason?: string;
-  errorMessage?: string;
-  usage?: Usage;
-  provider?: string;
-  model?: string;
-}
-/** The messages of RPC mode used here (json.md and rpc-extension-ui.md in the Pi docs). */
-type PiEvent =
-  | { type: 'message_start' | 'message_end'; message: Message }
-  | { type: 'message_update'; assistantMessageEvent: { type: string; delta?: string } }
-  | { type: 'tool_execution_start'; toolCallId: string; toolName: string; args: Record<string, unknown> }
-  | { type: 'tool_execution_end'; result?: { details?: { imageUnsupportedByModel?: string } } }
-  | { type: 'extension_ui_request'; id: string; method: string; title?: string }
-  | { type: 'response'; command: string; success: boolean; error?: string }
-  | { type: 'agent_settled' };
 
 /** Progress and credits go by Claude Code's tool names; with the names mapped, they can be shared. */
 const TOOLS: Record<string, string> = {
@@ -185,9 +160,7 @@ class Listener {
         return this.progress.calls([{ id: e.toolCallId, name, input: e.args }]);
       }
       case 'tool_execution_end':
-        if (this.#unseen || !e.result?.details?.imageUnsupportedByModel) return [];
-        this.#unseen = true;
-        return [{ type: 'notice', text: UNSEEN }];
+        return this.#ended(e);
       case 'extension_ui_request':
         // Only answers what needs an answer: our own extension asking whether requests were refused. Nobody can click
         // other extensions' dialogs, so they all count as canceled.
@@ -200,6 +173,13 @@ class Listener {
       default:
         return [];
     }
+  }
+
+  #ended({ toolCallId, isError, result }: Extract<PiEvent, { type: 'tool_execution_end' }>): TurnEvent[] {
+    if (isError) return this.progress.failed(toolCallId, result?.content?.[0]?.text ?? '');
+    if (this.#unseen || !result?.details?.imageUnsupportedByModel) return [];
+    this.#unseen = true;
+    return [{ type: 'notice', text: UNSEEN }];
   }
 
   #ask(id: string, title: string) {

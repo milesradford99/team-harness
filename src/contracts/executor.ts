@@ -198,6 +198,11 @@ export type TurnEvent =
    * previous session cannot be continued and a new one was started.
    */
   | { type: 'notice'; text: string }
+  /**
+   * A tool call of the main agent did not work. said is only there for the service's own tools, whose errors the service
+   * wrote; what other tools print can contain anything and is left out (D-136).
+   */
+  | { type: 'toolFailed'; tool: string; said?: string }
   /** What is being done (one line), and the steps so far. */
   | { type: 'progress'; now: string; steps: Step[] }
   /**

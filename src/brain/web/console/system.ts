@@ -1,7 +1,7 @@
 // Service status: how the service is doing, the configuration checks and the log.
-import { LOG_COMMAND, readSettings, recentLog, serviceStatus, troublesIn } from '../../../config/index.ts';
+import { LOG_COMMAND, readSettings, recentLog, serviceStatus } from '../../../config/index.ts';
 import { retrySnapshot } from '../../../executor/index.ts';
-import { plural, tr } from '../../../lang/index.ts';
+import { tr } from '../../../lang/index.ts';
 import { clearBackground } from '../../background.ts';
 import { checkSetup } from '../../doctor.ts';
 import { checkMode } from '../../model-check.ts';
@@ -19,12 +19,13 @@ import {
   type Web,
 } from '../context.ts';
 import { buildingBox } from '../environment.ts';
-import { type Html, html, trHtml, when } from '../html.ts';
+import { type Html, html, when } from '../html.ts';
 import { computer, repairBox, repairRunning } from '../repair.ts';
 import { inTerminal, outdated, serviceOf } from '../running.ts';
-import { careful, checks, copy, later, more, press, row, rows } from '../ui.ts';
+import { careful, checks, copy, later, more, press } from '../ui.ts';
 import { handle } from './fix.ts';
 import { card, chip, empty, facts, pad } from './parts.ts';
+import { problemCard } from './problems.ts';
 import { uninstallActs, uninstallChoices } from './uninstall.ts';
 
 function serviceCard(w: Web): Html {
@@ -67,29 +68,17 @@ function serviceCard(w: Web): Html {
   );
 }
 
-const LOOKED = 1000;
 const LISTED = 200;
-const SHOWN = 20;
 
-/** Lists errors first, with the same ones combined into one row; the whole log is folded. */
+/** Errors in it are listed above with the other problems (problems.ts); this is for looking at what happened around. */
 function logCard(): Html {
-  const log = recentLog(LOOKED);
+  const log = recentLog(LISTED);
   if (!log.length)
     return card(tr`Log`, empty(tr`No log yet`, tr`The log is shown here when it runs as a system service.`));
-  const troubles = troublesIn(log);
-  const lines = troubles.slice(0, SHOWN).map(({ level, text, at, times }) => {
-    const note = [at && when(at), times > 1 && tr`${times} times`].filter(Boolean).join(tr`; `);
-    return row({ lamp: level === 'error' ? 'bad' : 'warn', title: text, note });
-  });
-  const all = log.slice(-LISTED).map(({ at, text }) => `${at ? `${when(at)}  ` : ''}${text}`);
+  const all = log.map(({ at, text }) => `${at ? `${when(at)}  ` : ''}${text}`);
   return card(
     tr`Log`,
-    html`${lines.length ? rows(lines) : pad(html`<p class="soft">${tr`There are no errors in the recent log.`}</p>`)}${pad(
-      troubles.length > SHOWN &&
-        html`<p class="soft small">${trHtml`${troubles.length - SHOWN} earlier ${plural(troubles.length - SHOWN, 'kind of problem is', 'kinds of problems are')} not listed.`}</p>`,
-      more(tr`The whole log (last ${all.length} lines)`, html`<pre tabindex="0">${all.join('\n')}</pre>`),
-    )}`,
-    tr`Problems in the last ${log.length} lines`,
+    pad(more(tr`The whole log (last ${all.length} lines)`, html`<pre tabindex="0">${all.join('\n')}</pre>`)),
   );
 }
 
@@ -106,12 +95,12 @@ export const statusPage: View = (w): Screen => {
     });
   return {
     title: tr`Service status`,
-    lead: tr`How the service is running, the configuration checks and the log.`,
+    lead: tr`How the service is running, the configuration checks, problems and the log.`,
     at: 'status',
     ...(acts ? { actions: acts } : {}),
     body: html`${outdated(w)}${buildingBox(w, 'status')}${serviceCard(w)}
 ${card(tr`Configuration checks`, repairRunning(w) ? pad(box) : html`${box && pad(box)}${later('checks', tr`Checking the configuration and the connections to Feishu and the repositories`)}`)}
-${logCard()}
+${problemCard(w)}${logCard()}
 ${serviceStatus() !== undefined && html`<div class="foot">${tr`To follow it in a terminal:`}${copy(LOG_COMMAND)}</div>`}`,
   };
 };

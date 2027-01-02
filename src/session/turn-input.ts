@@ -2,6 +2,7 @@
 // along; the front and tasks each put it together differently.
 import type { ChannelAdapter, HistoryMessage } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
+import { analysisBrief } from './analysis.ts';
 import type { Attachments } from './attachments.ts';
 import { LOOK_BACK, STARTED_OVER } from './cold-talk.ts';
 import { briefFor, inOrder, promptWithContext, type Shown, shownMessages } from './context.ts';
@@ -84,7 +85,7 @@ export class TurnInput {
     const brief = shortBrief(briefFor(this.#o.store, turn, resume));
     const expired = this.#o.attachments.open(turn);
     const { lines } = await this.#bring(s, shown, filesIn(brief));
-    const now = resume ? undefined : this.#o.schedules.brief(turn);
+    const now = resume ? undefined : (this.#o.schedules.brief(turn) ?? analysisBrief(this.#o.store, turn));
     const over = s.over ? `${STARTED_OVER}${s.past ? ` ${LOOK_BACK}` : ''}\n\n` : '';
     const before = this.#recycled(s) + over + expired + (now ? `${now}\n\n` : '');
     // Interrupted before the session even started: nothing was half done, so it starts as it was.

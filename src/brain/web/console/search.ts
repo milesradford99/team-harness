@@ -34,6 +34,11 @@ const THINGS: Found[] = [
     href: 'status',
     also: tr`system status self-check doctor errors logs`,
   },
+  {
+    title: tr`See what goes wrong and have a bot analyze it`,
+    href: 'status#problems',
+    also: tr`runtime problems errors failures bug report issue automatic fix`,
+  },
   { title: tr`Change the general settings`, href: 'system', also: tr`basic configuration data directory config file` },
   { title: tr`Switch the language`, href: 'system', also: tr`Chinese English translation` },
   { title: tr`Change the time zone`, href: 'system', also: tr`time clock hours UTC daylight saving` },

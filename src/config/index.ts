@@ -49,7 +49,7 @@ export type { LineSettings } from './line-settings.ts';
 export { readRules, saveRules, useLocalHarness } from './local-harness.ts';
 export * as localModel from './local-model.ts';
 export * as localModelRun from './local-model-run.ts';
-export { type LogLine, troublesIn } from './log.ts';
+export type { LogLine } from './log.ts';
 export type { LoginFiles } from './login-files.ts';
 export { machineCerts, machineProxy, tryRepo } from './machine-git.ts';
 export { createRepoShelves, type SyncedShelf } from './mirrors.ts';

@@ -11,6 +11,7 @@ import type {
   TaskPageDesk,
   ToolIndex,
 } from '../contracts/index.ts';
+import type { KeepReport } from './analysis.ts';
 import type { Crew } from './bots.ts';
 import type { Topic } from './store.ts';
 
@@ -55,6 +56,8 @@ export interface SessionManagerOptions extends Changeable {
    * cannot do it.
    */
   background?: BackgroundJobs | undefined;
+  /** Keeps a bug report of Team Harness for the admin to submit (implemented by brain, D-136). */
+  keepReport?: KeepReport | undefined;
   /** The list of server-side tools (implemented by tools, D-79). */
   toolIndex: ToolIndex;
   /**

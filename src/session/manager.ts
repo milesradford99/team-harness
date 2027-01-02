@@ -80,6 +80,8 @@ export class SessionManager {
   readonly #instant: Instant;
   /** Everyone's tasks that need attention, for the task page (D-96). */
   readonly inbox: Inbox;
+  /** Starts a task its requester agreed to beforehand (D-136). */
+  readonly assign: Tasks['assign'];
   /** Clicks already handled (the channel delivers the same event again). */
   readonly #clicks = new Set<string>();
 
@@ -125,7 +127,7 @@ export class SessionManager {
     const running = new Running({ store, replies, bots, attachments, follow });
     const names = new TaskBots({ channel, bots, refusal: access.refusal });
     const view = new TaskView({ tasks: book, store, replies, names });
-    const does = { attachments, running, kick, log, cold };
+    const does = { attachments, running, kick, log, cold, keepReport: o.keepReport };
     const side = new TaskSide({ ...{ db, tasks: book, view, store, replies, channel, bots, names }, ...does });
     const waits = new Waits({
       ...{ waits: new WaitStore(db), store, replies, kick, follow, log, nameOf: view.nameFor },
@@ -135,7 +137,7 @@ export class SessionManager {
     });
     const shared = { store, channel, bots, replies, access, repos, attachments, log, arrivals: scheduling.messages };
     const extras = { waits, scheduling: scheduling.tools, side, chatOf, toolIndex, projects };
-    const its = { schedules: runs, computers, supplementMs: o.supplementMs };
+    const its = { db, schedules: runs, computers, supplementMs: o.supplementMs };
     const runner = new TurnRunner({ ...shared, ...extras, ...its, notes: () => this.#notes, running });
     const tasks = new Tasks({
       ...{ tasks: book, view, store, channel, replies, attachments, bots, names, cold, busy, kick, follow, log },
@@ -155,19 +157,17 @@ export class SessionManager {
       ...{ store, replies, retries, bots, locks: this.#locks, access, cold, running, mail: side.mail, waits },
       ...{ front, runner, schedules: runs, follow, remind, log },
     });
-    const notes = () => this.#now.book;
-    this.#instant = new Instant({ channel, access, book: notes, taskPage: () => this.#now.taskPage });
+    this.#instant = new Instant({ channel, access, book: () => this.#now.book, taskPage: () => this.#now.taskPage });
     [this.#running, this.#attachments, this.#choices] = [running, attachments, choices];
     this.#buttons = new ReplyButtons({
-      ...{ store, replies, access, acks, choices, waits, cold, kick, follow, book: notes },
+      ...{ store, replies, access, acks, choices, waits, cold, kick, follow, book: () => this.#now.book },
       abort: (id, by) => running.abort(id, by),
     });
     this.#marks = new InboxStore(db, !!o.taskPage);
     const shown = { channel, store, replies, cards, access, acks, handlers: this.handlers, scheduling };
     this.inbox = createInbox({ ...shown, desk, watcher: o.watcher, marks: this.#marks, tasks: book });
-    this.#store = store;
-    this.#scheduling = scheduling;
-    [this.#replies, this.#access, this.#cards] = [replies, access, cards];
+    [this.#store, this.#scheduling] = [store, scheduling];
+    [this.#replies, this.#access, this.#cards, this.assign] = [replies, access, cards, tasks.assign];
     this.#notes = this.#openNotes(o.book);
   }
 
@@ -249,10 +249,7 @@ export class SessionManager {
   local = (click: Click): CardFeedback =>
     this.#scheduling.press(click, 'machine') ?? this.#access.press(click.card, click.button, click.by);
 
-  /**
-   * An approval request was opened: write it on the card of that request and send a private message to those who can
-   * approve.
-   */
+  /** An approval request was opened: shown on the card of that request and sent privately to those who can approve. */
   announce = (t: Ticket, notice: TicketNotice, turnId: number): void => this.#access.announce(t, notice, turnId);
 
   /** Model requests work again; for the admins, what became of the interrupted tasks. */

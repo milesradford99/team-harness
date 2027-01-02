@@ -3,6 +3,7 @@
 // The texts are in task-guide.ts. Only for tasks the front started, not for threads in topic groups.
 import type { DatabaseSync } from 'node:sqlite';
 import type { ChannelAdapter, TurnTool } from '../contracts/index.ts';
+import { type KeepReport, reportTools } from './analysis.ts';
 import type { Attachments } from './attachments.ts';
 import type { Bots } from './bots.ts';
 import { ChatReader } from './chat-reader.ts';
@@ -30,6 +31,7 @@ export interface TaskSideOptions {
   cold: Pick<ColdTalk, 'asks'>;
   attachments: Attachments;
   running: Running;
+  keepReport?: KeepReport | undefined;
   kick: (threadKey: string) => void;
   log: (msg: string) => void;
 }
@@ -63,7 +65,7 @@ export class TaskSide {
     if (!task) return undefined;
     return {
       guide: taskGuide(),
-      tools: this.#tools(turn, task, signal),
+      tools: [...this.#tools(turn, task, signal), ...reportTools(this.#o.store, this.#o.keepReport, turn)],
       before: () => [...view.others(task), ...this.mail.take(turn)],
     };
   }
