@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import type { Identity, InboxItem, TurnRequest } from '../../src/contracts/index.ts';
-import { type Schedule, ScheduleStore } from '../../src/session/index.ts';
+import { type Schedule, ScheduleStore, type Spec } from '../../src/session/index.ts';
 import { APPROVER, drivers, REPO, removeDirs, setup, until } from '../support/channel-drivers.ts';
 
 after(removeDirs);
@@ -79,7 +79,7 @@ for (const [name, make] of drivers) {
     };
 
     it('INV-20: others can neither see nor click; confirming, skipping, pausing, resuming and deleting on the task page works as in the chat', () =>
-      scene([], async ({ draft, plan, list, press, only, inbox, who }) => {
+      scene([], async ({ draft, plan, list, press, only, inbox, who, store }) => {
         await draft('pm-bob');
         const asked = await plan('pm-bob');
         assert.deepEqual([asked.kind, asked.title, asked.often], ['confirm', '每日汇总', '每天 09:00']);
@@ -107,6 +107,15 @@ for (const [name, make] of drivers) {
         assert.deepEqual([off.kind, off.line], ['resting', '由 pm-bob 暂停。']);
         assert.equal((await press('pm-bob', off, 'resume')).ok, true);
         assert.equal(only().state, 'active');
+        const { spec } = only();
+        const when = { on: { from: { id: 'app:x', name: '行情助手' }, words: ['急涨'], max: 5 }, zone: 'UTC' };
+        const shown = async () => inbox.open(who('pm-bob'), (await plan('pm-bob')).id);
+        assert.match((await shown())?.lines.join('\n') ?? '', /不写入任何仓库/);
+        store.set(only().id, { spec: { ...spec, when } as Spec });
+        const waits = await shown();
+        assert.match(waits?.lines.join('\n') ?? '', /行情助手[\s\S]*只读/);
+        assert.ok(!waits?.buttons.some((x) => x.value === 'run'), 'no message to work on yet (D-135)');
+        store.set(only().id, { spec });
         assert.equal((await press('pm-bob', await plan('pm-bob'), 'delete')).ok, true);
         assert.deepEqual(await list('pm-bob'), []);
       }));

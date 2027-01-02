@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { after, before, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Grants } from '../../src/policy/index.ts';
-import { ScheduleStore } from '../../src/session/index.ts';
+import { ScheduleStore, type Spec } from '../../src/session/index.ts';
 import { CLI, configure, NODE_ARGS } from '../support/brain.ts';
 import { schedules } from '../support/demo-schedules.ts';
 import { Lab, rows, setupAccess, writeSecrets } from '../support/lab.ts';
@@ -84,6 +84,18 @@ it("the details show the content, permissions and every run; a run opens its ses
   const link = /href="(sessions\/[^"#]+)#/.exec(one.body)?.[1] ?? '';
   assert.match(await page(link), /每日提交汇总.*定时任务 ?「每日提交汇总」 ?自动运行/);
   assert.match(await page('sessions'), /每日提交汇总/);
+  // One that waits for messages stays where they are posted, and has no next time (D-135).
+  assert.match(one.body, /value="move"/);
+  const db = new DatabaseSync(join(dataDir, 'brain.db'), { timeout: 5000 });
+  const store = new ScheduleStore(db);
+  const spec = store.get(1)?.spec as Spec;
+  const on = { from: { id: 'app:x', name: '行情助手' }, words: ['急涨'], max: 5 };
+  store.set(1, { spec: { ...spec, when: { on, zone: 'UTC' } } });
+  const waits = (await web.open('schedules/1')).body;
+  assert.match(text(waits), /收到匹配的消息时.*行情助手.*急涨/);
+  assert.doesNotMatch(waits, /value="(move|run)"/);
+  store.set(1, { spec });
+  db.close();
   // Only the person who set it up can change the content and time, so the console has no such form.
   assert.doesNotMatch(one.body, /<textarea|do\/schedule-(resume|edit)|value="resume"/);
 });

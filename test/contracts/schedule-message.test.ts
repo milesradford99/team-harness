@@ -9,7 +9,7 @@ import { pause, type Scene, said, sceneOn, use, WRITES } from '../support/schedu
 
 after(removeDirs);
 
-const WATCH = { title: '异动分析', what: '分析异动原因', words: '放量急涨\n涨超', report: 'always' };
+const WATCH = { title: '异动分析', what: '分析异动原因', words: '放量急涨\n涨超', daily: 5, report: 'always' };
 const CARD = '紫金矿业 26.18｜放量急涨';
 /** Lets messages that must not start anything arrive. */
 const settle = async (t: Scene) => {
@@ -40,7 +40,7 @@ for (const [name, make] of drivers) {
         assert.match(await ask({ cron: '0 9 * * *' }), /only one of/);
         assert.match(await ask({}), /does not run before that/);
         const card = said(d, 'chat') + t.printed();
-        for (const words of ['最近会触发它的消息', CARD, '每天最多 20 次', '满 15 分钟', '只读', WATCH.what])
+        for (const words of ['最近会触发它的消息', CARD, '每天最多 5 次', '满 15 分钟', '只读', WATCH.what])
           assert.ok(card.includes(words), words);
         await assert.rejects(d.click('chat', 'pm-bob', 'try'), 'there is nothing to run it for yet');
         assert.match(await d.click('chat', 'pm-bob', 'ok'), /已启用/);
