@@ -50,11 +50,6 @@ export class TopicComputers {
     if (done.changes) this.#db.prepare(`UPDATE topics SET ${fresh} WHERE thread_key = ?`).run(threadKey);
   }
 
-  /** It was not allowed or is not available. A conversation that is already there stays there. */
-  drop(threadKey: string) {
-    this.#db.prepare('DELETE FROM topic_computers WHERE thread_key = ? AND moved = 0').run(threadKey);
-  }
-
   tool(turn: Turn, pick: (name: string | undefined) => ComputerInfo, use: ComputerUse | undefined): TurnTool {
     const call: TurnTool['call'] = async ({ computer }) => {
       const { threadKey, commander } = turn;

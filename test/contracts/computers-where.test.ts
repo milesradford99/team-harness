@@ -23,9 +23,13 @@ describe("D-134, members' computers outside private chats", { concurrency: true 
     const { d, db, executor, sessions, access } = t;
     pc.store.setAlways(pc.ids[0] as string, true);
     const tasks = () => executor.turns.filter((r) => r.computer);
-    let [next, told] = ['', ''];
+    let [next, told, answered] = ['', '', ''];
+    let asks = 1;
     executor.play = async (r) => {
+      if (r.computer && asks-- > 0) return [{ question: '删掉吗', options: [{ label: '删' }, { label: '不删' }] }];
       if (!has(r, 'start_task')) return '做完了。';
+      if (r.prompt.includes('删掉吗'))
+        answered = await use(r, 'answer_task', { answer: '删' }).catch((e: Error) => e.message);
       const title = next;
       next = '';
       if (title) told = await use(r, 'start_task', { title, computer: MAC }).catch((e: Error) => `错误：${e.message}`);
@@ -45,6 +49,7 @@ describe("D-134, members' computers outside private chats", { concurrency: true 
       assert.match(await d.click({ dm: 'pm-bob' }, 'qa-amy', 'yes'), /仅 pm-bob 可以确认/);
       await d.click({ dm: 'pm-bob' }, 'pm-bob', 'yes');
       await until('works there', () => tasks().length === 1);
+      await until('only the owner answers it', () => /only they can answer it/.test(answered));
       await sessions.idle();
       // Someone else speaking in its thread does not get the computer.
       const asked = pc.checks.length;
@@ -123,9 +128,14 @@ describe("D-134, members' computers outside private chats", { concurrency: true 
         else await until('refused', () => /仅限 pm-bob/.test(d.brainTexts('乙').join('\n')));
         await sessions.idle();
         assert.equal(there().length, 2);
+        await d.say('丙', 'qa-amy', '大家看看', true);
+        await sessions.idle();
+        const { length } = pc.checks;
         await d.say('丙', 'pm-bob', '用我的电脑打包', true);
         await sessions.idle();
         assert.equal(there().length, 2, 'another topic asks for itself');
+        // In the sandbox the others could not continue it, so it does not even ask.
+        assert.equal(pc.checks.length - length, reaches ? 1 : 0);
       } finally {
         sessions.stop();
         await sessions.idle();
@@ -182,11 +192,17 @@ describe("D-134, members' computers outside private chats", { concurrency: true 
         await until('runs once it is connected', () => there().length === 2);
         await sessions.idle();
         assert.equal(only().state, 'active');
+        // It disconnects right at the start: that run failed, which is no reason to pause the task.
+        const { check } = pc.desk;
+        pc.desk.check = (...given) => ({ ...check(...given), ok: false, reason: '刚刚断开', away: true });
+        await t.due();
+        pc.desk.check = check;
+        assert.deepEqual([only().state, only().fails, runs().length], ['active', 1, 2]);
 
-        const admin = { channel: 'terminal', id: APPROVER, name: APPROVER };
-        store.wish(only().id, 'run', admin.name);
-        await until('refused', () => /只有本人能运行或修改/.test(JSON.stringify(store.wishes())));
+        for (const what of ['run', 'model', 'move', 'bot'] as const) store.wish(only().id, what, APPROVER);
+        await until('refused', () => store.wishes().every((w) => /只有本人能运行或修改/.test(w.trouble ?? '')));
         assert.equal(runs().length, 2);
+        assert.equal(only().model, undefined);
 
         // Other words or another computer is another agreement.
         const { rev } = only().spec as { rev: number };

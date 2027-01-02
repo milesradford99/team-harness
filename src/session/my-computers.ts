@@ -171,10 +171,7 @@ export class MyComputers {
       };
     const { sessionKey, threadKey, commander } = turn;
     const title = tasks.at(threadKey)?.title ?? headOf(store.turn(turn.replyId)?.prompt ?? turn.prompt);
-    const r = desk.check({ sessionKey, title, from: this.#from(turn) }, computer, commander);
-    // Declined, or not available: the thread goes on without it.
-    if (!r.ok && !r.notice) this.#topics.drop(threadKey);
-    return r;
+    return desk.check({ sessionKey, title, from: this.#from(turn) }, computer, commander);
   }
 
   #from(turn: Turn): ComputerUseFrom {

@@ -61,7 +61,7 @@ export class ScheduleMoves {
       if (w.what === 'bot') return setup.handle(s, w);
       return;
     }
-    const no = ['move', 'run', 'bot', 'model'].includes(w.what) && onlyOwner(s);
+    const no = ['move', 'bot', 'model'].includes(w.what) && onlyOwner(s);
     if (no) return store.hold(s.id, w.what, no);
     if (w.what === 'move') return this.#move(s, w, false);
     if (w.what === 'run' || w.what === 'bot' || w.what === 'model') return setup.handle(s, w);
