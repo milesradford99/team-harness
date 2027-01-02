@@ -101,7 +101,7 @@
   "Cannot confirm right now whether you are in an enabled group. Try again later or contact an admin.": "暂时无法确认你是否在已启用的群组中，请稍后重试或联系管理员。",
   "This group can read sensitive repositories, so it cannot access {0} or other sites that are not allowed. If you need it, ask in another group.": "该群组可读取敏感仓库，因此无法访问 {0} 等未经允许的网站。如有需要，请在其他群组中提出。",
   "This group does not have read access to {0}; this has nothing to do with the requester. Send /scope in the thread to see what can be read. An admin can change it in the admin console. {1}": "该群组没有 {0} 的读取权限，与发起人无关。在话题中发送 /scope 可查看可读范围，调整需由管理员在管理后台操作。{1}",
-  "This is a read-only session for comparing notes and cannot change anything. Answer directly.": "这是用于对比笔记的只读会话，不能修改任何内容；请直接给出回答。",
+  "This session is read-only and cannot change anything or ask for approval. Answer with what you have.": "这是只读会话，不能修改任何内容，也不能申请审批；请用现有信息给出回答。",
   "{0} does not have write access to {1}": "{0} 没有 {1} 的写入权限",
   "{0}, and the parameters are too long to show in full on an approval card. Split this into several runs. {1}": "{0}，且参数过长，审批卡无法完整显示，请拆成几次执行。{1}",
   "{0}, and nobody can approve it: no admin has been set (one can be assigned in the admin console). {1}": "{0}，且没有可审批的人：尚未设置管理员（可在管理后台指定）。{1}",

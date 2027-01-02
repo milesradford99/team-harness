@@ -1,5 +1,6 @@
 // The terminal adapter, for debugging and automated tests. Each input line is a command that mentions the bot.
 // /say <text>       sends an ordinary message without mentioning the bot, only used as context (D-32)
+// /bot <name> <text>  another bot says something, which is never a command (D-135)
 // /thread <name>    switches the thread (each thread is its own session)
 // /as <name>        switches the speaker (for automated tests that play several roles)
 // /chat             returns to the main chat of the group, outside any thread (D-69)
@@ -29,6 +30,7 @@ import type {
   HistoryMessage,
   HistoryPage,
   Identity,
+  Posted,
   SpaceInfo,
   ThreadRef,
 } from '../contracts/index.ts';
@@ -122,14 +124,23 @@ class Terminal implements TerminalChannel {
     const supplement = /^\/supplement(?:\s+(.+))?$/.exec(line);
     if (supplement) return void this.#supplements.set(thread.space, supplement[1] ?? '');
     if (this.#move(line)) return this.#print(label(this.#here), `(${this.#speaker})`);
+    const other = /^\/bot\s+(\S+)\s+(.+)$/.exec(line);
+    if (other) return this.#other(handlers, { id, thread }, other[1] as string, other[2] as string);
     const quote = /^\/quote\s+(\S+)\s+(.+)$/.exec(line);
     const quotes = quote && this.#cards.get(quote[1] as string);
     const say = /^\/say\s+(.+)$/.exec(line);
     const text = quote?.[2] ?? say?.[1] ?? line;
     const mentionsBrain = !say || !!thread.private;
     this.#seen.set(thread.space, (this.#seen.get(thread.space) ?? new Set()).add(by.name));
-    this.#record(thread, { id, sender: by, text, fromBrain: false, mentionsBrain });
+    this.#record(thread, { id, sender: by, text, fromBrain: false, from: by.name, mentionsBrain });
+    if (!mentionsBrain && !thread.thread) handlers.posted({ id, thread, text });
     handlers.message({ id, thread, sender: by, text, mentionsBrain, ...(quotes ? { quotes } : {}) });
+  }
+
+  #other(handlers: ChannelHandlers, { id, thread }: Pick<Posted, 'id' | 'thread'>, name: string, text: string) {
+    const sent = { fromBrain: false, fromBot: true, from: `bot:${name}`, mentionsBrain: false };
+    this.#record(thread, { id, sender: { name }, text, ...sent });
+    if (!thread.thread && !thread.private) handlers.posted({ id, thread, text });
   }
 
   /** Speaks somewhere else or as someone else; returns false if it is not such a command. */

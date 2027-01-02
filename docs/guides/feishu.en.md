@@ -37,6 +37,7 @@ If your organization does not let employees create apps, or requires approval fo
       "im:chat.members:read",
       "im:chat.announcement:read",
       "im:message.group_msg",
+      "im:message.group_msg.include_bot:read",
       "im:message:readonly",
       "im:message:update",
       "cardkit:card:write",
@@ -60,6 +61,7 @@ If your organization does not let employees create apps, or requires approval fo
 | `im:chat.members:read` | Reading the names of group members | Some members only show as "User" |
 | `im:chat.announcement:read` (required) | Reading the group announcement, which adds to the prompt in that group | The agent does not follow what is in the group announcement |
 | `im:message.group_msg` | Reading the discussion before the bot was mentioned | The agent lacks context |
+| `im:message.group_msg.include_bot:read` | Receiving what other bots post in groups | Messages from other bots do not start tasks that [run when a message arrives](schedules.en.md#run-when-a-message-arrives) |
 | `im:message:readonly` | Reading earlier messages of a thread | Same as above |
 | `im:message:update` | Updating cards already sent | Results are sent as new cards |
 | `cardkit:card:write` | Showing answers as they are written | Answers only appear once they are complete |
@@ -192,4 +194,4 @@ The terminal asks for the App Secret and the reply to `/whoami`, then tells you 
 | Approvers receive no private message | Add them to the availability of the app and publish a new version |
 | Clicking a card button shows an error | The callback `card.action.trigger` was not added, or callbacks are not subscribed over the persistent connection |
 
-<!-- English version of docs/guides/feishu.md at b6c4546fb9b2 -->
+<!-- English version of docs/guides/feishu.md at dec4425888d3 -->

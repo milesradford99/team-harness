@@ -17,7 +17,7 @@ const position = (json: string) => /thread_position=(-?\d+)/.exec(json)?.[1];
 describe('links on Feishu cards', { timeout: 60_000 }, () => {
   const scene = async (f: (d: Awaited<ReturnType<typeof feishuDriver>>) => Promise<void>) => {
     const d = await feishuDriver();
-    await d.adapter.start({ message: () => {}, click: () => ({ ok: true, text: '' }) });
+    await d.adapter.start({ message: () => {}, posted: () => {}, click: () => ({ ok: true, text: '' }) });
     try {
       await f(d);
     } finally {

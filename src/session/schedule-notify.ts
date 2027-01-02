@@ -7,7 +7,8 @@ import { pauseCard, pausedCard, planDone, titleOf } from './schedule-cards.ts';
 import { scheduleBot } from './schedule-place.ts';
 import type { Schedule } from './schedule-store.ts';
 
-export type NoticeKind = 'pause' | 'delete' | 'resume' | 'run' | 'bot' | 'model' | 'writes' | 'missed' | 'alert';
+export type NoticeKind =
+  'pause' | 'delete' | 'resume' | 'run' | 'bot' | 'model' | 'writes' | 'missed' | 'limit' | 'alert';
 
 export const needDmCard = (id: number, bot: string | undefined) => `need-dm:${id}:${bot ?? 'first'}`;
 export const moveCard = (id: number) => `move:${id}`;

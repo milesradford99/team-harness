@@ -16,7 +16,7 @@ async function connected(t: TestContext, hurryMs?: number[]) {
     ...(hurryMs ? { tuning: { hurryMs } } : {}),
   });
   t.after(() => channel.stop());
-  await channel.start({ message() {}, click: () => ({ ok: true, text: '' }) });
+  await channel.start({ message() {}, posted: () => {}, click: () => ({ ok: true, text: '' }) });
   // The answer to the first ping brings the waits again.
   await delay(300);
   const failed = () => said.filter((m) => m.includes('ws connect failed')).length;

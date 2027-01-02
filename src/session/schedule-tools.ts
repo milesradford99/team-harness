@@ -1,13 +1,14 @@
 // The agent's three tools for scheduled tasks (D-101): only in turns where someone is speaking. Who scheduled it and in
 // which chat is filled in by the service; what the agent says does not count (INV-15).
-import type { Identity, ResourceRef, ThreadRef, ToolField, TurnTool } from '../contracts/index.ts';
+import type { ChannelAdapter, Identity, ResourceRef, ThreadRef, ToolField, TurnTool } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import { sameOne } from './running.ts';
 import { refText, reportText, titleOf } from './schedule-cards.ts';
 import { CHANGES, MAX_NAME, MAX_WHAT, SCHEDULE_TOOLS, type ScheduleTool } from './schedule-guide.ts';
 import { scheduleBot, scheduleDest } from './schedule-place.ts';
+import { type Source, sourceOf } from './schedule-source.ts';
 import type { Run, Schedule, ScheduleState, ScheduleStore, Spec } from './schedule-store.ts';
-import { localZone, stampIn, type When, whenText, whyBad } from './schedule-time.ts';
+import { localZone, stampIn, triggerOf, type When, whenText, whyBad } from './schedule-time.ts';
 import type { Schedules } from './schedules.ts';
 import type { SessionStore, Turn } from './store.ts';
 import { AGAIN, AUTOMATIC, numberOf, RESTART } from './turn-kinds.ts';
@@ -18,6 +19,7 @@ export interface ScheduleToolsOptions {
   store: ScheduleStore;
   sessions: SessionStore;
   schedules: Schedules;
+  channel: Pick<ChannelAdapter, 'earlier'>;
   botName?: ((bot?: string) => string | undefined) | undefined;
   /**
    * For a task the front started, the confirmation card goes to its main chat, so nobody has to look for it in the
@@ -26,6 +28,7 @@ export interface ScheduleToolsOptions {
   chatOf: (turn: Turn) => ThreadRef | undefined;
 }
 
+const number = (v: unknown) => (typeof v === 'number' ? v : undefined);
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
 export const STATE_TEXT: Record<ScheduleState, string> = {
@@ -48,15 +51,17 @@ const RUN_TEXT: Record<Run['state'], string> = {
 };
 export const runText = (r: Run) => `${RUN_TEXT[r.state]}${r.note ? tr`: ${r.note}` : ''}`;
 
-function whenOf({ cron, at, timezone }: Input, old: When | undefined): When {
+/** source: whose messages it waits for; missing if it runs by time. */
+function whenOf({ cron, at, timezone }: Input, old: When | undefined, source: Source | undefined): When {
   const zone = text(timezone) ?? old?.zone ?? localZone();
+  if (source) return { on: source.trigger, zone };
   const [c, a] = [text(cron), text(at)];
   if (c && a) throw new Error('Give either cron or at: cron to repeat it, at to run it once.');
   if (c) return { cron: c, zone };
   if (a) return { at: a, zone };
   if (!old)
     throw new Error(
-      'The time is missing: give cron to repeat it, or at to run it once. If the user did not make it clear, ask first.',
+      'The time is missing: give cron to repeat it, at to run it once, or words to run it for messages. If the user did not make it clear, ask first.',
     );
   return { ...old, zone };
 }
@@ -75,7 +80,7 @@ function writesOf(v: unknown, old: ResourceRef[]): ResourceRef[] {
 }
 
 /** Combines what was given with the original; if something is wrong, says how to fix it. */
-function specOf(i: Input, old: Spec | undefined): Omit<Spec, 'version' | 'rev'> {
+function specOf(i: Input, old: Spec | undefined, source: Source | undefined): Omit<Spec, 'version' | 'rev'> {
   const title = text(i.title) ?? old?.title;
   const what = text(i.what) ?? old?.what;
   if (!title || !what) throw new Error('A new one needs title and what.');
@@ -84,11 +89,26 @@ function specOf(i: Input, old: Spec | undefined): Omit<Spec, 'version' | 'rev'> 
     throw new Error(
       `what can have at most ${MAX_WHAT} characters, because the requester checks every word on the card. Put longer material in a file in a repository and give its path in what.`,
     );
-  const when = whenOf(i, old?.when);
+  const when = whenOf(i, old?.when, source);
   const bad = whyBad(when, Date.now());
   if (bad) throw new Error(bad);
-  const quiet = i.report === undefined ? (old?.quiet ?? false) : i.report === 'news';
-  return { title, what, when, quiet, writes: writesOf(i.writes, old?.writes ?? []) };
+  const quiet = i.report === undefined ? (old?.quiet ?? !!source) : i.report === 'news';
+  const writes = writesOf(i.writes, source ? [] : (old?.writes ?? []));
+  if (source && writes.length)
+    throw new Error(
+      'A task that runs for messages can only read, because others write the messages. Leave out writes, and tell the user.',
+    );
+  return { title, what, when, quiet, writes };
+}
+
+const trigger = (s: Spec | undefined) => s && triggerOf(s.when);
+/** Whether it is to run for messages: asked for now, or already so and no time was given. */
+function waitsFor({ words, daily, cron, at }: Input, old: Spec | undefined): boolean {
+  const timed = !!text(cron) || !!text(at);
+  if (timed && text(words)) throw new Error('Give only one of cron, at and words.');
+  if (timed) return false;
+  if (daily !== undefined && !text(words) && !trigger(old)) throw new Error('daily only goes with words.');
+  return !!text(words) || !!trigger(old);
 }
 
 /** One that continues after a restart or interruption is still doing the interrupted turn. */
@@ -118,7 +138,7 @@ const movedAway = (s: Schedule, t: ThreadRef) =>
   (scheduleBot(s) === t.bot || s.home.bot === t.bot);
 
 export function scheduleTools(o: ScheduleToolsOptions, turn: Turn): TurnTool[] {
-  const { store, sessions, schedules, chatOf, botName } = o;
+  const { store, sessions, schedules, channel, chatOf, botName } = o;
   const said = sessions.turn(turn.replyId) ?? turn;
   // A turn nobody spoke in cannot schedule anything for them. The tools are still there: the list is the same every
   // turn, or the model's cache would break.
@@ -151,8 +171,19 @@ export function scheduleTools(o: ScheduleToolsOptions, turn: Turn): TurnTool[] {
         throw new Error(
           `Only ${base.owner.name} can change this scheduled task, because it runs with their permissions.`,
         );
-      const want = specOf(i, base?.draft ?? base?.spec);
-      const { id, needs } = await schedules.draft(commander, chatOf(turn) ?? thread, want, base);
+      const old = base?.draft ?? base?.spec;
+      const chat = chatOf(turn) ?? thread;
+      const source = waitsFor(i, old)
+        ? await sourceOf(
+            channel,
+            chat,
+            { words: text(i.words), daily: number(i.daily) },
+            said.brief?.quoted,
+            trigger(old),
+          )
+        : undefined;
+      const want = specOf(i, old, source);
+      const { id, needs } = await schedules.draft(commander, chat, want, base, source?.samples);
       const ask = needs.filter((n) => n.state === 'ask').map((n) => refText(n.ref));
       const more = ask.length
         ? ` Writing to ${ask.join(', ')} needs an admin's approval, which the service requests after confirmation.`

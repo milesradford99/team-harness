@@ -3,14 +3,15 @@
 // A run is an ordinary turn of a task in the same queue; this file only handles what is different.
 import type { AccessDesk, ChannelAdapter, JobRef, ThreadRef, TurnModel } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
-import { firstLine } from './headline.ts';
 import type { PrivateCards } from './private-cards.ts';
 import type { Replies } from './replies.ts';
 import { type ReplyView, render } from './reply-view.ts';
 import { runThread } from './run-threads.ts';
 import { sameOne } from './running.ts';
-import { longRunCard, runState, titleOf } from './schedule-cards.ts';
+import { longRunCard, noteOf, runState, titleOf } from './schedule-cards.ts';
 import { runBrief } from './schedule-guide.ts';
+import { everyNotice } from './schedule-long.ts';
+import type { ScheduleMessageStore } from './schedule-message-store.ts';
 import type { ScheduleNotifier } from './schedule-notify.ts';
 import { scheduleBot, scheduleDest } from './schedule-place.ts';
 import {
@@ -34,7 +35,6 @@ export const RUN_NOTICE_MS = 60 * 60_000;
  * people. The requester can resume it with one click.
  */
 export const MAX_FAILS = 3;
-const MAX_NOTE = 200;
 const MAX_LAST = 2000;
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
@@ -42,6 +42,7 @@ const ownerKey = ({ owner }: Schedule) => `${owner.channel}:${owner.id}`;
 
 export interface ScheduleRunsOptions {
   store: ScheduleStore;
+  messages: ScheduleMessageStore;
   desk: AccessDesk;
   sessions: SessionStore;
   replies: Replies;
@@ -110,16 +111,36 @@ export class ScheduleRuns {
     return f && f.run.main.bot === scheduleBot(f.s) ? f.s.model : undefined;
   }
 
-  /** Records one that did not run. */
-  skip(s: Schedule, plannedAt: number, state: RunState, note: string) {
-    this.#o.store.begin({ scheduleId: s.id, plannedAt, state, main: scheduleDest(s), rev: s.spec?.rev ?? 0, note });
+  /**
+   * The run this turn is, if messages started it (D-135): others wrote them, so the whole run is read-only. It goes by
+   * the messages it was given, so changing the task meanwhile does not change this.
+   */
+  reading(turn: Turn): Found | undefined {
+    const f = this.#alone(turn);
+    return f && this.#o.messages.of(f.run.id).length ? f : undefined;
+  }
+
+  /** Records one that did not run. given: what it was for goes with it, in the same transaction. */
+  skip(s: Schedule, plannedAt: number, state: RunState, note: string, given?: (run: number) => void) {
+    const { store } = this.#o;
+    const rev = s.spec?.rev ?? 0;
+    store.atomic(() => {
+      const id = store.begin({ scheduleId: s.id, plannedAt, state, main: scheduleDest(s), rev, note });
+      if (id !== undefined) given?.(id);
+    });
   }
 
   /**
    * It is time: records this run and queues it. main: which main chat to speak in. A time that already ran does not run
    * again.
    */
-  start({ id: scheduleId, owner, spec }: Schedule, plannedAt: number, main: ThreadRef, fallback?: boolean) {
+  start(
+    { id: scheduleId, owner, spec }: Schedule,
+    plannedAt: number,
+    main: ThreadRef,
+    fallback?: boolean,
+    given?: (run: number) => void,
+  ) {
     const { store, sessions, replies, channel, kick } = this.#o;
     if (!spec) return;
     const key = store.atomic(() => {
@@ -132,6 +153,7 @@ export class ScheduleRuns {
         ...(fallback ? { fallback } : {}),
       });
       if (id === undefined) return undefined;
+      given?.(id);
       const thread = runThread(main, id);
       const threadKey = threadKeyOf(channel.name, thread);
       const turnId = sessions.enqueue(threadKey, `${SCHEDULE}${id}`, thread, owner, spec.what);
@@ -164,6 +186,7 @@ export class ScheduleRuns {
         planned: stampIn(zone, run.plannedAt),
         now: stampIn(zone, Date.now()),
       },
+      messages: this.#o.messages.of(run.id),
       last: last && said ? { at: stampIn(zone, last.plannedAt), said: clip(said, MAX_LAST) } : undefined,
     });
   }
@@ -179,29 +202,7 @@ export class ScheduleRuns {
   async watch(turn: Turn, run: () => Promise<Result>): Promise<Result> {
     const f = this.#alone(turn);
     if (!f) return run();
-    const { noticeMs = RUN_NOTICE_MS } = this.#o;
-    const startedAt = f.run.startedAt;
-    let told = Math.floor(Math.max(0, Date.now() - startedAt) / noticeMs);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const arm = () => {
-      const nextAt = startedAt + (told + 1) * noticeMs;
-      timer = setTimeout(
-        () => {
-          const now = Math.floor(Math.max(0, Date.now() - startedAt) / noticeMs);
-          if (now <= told) return arm();
-          told = now;
-          this.#longRun(f, told);
-          arm();
-        },
-        Math.max(0, nextAt - Date.now()),
-      ).unref();
-    };
-    arm();
-    try {
-      return await run();
-    } finally {
-      clearTimeout(timer);
-    }
+    return everyNotice(f.run.startedAt, this.#o.noticeMs ?? RUN_NOTICE_MS, (hours) => this.#longRun(f, hours), run);
   }
 
   #longRun({ s, spec, run }: Found, hours: number) {
@@ -308,16 +309,14 @@ export class ScheduleRuns {
   /** It is time, but the last run has not finished. If that one is waiting for someone, they are reminded once. */
   busy(s: Schedule, plannedAt: number, current: Run) {
     this.skip(s, plannedAt, 'skipped', tr`the previous run has not finished`);
-    if (current.state !== 'waiting' || s.toldBusy) return;
-    this.#o.store.set(s.id, { toldBusy: true });
-    this.#tell(current, s, tr`This run is still waiting for you. Until you handle it, every following run is skipped.`);
+    if (current.state !== 'waiting') return;
+    this.nudge(s, current, tr`This run is still waiting for you. Until you handle it, every following run is skipped.`);
   }
-}
 
-/** The sentence in the records: the first line of the conclusion, or why it failed. */
-function noteOf(v: Readonly<ReplyView>): string {
-  if (v.phase === 'refused') return clip(v.facts.join(' '), MAX_NOTE);
-  if (v.ending.how === 'failed') return clip(v.ending.said, MAX_NOTE);
-  if (v.ending.how === 'stopped') return tr`Stopped by ${v.ending.by}`;
-  return clip(v.denied ?? v.lapsed ?? firstLine(v.answer) ?? '', MAX_NOTE);
+  /** Reminds them once that this run holds up the others. */
+  nudge(s: Schedule, current: Run, text: string) {
+    if (s.toldBusy) return;
+    this.#o.store.set(s.id, { toldBusy: true });
+    this.#tell(current, s, text);
+  }
 }

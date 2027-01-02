@@ -194,6 +194,11 @@ export interface HistoryMessage {
   fromBrain: boolean;
   /** Sent by another bot (not this bot itself). */
   fromBot?: boolean;
+  /**
+   * Who sent it, as the history of this bot names them: only good for telling whether two messages it read have the
+   * same sender. Missing for this service's own bots, whose messages must never start anything (D-135).
+   */
+  from?: string;
   /** Mentions the bot: this is a command of its own and has had or will have its own turn. */
   mentionsBrain: boolean;
   /**
@@ -270,11 +275,26 @@ export interface SpaceInfo {
 }
 
 /**
- * The adapter hands what it receives to the session layer. Both callbacks must return at once (Feishu wants an answer
+ * A new message in the main chat of a group that is nobody's command (D-135): from a person who did not mention the
+ * bot, or from another bot, whose messages never are. What is known from the event is only enough to rule it out; the
+ * message itself is read by id.
+ */
+export interface Posted {
+  id: string;
+  /** The main chat. */
+  thread: ThreadRef;
+  /** Missing if the event may not carry all of it, as with cards. */
+  text?: string;
+}
+
+/**
+ * The adapter hands what it receives to the session layer. All callbacks must return at once (Feishu wants an answer
  * within 3 seconds).
  */
 export interface ChannelHandlers {
   message(msg: InboundMessage): void;
+  /** Comes in addition to message() when a person sent it. */
+  posted(msg: Posted): void;
   click(click: CardClick): CardFeedback;
 }
 

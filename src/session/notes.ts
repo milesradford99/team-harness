@@ -205,6 +205,16 @@ export class TopicNotes {
     return [];
   }
 
+  /** What this turn wrote is not taken in, now or after a later turn of the thread. */
+  leaveOut(turn: Turn, files: TextFile[]) {
+    const known = this.#store.get(turn.threadKey)?.notes;
+    if (!known) return;
+    const now = new Map(known.map((n) => [n.file, n]));
+    for (const { path: file, content } of files)
+      if (file !== 'MEMORY.md') now.set(file, { ...now.get(file), file, content });
+    this.#store.setNotes(turn.threadKey, [...now.values()], undefined);
+  }
+
   /** If the service is killed midway, the temporary sessions of a comparison are left behind. */
   async discardTemp(turn: Turn) {
     if (!queuedCommand(turn.prompt)) return;

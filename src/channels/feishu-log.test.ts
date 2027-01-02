@@ -34,7 +34,7 @@ it('says that a request failed, without the App Secret or the token', { timeout:
       log: (m) => said.push(m),
       tuning: { timeoutMs: 1000, retries: 1, backoffMs: 1, handshakeTimeoutMs: 300 },
     });
-    const start = channel.start({ message() {}, click: () => ({ ok: true, text: '' }) });
+    const start = channel.start({ message() {}, posted: () => {}, click: () => ({ ok: true, text: '' }) });
     await Promise.race([start, new Promise((r) => setTimeout(r, 700))]).catch((e: Error) => said.push(e.message));
     await channel.stop();
   }
@@ -59,7 +59,7 @@ it('says nothing about an event the app has subscribed to but that is not used h
     log: (m, level) => void (level === 'info' || warnings.push(m)),
   });
   t.after(() => channel.stop());
-  await channel.start({ message() {}, click: () => ({ ok: true, text: '' }) });
+  await channel.start({ message() {}, posted: () => {}, click: () => ({ ok: true, text: '' }) });
   const id = mock.push({ schema: '2.0', header: { event_type: 'im.message.reaction.created_v1' }, event: {} });
   while (!mock.acks.some((a) => a.eventId === id)) await new Promise((r) => setTimeout(r, 20));
   assert.deepEqual([said, warnings], [[], []]);

@@ -7,7 +7,7 @@ import type { Identity, ThreadRef } from '../contracts/index.ts';
 import { tr } from '../lang/index.ts';
 import type { ScheduleNotifier } from './schedule-notify.ts';
 import { isPrivateDest, scheduleBot, scheduleDest } from './schedule-place.ts';
-import { type ScheduleRooms, Trouble } from './schedule-rooms.ts';
+import { type ScheduleRooms, stays, Trouble } from './schedule-rooms.ts';
 import { type Schedule, type ScheduleStore, whyNoRunFor } from './schedule-store.ts';
 import type { Wish } from './schedule-wishes.ts';
 import type { Schedules } from './schedules.ts';
@@ -154,6 +154,7 @@ export class ScheduleSetup {
     const { store, schedules, bots, channel, notifier } = this.#o;
     const { by, bot } = w;
     if (scheduleBot(s) === bot) return true;
+    stays(s);
     if (!bots.all().includes(bot))
       throw new Trouble(tr`This bot was deleted, or was just added and is not in effect yet`);
     const name = channel.botName?.(bot) ?? tr`another bot`;

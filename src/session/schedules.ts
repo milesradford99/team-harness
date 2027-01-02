@@ -18,6 +18,7 @@ import { askWrites, decideWrites } from './schedule-approval.ts';
 import {
   cardOf,
   DRAFT_MS,
+  firstLines,
   jobCard,
   type Need,
   pausedCard,
@@ -40,7 +41,7 @@ import {
   type Spec,
   whyNoRun,
 } from './schedule-store.ts';
-import { nextRun, stampIn, whyBad } from './schedule-time.ts';
+import { isOver, nextRun, stampIn, triggerOf, whyBad } from './schedule-time.ts';
 
 export interface SchedulesOptions {
   store: ScheduleStore;
@@ -99,6 +100,7 @@ export class Schedules {
     thread: ThreadRef,
     want: Omit<Spec, 'version' | 'rev'>,
     base?: Schedule,
+    samples?: string[],
   ): Promise<{ id: number; needs: Need[] }> {
     const { store, desk, channel } = this.#o;
     const now = Date.now();
@@ -113,7 +115,7 @@ export class Schedules {
     if (blind.length) throw new Error(why);
     if (base) closeDraft(this.#o, base, tr`Replaced by a newer change`);
     const s = base ? store.set(base.id, { draft }) : store.add({ ...probe, draft });
-    const facts = { schedule: s, needs, admin: this.isAdmin(owner), approver: this.#approver(owner.channel) };
+    const facts = { schedule: s, needs, admin: this.isAdmin(owner), approver: this.#approver(owner.channel), samples };
     try {
       const ref = await channel.show(thread, planOf({ ...facts, caution: desk.jobs.caution(scheduleBot(s)) }));
       store.set(s.id, { card: { thread, ref } });
@@ -162,21 +164,13 @@ export class Schedules {
       if (!s.spec) store.set(s.id, { state: 'deleted' });
       return { ok: true, text: tr`Canceled`, ...(card ? { card } : {}) };
     }
-    if (!['ok', 'try'].includes(button)) return no(tr`This action does not exist`);
+    if (!['ok', ...(triggerOf(spec.when) ? [] : ['try'])].includes(button)) return no(tr`This action does not exist`);
     const bad = whyBad(spec.when, Date.now());
     if (bad) return no(bad);
     // The content changed, so the access granted to the old content cannot be used any more (D-103).
     if (s.spec && s.spec.rev !== spec.rev) desk.jobs.revoke(jobOf(s, s.spec).id);
-    const fresh = {
-      spec,
-      draft: undefined,
-      card: undefined,
-      why: undefined,
-      ...{ auto: undefined, byAdmin: undefined },
-      fails: 0,
-      declinedAt: undefined,
-    };
-    const now = store.set(s.id, fresh);
+    const fresh = { spec, draft: undefined, card: undefined, why: undefined, auto: undefined, byAdmin: undefined };
+    const now = store.set(s.id, { ...fresh, fails: 0, declinedAt: undefined });
     const { text, lines } = this.#enable(now, button === 'try', inChat);
     const card = planDone(planCard(s.id, version), tr`The scheduled task "${spec.title}": ${text}`, lines);
     replaceCard(this.#o, s, card);
@@ -187,9 +181,11 @@ export class Schedules {
    * clicked: the person just clicked the card themselves. An admin's click counts as approval; merely saying so to the
    * agent does not (INV-12).
    */
-  #enable(s: Schedule, first: boolean, clicked: boolean): { text: string; lines: string[] } {
+  #enable(s: Schedule, now: boolean, clicked: boolean): { text: string; lines: string[] } {
     const { store, desk, runs } = this.#o;
     const spec = s.spec as Spec;
+    // Without a message there is nothing to run for.
+    const first = now && !triggerOf(spec.when);
     const needs = this.needs(s, spec);
     const asks = needs.filter((n) => n.state === 'ask' || n.soon).map((n) => n.ref);
     const must = needs.some((n) => n.state === 'ask');
@@ -206,7 +202,7 @@ export class Schedules {
       };
     }
     const nextAt = nextRun(spec.when, Date.now());
-    if (nextAt === undefined && !first) {
+    if (isOver(spec.when, Date.now()) && !first) {
       runs.pause(s, tr`The planned time has passed and it did not run. If you still need it, schedule another time.`);
       return {
         text: tr`The planned time has passed`,
@@ -215,8 +211,7 @@ export class Schedules {
     }
     const clean = { asked: undefined, why: undefined, auto: undefined, byAdmin: undefined, skip: undefined, fails: 0 };
     store.set(s.id, { state: 'active', nextAt, runFirst: first || undefined, ...clean });
-    const next = nextAt === undefined ? [] : [tr`Next run: ${stampIn(spec.when.zone, nextAt)}`];
-    return { text: tr`Enabled`, lines: [...(first ? [tr`The first run is starting.`] : []), ...next] };
+    return { text: tr`Enabled`, lines: firstLines(spec.when, nextAt, first) };
   }
 
   ask = (s: Schedule, refs: ResourceRef[], soon: boolean) => askWrites(this.#o, s, refs, soon);
@@ -237,8 +232,7 @@ export class Schedules {
 
   #resumed(s: Schedule, first: boolean, clicked: boolean): CardFeedback {
     if (!s.spec) return no(tr`This scheduled task is not confirmed yet`);
-    if (!first && nextRun(s.spec.when, Date.now()) === undefined)
-      return no(tr`The planned time has passed. Schedule another time`);
+    if (!first && isOver(s.spec.when, Date.now())) return no(tr`The planned time has passed. Schedule another time`);
     const { text, lines } = this.#enable(s, first, clicked);
     const card = planDone(pausedCard(s.id), tr`The scheduled task "${s.spec.title}": ${text}`, lines);
     this.#o.follow(this.#o.cards.replace(card));

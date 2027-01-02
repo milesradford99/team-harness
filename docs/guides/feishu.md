@@ -37,6 +37,7 @@
       "im:chat.members:read",
       "im:chat.announcement:read",
       "im:message.group_msg",
+      "im:message.group_msg.include_bot:read",
       "im:message:readonly",
       "im:message:update",
       "cardkit:card:write",
@@ -60,6 +61,7 @@
 | `im:chat.members:read` | 读取群组成员姓名 | 部分成员只显示为“用户” |
 | `im:chat.announcement:read`（必需） | 读取群公告，作为本群的补充提示词 | 智能体不会按群公告中的约定工作 |
 | `im:message.group_msg` | 读取 @ 机器人之前的讨论 | 智能体缺少上下文 |
+| `im:message.group_msg.include_bot:read` | 接收其他机器人在群组中发的消息 | 其他机器人的消息不会触发[收到消息时运行](schedules.md#收到消息时运行)的任务 |
 | `im:message:readonly` | 读取话题的历史消息 | 同上 |
 | `im:message:update` | 更新已发送的卡片 | 结果以新卡片发送 |
 | `cardkit:card:write` | 流式显示回答 | 回答在全部生成后才显示 |

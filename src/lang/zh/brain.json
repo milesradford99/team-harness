@@ -2936,5 +2936,6 @@
   "For messages, the admin console, the task page, new scheduled tasks and the time agents see. Current time: {0}.": "用于消息、管理后台、任务页、新安排的定时任务，以及智能体看到的时间。当前时间：{0}。",
   "Change the time zone": "更换时区",
   "The settings cannot be read, so nothing was saved.": "无法读取配置，未保存。",
-  "time clock hours UTC daylight saving": "时间 时钟 小时 UTC 夏令时 timezone"
+  "time clock hours UTC daylight saving": "时间 时钟 小时 UTC 夏令时 timezone",
+  "when a message matches": "收到匹配的消息时"
 }

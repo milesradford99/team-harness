@@ -20,7 +20,7 @@ async function office() {
     first: { ...shared, appId: APP_ID, appSecret: APP_SECRET },
     others: [{ ...shared, appId: HELPER.id, appSecret: HELPER.secret, name: () => HELPER.name }],
   });
-  await adapter.start({ message: () => {}, click: () => ({ ok: false, text: '' }) });
+  await adapter.start({ message: () => {}, posted: () => {}, click: () => ({ ok: false, text: '' }) });
   const close = async () => {
     await adapter.stop();
     mock.close();

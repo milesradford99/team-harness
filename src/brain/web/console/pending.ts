@@ -11,7 +11,7 @@ import {
   adminMayResume,
   askCard,
   autoPaused,
-  nextRun,
+  isOver,
   type PastTurn,
   pausedCard,
   type Schedule,
@@ -67,7 +67,7 @@ export function scheduleItems(s: Schedule): Item[] {
   const out: Item[] = [];
   if (s.asked?.length)
     out.push({ kind: 'schedule', card: askCard(s, s.spec, s.asked, s.state === 'active'), about: () => link });
-  if (adminMayResume(s) && nextRun(s.spec.when, Date.now()) !== undefined) {
+  if (adminMayResume(s) && !isOver(s.spec.when, Date.now())) {
     const title = tr`The scheduled task "${scheduleTitle(s)}": ${autoPaused(s) ? tr`Paused automatically` : tr`Paused`}`;
     const buttons: CardButton[] = [{ label: tr`Resume`, value: 'resume', style: 'primary' }];
     const card: Card = { id: pausedCard(s.id), tone: 'waiting', title, lines: [s.why ?? ''], panels: [], buttons };

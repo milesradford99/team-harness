@@ -68,14 +68,14 @@ export class TurnSetup {
     };
   }
 
-  /** Tasks and threads on the service's own machine. */
-  async here(s: Opening, extra: Extra | undefined, more: TurnTool[]): Promise<Setup> {
+  /** Tasks and threads on the service's own machine. look: without the tools that start or create something. */
+  async here(s: Opening, extra: Extra | undefined, more: TurnTool[], look: boolean): Promise<Setup> {
     const { access, repos, toolIndex, waits, scheduling } = this.#o;
     const { turn } = s;
     const { thread } = turn;
     return {
       tools: [
-        ...[waits.tool(turn), ...waits.jobs.tools(turn), projectTool(this.#o, turn)],
+        ...[waits.tool(turn), ...(look ? [] : [...waits.jobs.tools(turn), projectTool(this.#o, turn)])],
         ...[...scheduling(turn), ...(extra?.tools ?? []), ...more],
       ],
       webSearch: !access.sensitive(turn),

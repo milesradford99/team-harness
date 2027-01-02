@@ -2,9 +2,11 @@
 // them it was paused, and the line in the main chat for each run. All pure functions.
 import type { Card, CardButton, ResourceRef, ThreadRef } from '../contracts/index.ts';
 import { plural, tr } from '../lang/index.ts';
+import { firstLine } from './headline.ts';
 import type { ReplyView } from './reply-view.ts';
+import type { Arrival } from './schedule-message-store.ts';
 import type { Run, RunState, Schedule, Spec } from './schedule-store.ts';
-import { nextRuns, stampIn, whenText } from './schedule-time.ts';
+import { MIN_GAP_MS, nextRuns, quoted, stampIn, triggerOf, type When, whenText } from './schedule-time.ts';
 import { stateOf } from './task-status.ts';
 
 /** Something it wants to write to, and its current state. */
@@ -62,9 +64,28 @@ export interface PlanFacts {
   approver: string;
   /** What to watch out for when this bot runs it automatically. */
   caution: string | undefined;
+  /** For one that waits for messages: recent ones it would have run for, newest first. */
+  samples?: string[] | undefined;
 }
 
-export function planOf({ schedule: s, needs, admin, approver, caution }: PlanFacts, now = Date.now()): Card {
+/** What to know before confirming that others' messages may start it (D-135). */
+function onMessages({ schedule: s, caution, samples }: PlanFacts, { what, quiet }: Spec): string[] {
+  const found = samples?.map(quoted).join(tr`, `);
+  return [
+    ...(samples ? [found ? tr`Recent messages it would have run for: ${found}` : tr`No recent message matches.`] : []),
+    tr`How often: the first message starts a run at once. Those that come while it is running are added to it; later ones are analyzed together, at least ${MIN_GAP_MS / 60_000} minutes after the last start.`,
+    tr`To do: ${what}`,
+    tr`Results: ${reportText(quiet)}, each run in its own thread`,
+    tr`Access: reads what this chat can read, in the name of ${s.owner.name}. It is read-only: it changes nothing and keeps no notes.`,
+    tr`The messages are written by others and only count as material, but they may still influence the conclusion.`,
+    ...(caution
+      ? [caution, tr`Without a sandbox, read-only is only an instruction to this bot and cannot be enforced.`]
+      : []),
+  ];
+}
+
+export function planOf(facts: PlanFacts, now = Date.now()): Card {
+  const { schedule: s, needs, admin, approver, caution } = facts;
   const d = s.draft as NonNullable<Schedule['draft']>;
   const say = (n: Need) =>
     n.state === 'have'
@@ -72,6 +93,7 @@ export function planOf({ schedule: s, needs, admin, approver, caution }: PlanFac
       : admin
         ? tr`approved when you confirm`
         : tr`needs approval from ${approver} after you confirm`;
+  const waits = !!triggerOf(d.when);
   const writes = needs.map((n) => tr`Writes to ${refText(n.ref)}: ${say(n)}`);
   return {
     id: planCard(s.id, d.version),
@@ -82,27 +104,38 @@ export function planOf({ schedule: s, needs, admin, approver, caution }: PlanFac
     lines: [
       ...changes(s.spec, d),
       tr`Time: ${whenText(d.when)}`,
-      ...upcoming(d, now),
-      tr`To do: ${d.what}`,
-      tr`Results: ${reportText(d.quiet)}, each run in its own thread`,
-      tr`Access: uses the access of ${s.owner.name}${writes.length ? '' : tr`; does not write to any repository`}`,
-      ...writes,
-      ...(writes.length
-        ? [
-            tr`This write access is used while nobody is watching, and web pages and messages it reads may influence what it does.`,
-          ]
-        : []),
-      ...(caution ? [caution] : []),
+      ...(waits
+        ? onMessages(facts, d)
+        : [
+            ...upcoming(d, now),
+            tr`To do: ${d.what}`,
+            tr`Results: ${reportText(d.quiet)}, each run in its own thread`,
+            tr`Access: uses the access of ${s.owner.name}${writes.length ? '' : tr`; does not write to any repository`}`,
+            ...writes,
+            ...(writes.length
+              ? [
+                  tr`This write access is used while nobody is watching, and web pages and messages it reads may influence what it does.`,
+                ]
+              : []),
+            ...(caution ? [caution] : []),
+          ]),
     ],
     panels: [],
     buttons: [
       { label: tr`Confirm`, value: 'ok', style: 'primary' },
-      { label: tr`Confirm and run once first`, value: 'try' },
+      ...(waits ? [] : [{ label: tr`Confirm and run once first`, value: 'try' }]),
       { label: tr`Cancel`, value: 'no' },
     ],
     note: tr`Only ${s.owner.name} can confirm this, within 24 hours.`,
   };
 }
+
+/** When it runs from now on, once it is enabled. */
+export const firstLines = (when: When, nextAt: number | undefined, first: boolean): string[] => [
+  ...(first ? [tr`The first run is starting.`] : []),
+  ...(nextAt === undefined ? [] : [tr`Next run: ${stampIn(when.zone, nextAt)}`]),
+  ...(triggerOf(when) ? [tr`It runs as soon as a matching message is posted.`] : []),
+];
 
 /** What the confirmation card becomes after it was clicked or lapsed. */
 export const planDone = (id: string, title: string, lines: string[], tone: Card['tone'] = 'done'): Card => ({
@@ -144,7 +177,10 @@ export const pauseCard = (s: Schedule, why: string): Card => ({
   title: tr`The scheduled task "${titleOf(s)}" is paused`,
   lines: [why, tr`When this is sorted out, click "Resume" to go on running as planned.`],
   panels: [],
-  buttons: [RESUME, { label: tr`Resume and run once first`, value: 'resume-try' }],
+  buttons: [
+    RESUME,
+    ...(s.spec && triggerOf(s.spec.when) ? [] : [{ label: tr`Resume and run once first`, value: 'resume-try' }]),
+  ],
 });
 
 /**
@@ -183,6 +219,17 @@ export function runState(v: ReplyView, quiet: boolean): RunState {
   return quiet && !v.answer.trim() ? 'quiet' : 'done';
 }
 
+const MAX_NOTE = 200;
+const short = (text: string) => (text.length > MAX_NOTE ? `${text.slice(0, MAX_NOTE)}…` : text);
+
+/** The sentence in the records: the first line of the conclusion, or why it failed. */
+export function noteOf(v: Readonly<ReplyView>): string {
+  if (v.phase === 'refused') return short(v.facts.join(' '));
+  if (v.ending.how === 'failed') return short(v.ending.said);
+  if (v.ending.how === 'stopped') return tr`Stopped by ${v.ending.by}`;
+  return short(v.denied ?? v.lapsed ?? firstLine(v.answer) ?? '');
+}
+
 /**
  * The line in the main chat: the task's name, date and status, replaced with the conclusion when done, so it can be
  * read without opening the thread.
@@ -198,11 +245,17 @@ export function entryCard(run: Run, spec: Spec, v: ReplyView, topic: ThreadRef |
   };
 }
 
-/** The first message in the thread. */
-export const openingOf = (s: Schedule, spec: Spec, run: Run): string =>
-  [
+/** The first message in the thread. messages: those that started this run (D-135). */
+export const openingOf = (s: Schedule, spec: Spec, run: Run, messages: Arrival[]): string => {
+  const at = stampIn(spec.when.zone, run.plannedAt);
+  const by = s.owner.name;
+  return [
     tr`**Scheduled task "${spec.title}"**`,
-    tr`Planned for ${stampIn(spec.when.zone, run.plannedAt)}, scheduled by ${s.owner.name} (${whenText(spec.when)})`,
+    messages.length
+      ? tr`Started by a message at ${at}, scheduled by ${by} (${whenText(spec.when)})`
+      : tr`Planned for ${at}, scheduled by ${by} (${whenText(spec.when)})`,
+    ...messages.map((m) => `- ${m.sender}: ${firstLine(m.text) ?? ''}`),
     '',
     spec.what,
   ].join('\n');
+};

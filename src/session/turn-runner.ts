@@ -66,6 +66,8 @@ export class TurnRunner {
     const given = await this.#given(opening, extra, past, role, executor, signal);
     const computer = computerOf(turn);
     const model = schedules.model(turn);
+    // Others' words started it, so the service refuses every write (D-135). In direct mode nothing can, as on its card.
+    const readOnly = !!schedules.reading(turn) && executor.canReadOnly;
     const events = executor.runTurn({
       sessionKey: turn.sessionKey,
       turnId: turn.id,
@@ -75,6 +77,7 @@ export class TurnRunner {
       ...(computer && { computer }),
       ...(model && { model }),
       ...given,
+      ...(readOnly && { readOnly }),
       ...(input.system && { supplement: input.system }),
       prompt: input.news + input.text,
     });
@@ -107,6 +110,7 @@ export class TurnRunner {
       opening,
       extra,
       [chat, past].filter((t): t is TurnTool => !!t),
+      !!this.#o.schedules.reading(opening.turn),
     );
   }
 

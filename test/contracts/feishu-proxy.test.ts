@@ -75,6 +75,7 @@ it('INV-10: the Feishu long connection is made through HTTPS_PROXY, and messages
   const got = Promise.withResolvers<string>();
   await channel.start({
     message: (m) => got.resolve(m.text),
+    posted: () => {},
     click: () => ({ ok: false, text: '' }),
   });
   assert.equal(feishu.connections, 1, 'the long connection is up');

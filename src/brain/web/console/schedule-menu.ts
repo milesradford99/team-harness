@@ -9,6 +9,7 @@ import {
   type Schedule,
   scheduleBot,
   scheduleTitle,
+  triggerOf,
   type WishKind,
   whyNoRunFor,
 } from '../../../session/index.ts';
@@ -47,6 +48,8 @@ export function doable(w: Web, s: Schedule, names: Names): Doable[] {
   const hall = store.hall();
   const own = tr`${names.of(keyOf(s.owner))}, who arranged it,`;
   const list: Doable[] = [];
+  // One that waits for messages stays in the group where they are posted (D-135).
+  const stays = !!s.spec && !!triggerOf(s.spec.when);
   if (!whyNoRunFor(s, !!store.current(s.id)))
     list.push({
       ...{ what: 'run', label: tr`Run it now` },
@@ -57,7 +60,7 @@ export function doable(w: Web, s: Schedule, names: Names): Doable[] {
       ...{ what: 'pause', label: tr`Pause` },
       note: tr`It no longer runs automatically, and the person who arranged it is told. ${own} or an admin can resume it.`,
     });
-  if (s.spec && hall && s.movedTo !== hall && s.home.space !== hall) {
+  if (s.spec && !stays && hall && s.movedTo !== hall && s.home.space !== hall) {
     const bot = scheduleBot(s);
     const willHost = needsBotEnable(w, hallOf(s, hall), bot);
     const hostNote = willHost
@@ -68,7 +71,7 @@ export function doable(w: Web, s: Schedule, names: Names): Doable[] {
       note: tr`From now on the result of every run is sent to "${names.of(hallOf(s, hall))}", where all members of the group can see it. ${s.home.private ? tr`It was arranged in a private chat, so ${own} has to agree in person. ` : ''}The person who arranged it and the bot are added to the group if they are not in it${hostNote}.`,
     });
   }
-  if (s.spec && s.movedTo) {
+  if (s.spec && !stays && s.movedTo) {
     const bot = scheduleBot(s);
     const willHost = !s.home.private && needsBotEnable(w, groupOfHome(s), bot);
     list.push({
