@@ -7,7 +7,7 @@ import type { LogLine } from '../config/index.ts';
 import { AccessHistory, Grants } from '../policy/index.ts';
 import { SessionStore, ToolErrors } from '../session/index.ts';
 import { ToolStore } from '../tools/index.ts';
-import { handedNow, unhandled } from './problem-digest.ts';
+import { digest, handedNow, unhandled } from './problem-digest.ts';
 import { issueLink, ProblemReports } from './problem-reports.ts';
 import { ProblemWatch, WatchedProblems } from './problem-watch.ts';
 import { type Problem, problemsSince } from './problems.ts';
@@ -139,6 +139,11 @@ it('only new problems and those that became much more frequent are handed over; 
     ['a', 'new'],
   );
   assert.deepEqual(handedNow(all, handed, given), { a: 12, b: 4, c: 1, new: 1 });
+  const [bad, warn] = [
+    { ...p('x', 1), source: 'log', level: 'bad' } as const,
+    { ...p('y', 1), source: 'log', level: 'warn' } as const,
+  ];
+  assert.match(digest([bad, warn], [bad, warn]), /1\. \[service log, error\].*\n.*\n2\. \[service log, warning\]/);
 });
 
 it('the link for a new issue stays below the length GitHub accepts, and says that the text was cut', () => {
@@ -157,19 +162,24 @@ it('a bug report is redacted and only kept; the agent gets the link that a perso
   assert.throws(() => reports.keep('', 'x'), /title/);
 });
 
-it('without a private chat with the bot no task starts, and the console says what is missing', async () => {
+it('without a private chat with the bot no task starts, and the console says what is missing; turning it off replaces the card', async () => {
   const { db, grants } = open();
   grants.setAdmin('feishu:on_1', true);
   const state = { db, secrets, dataDir: '/x' };
   const [p] = [{ id: 'a', source: 'log', level: 'bad', text: 'a', safe: 'a', times: 1, first: 1, last: 1 } as const];
   const row = new WatchedProblems(db);
+  const settled: string[] = [];
   const watch = new ProblemWatch({
     ...{ state, channel: 'feishu', problems: () => [{ ...p, turns: [], minor: false }] },
-    ...{ tell: async () => true, settle: async () => {} },
+    ...{ tell: async () => true, settle: async (c) => void settled.push(c.title) },
     assign: async () => assert.fail('started'),
   });
   row.ask({ who: 'feishu:on_1' });
   row.set({ state: 'on', run: true });
   await watch.tend();
   assert.match(row.get()?.trouble ?? '', /需要先给该机器人发一条私聊消息/);
+  row.set({ state: 'off' });
+  await watch.tend();
+  await watch.tend();
+  assert.deepEqual(settled, ['已关闭运行问题分析'], 'once');
 });

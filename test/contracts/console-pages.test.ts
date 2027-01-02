@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, before, it } from 'node:test';
 import { catalog } from '../../scripts/prompts.ts';
-import { startWeb } from '../../src/brain/index.ts';
+import { startWeb, WatchedProblems } from '../../src/brain/index.ts';
 import { Secrets } from '../../src/config/index.ts';
 import { configure } from '../support/brain.ts';
 import { DemoJobs } from '../support/demo-background.ts';
@@ -175,11 +175,15 @@ it('D-102, background jobs: lists who started them, from which task, the URL and
 
 it('D-136: the overview has the problems of the last day and the Status page all of them, with the bug reports; the choice of who and which bot is only on the Status page', async () => {
   const overview = text((await read('')).body);
-  assert.match(overview, /近 24 小时的运行问题.*立即分析.*工具 orders-db query 调用失败.*4 次/);
+  assert.match(
+    overview,
+    /近 24 小时的运行问题.*上次分析于.*共 2 种问题.*立即分析.*工具 orders-db query 调用失败.*4 次/,
+  );
   assert.doesNotMatch(overview, /缺陷报告|关闭/);
   const status = await read('status');
   const shown = text(status.body);
-  assert.match(shown, /无法更新卡片 reply:954.*3 次.*已交给机器人/);
+  assert.match(shown, /无法更新卡片 reply:954[^工]*3 次[^工]*已交给机器人/);
+  assert.doesNotMatch(shown, /近 7 天没有/);
   assert.match(shown, /任务中调用 wait 失败.*可自行恢复或属于正常情况.*任务中调用 Bash 失败.*23 次/);
   assert.match(status.body, /href="https:\/\/github\.com\/milesradford99\/team-harness\/issues\/new\?title=/);
   const act = (name: string, body = {}) =>
@@ -192,4 +196,5 @@ it('D-136: the overview has the problems of the last day and the Status page all
   assert.match(await act('problems-ask', { who: 'feishu:nobody', bot: 'first' }), /已不存在/);
   const [who, name] = [`feishu:${PEOPLE[0]?.[0]}`, PEOPLE[0]?.[1]];
   assert.match(await act('problems-ask', { who, bot: 'first' }), new RegExp(`等待 ${name} 在飞书中同意`));
+  assert.ok(!new WatchedProblems(db).get()?.botName, 'with one bot the card does not name it');
 });
